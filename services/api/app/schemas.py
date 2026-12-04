@@ -4,7 +4,7 @@ from datetime import datetime
 from typing import Any, Literal
 from uuid import UUID
 
-from pydantic import BaseModel, Field, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 
 class HealthResponse(BaseModel):
@@ -117,3 +117,82 @@ class ProjectListResponse(BaseModel):
     limit: int
     offset: int
     count: int
+
+
+SemanticDataType = Literal["numeric", "categorical", "boolean", "datetime", "text"]
+SupportedFileType = Literal["csv", "xlsx"]
+DatasetStatus = Literal["uploading", "ready", "failed"]
+
+
+class ColumnSchemaItem(BaseModel):
+    """Inferred and user-overridden metadata for a single dataset column."""
+
+    name: str
+    safe_name: str
+    index: int
+    inferred_type: SemanticDataType
+    override_type: SemanticDataType | None = None
+    effective_type: SemanticDataType
+    null_count: int = Field(ge=0)
+
+
+class DatasetSchemaPayload(BaseModel):
+    """Structured schema payload stored in `datasets.schema_json`."""
+
+    memory_estimate_bytes: int = Field(ge=0)
+    columns: list[ColumnSchemaItem]
+
+
+class DatasetResponse(BaseModel):
+    """Persisted dataset metadata record."""
+
+    model_config = ConfigDict(populate_by_name=True)
+
+    id: UUID
+    project_id: UUID
+    owner_id: UUID
+    name: str
+    storage_path: str
+    file_type: SupportedFileType
+    file_size_bytes: int
+    row_count: int | None = None
+    column_count: int | None = None
+    schema_info: DatasetSchemaPayload | None = Field(default=None, alias="schema_json")
+    status: DatasetStatus
+    created_at: datetime
+
+
+class DatasetListResponse(BaseModel):
+    """Paginated list of datasets belonging to the authenticated user."""
+
+    items: list[DatasetResponse]
+    limit: int
+    offset: int
+    count: int
+
+
+class DatasetPreviewResponse(BaseModel):
+    """Paginated preview rows along with column metadata."""
+
+    dataset_id: UUID
+    name: str
+    file_type: SupportedFileType
+    row_count: int | None = None
+    column_count: int | None = None
+    offset: int
+    limit: int
+    columns: list[ColumnSchemaItem]
+    rows: list[dict[str, Any]]
+
+
+class DatasetSchemaUpdateRequest(BaseModel):
+    """User type overrides keyed by original column name."""
+
+    overrides: dict[str, SemanticDataType | None]
+
+    @model_validator(mode="after")
+    def require_non_empty_overrides(self) -> "DatasetSchemaUpdateRequest":
+        """Ensure at least one column override is specified."""
+        if not self.overrides:
+            raise ValueError("Provide at least one column override.")
+        return self

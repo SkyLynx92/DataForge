@@ -15,6 +15,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from services.api.app.config import Settings, get_settings
 from services.api.app.routes.auth import router as auth_router
+from services.api.app.routes.datasets import router as datasets_router
 from services.api.app.routes.health import router as health_router
 from services.api.app.routes.projects import router as projects_router
 from services.api.app.schemas import ErrorEnvelope
@@ -156,6 +157,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     application.include_router(health_router)
     application.include_router(auth_router)
     application.include_router(projects_router)
+    application.include_router(datasets_router)
     return application
 
 

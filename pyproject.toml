@@ -11,6 +11,10 @@ requires-python = ">=3.12"
 dependencies = [
   "fastapi>=0.115.0",
   "httpx>=0.28.0",
+  "openpyxl>=3.1.5",
+  "pandas>=2.2.0",
+  "python-dotenv>=1.0.1",
+  "python-multipart>=0.0.18",
   "uvicorn[standard]>=0.32.0",
   "pydantic>=2.10.0",
   "pydantic-settings>=2.6.0",
@@ -37,6 +41,10 @@ select = ["E", "F", "I", "B", "UP", "N", "SIM"]
 python_version = "3.12"
 strict = true
 plugins = ["pydantic.mypy"]
+
+[[tool.mypy.overrides]]
+module = ["pandas", "pandas.*", "openpyxl", "openpyxl.*"]
+ignore_missing_imports = true
 
 [tool.pytest.ini_options]
 testpaths = ["services/api/tests", "ml/tests", "tests/integration"]

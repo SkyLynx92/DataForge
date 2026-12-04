@@ -70,8 +70,9 @@ dataforge/
    - **Frontend environment (`apps/web/.env.local`):** Next.js only reads environment files inside `apps/web/`, **not** the repository root `.env`. Create `apps/web/.env.local` with `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, and `NEXT_PUBLIC_API_BASE_URL=http://localhost:8000`.
    - **Never add server secrets (`SUPABASE_SERVICE_ROLE_KEY`, `GEMINI_API_KEY`, `DATABASE_URL`) to `apps/web/.env.local` or any `NEXT_PUBLIC_*` variable.**
    - **Restart/rebuild note:** `NEXT_PUBLIC_*` variables are embedded by Next.js at startup/build time. Whenever you edit `apps/web/.env.local`, restart `npm --prefix apps/web run dev` (or re-run `npm --prefix apps/web run build` for `next start`), and restart `uvicorn` if you edit root `.env`.
-   - Apply [`supabase/migrations/20261204000001_create_profiles_and_projects.sql`](supabase/migrations/20261204000001_create_profiles_and_projects.sql) via Supabase CLI (`supabase db push` / `supabase migration up`) or your Supabase project SQL editor.
-   - This migration creates `public.profiles`, `public.projects`, owner/timestamp indexes, `on_auth_user_created` / `updated_at` triggers, revokes default privileges from `anon` and `authenticated`, grants column-scoped `UPDATE` permissions, and enforces Row Level Security (`ENABLE` + `FORCE ROW LEVEL SECURITY`).
+   - Apply the SQL migrations in order via Supabase CLI (`supabase db push` / `supabase migration up`) or your Supabase project SQL editor:
+     1. [`supabase/migrations/20261204000001_create_profiles_and_projects.sql`](supabase/migrations/20261204000001_create_profiles_and_projects.sql) — `public.profiles`, `public.projects`, indexes, triggers, column-scoped grants, and owner RLS.
+     2. [`supabase/migrations/20261204000002_create_datasets_and_storage.sql`](supabase/migrations/20261204000002_create_datasets_and_storage.sql) — `public.datasets` metadata table, column-scoped grants, owner + project-ownership RLS, and private `'datasets'` Storage bucket + RLS.
 
 ## Running Locally
 
@@ -81,13 +82,14 @@ Start the backend API and the frontend web app in separate terminals from the re
    ```bash
    uv run uvicorn services.api.app.main:app --reload --port 8000
    ```
-   Verify the health and Milestone 1 routes:
+   Verify the health and Milestone 1–2 routes:
    - `http://localhost:8000/health`
    - `http://localhost:8000/api/v1/health`
    - `http://localhost:8000/api/v1/auth/me` (requires Bearer token)
    - `http://localhost:8000/api/v1/projects` (requires Bearer token)
+   - `http://localhost:8000/api/v1/datasets` (requires Bearer token)
 
-2. **Start the Next.js frontend** (listens on `http://localhost:3000`, with `/`, `/auth`, and `/projects`):
+2. **Start the Next.js frontend** (listens on `http://localhost:3000`, with `/`, `/auth`, `/projects`, and `/datasets`):
    ```bash
    npm --prefix apps/web run dev
    ```
@@ -103,7 +105,7 @@ uv run mypy services ml tests
 uv run pytest -v
 ```
 
-To also run the live Supabase RLS integration test in [`tests/integration/test_rls_live.py`](tests/integration/test_rls_live.py) (which skips safely when unconfigured), set `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `TEST_USER_A_EMAIL`, `TEST_USER_A_PASSWORD`, `TEST_USER_B_EMAIL`, and `TEST_USER_B_PASSWORD` in your environment or root `.env` before running `uv run pytest -v`.
+To also run the live Supabase integration tests in [`tests/integration/test_rls_live.py`](tests/integration/test_rls_live.py) and [`tests/integration/test_datasets_live.py`](tests/integration/test_datasets_live.py) (both skip safely when unconfigured or when migrations are not yet applied), set `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `TEST_USER_A_EMAIL`, `TEST_USER_A_PASSWORD`, `TEST_USER_B_EMAIL`, and `TEST_USER_B_PASSWORD` in your environment or root `.env` before running `uv run pytest -v`.
 
 ### Frontend (`apps/web/`)
 ```bash
@@ -120,7 +122,7 @@ npm --prefix apps/web run build
 |---|---|---|
 | Milestone 0 | Repository and engineering foundation | Complete |
 | Milestone 1 | Authentication, projects, and database | Complete |
-| Milestone 2 | Dataset upload and inspection | Planned |
+| Milestone 2 | Dataset upload and inspection | Complete |
 | Milestone 3 | Profiling and EDA | Planned |
 | Milestone 4 | Cleaning and preprocessing | Planned |
 | Milestone 5 | Model training and evaluation | Planned |

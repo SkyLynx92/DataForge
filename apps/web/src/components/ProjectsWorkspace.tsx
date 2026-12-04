@@ -336,6 +336,12 @@ export function ProjectsWorkspace() {
                       <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3 text-xs text-slate-500">
                         <span>Updated {new Date(project.updated_at).toLocaleDateString()}</span>
                         <div className="flex gap-2">
+                          <Link
+                            href={`/projects/${project.id}`}
+                            className="rounded-md bg-slate-900 px-2.5 py-1 font-medium text-white hover:bg-slate-800"
+                          >
+                            Open project
+                          </Link>
                           <button
                             type="button"
                             onClick={() => startEditing(project)}

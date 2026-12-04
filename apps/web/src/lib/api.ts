@@ -34,6 +34,58 @@ export interface ProjectUpdateInput {
   archived?: boolean;
 }
 
+export type SemanticDataType = "numeric" | "categorical" | "boolean" | "datetime" | "text";
+export type SupportedFileType = "csv" | "xlsx";
+
+export interface ColumnSchemaItem {
+  name: string;
+  safe_name: string;
+  index: number;
+  inferred_type: SemanticDataType;
+  override_type: SemanticDataType | null;
+  effective_type: SemanticDataType;
+  null_count: number;
+}
+
+export interface DatasetSchemaPayload {
+  memory_estimate_bytes: number;
+  columns: ColumnSchemaItem[];
+}
+
+export interface Dataset {
+  id: string;
+  project_id: string;
+  owner_id: string;
+  name: string;
+  storage_path: string;
+  file_type: SupportedFileType;
+  file_size_bytes: number;
+  row_count: number | null;
+  column_count: number | null;
+  schema_json: DatasetSchemaPayload | null;
+  status: "uploading" | "ready" | "failed";
+  created_at: string;
+}
+
+export interface DatasetListResponse {
+  items: Dataset[];
+  limit: number;
+  offset: number;
+  count: number;
+}
+
+export interface DatasetPreviewResponse {
+  dataset_id: string;
+  name: string;
+  file_type: SupportedFileType;
+  row_count: number | null;
+  column_count: number | null;
+  offset: number;
+  limit: number;
+  columns: ColumnSchemaItem[];
+  rows: Record<string, unknown>[];
+}
+
 interface ErrorEnvelopePayload {
   code?: string;
   message?: string;
@@ -166,4 +218,189 @@ export async function updateProject(
   }
 
   return (await response.json()) as Project;
+}
+
+export async function getProject(
+  accessToken: string,
+  projectId: string,
+  signal?: AbortSignal,
+): Promise<Project> {
+  const response = await fetch(`${getApiBaseUrl()}/api/v1/projects/${projectId}`, {
+    method: "GET",
+    headers: {
+      Accept: "application/json",
+      Authorization: `Bearer ${accessToken}`,
+    },
+    cache: "no-store",
+    signal,
+  });
+
+  if (!response.ok) {
+    throw await parseError(response, `Failed to load project (HTTP ${response.status}).`);
+  }
+
+  return (await response.json()) as Project;
+}
+
+export async function uploadDataset(
+  accessToken: string,
+  projectId: string,
+  file: File,
+): Promise<Dataset> {
+  const formData = new FormData();
+  formData.append("file", file);
+
+  const response = await fetch(`${getApiBaseUrl()}/api/v1/projects/${projectId}/datasets`, {
+    method: "POST",
+    headers: {
+      Accept: "application/json",
+      Authorization: `Bearer ${accessToken}`,
+    },
+    body: formData,
+  });
+
+  if (!response.ok) {
+    throw await parseError(response, `Failed to upload dataset (HTTP ${response.status}).`);
+  }
+
+  return (await response.json()) as Dataset;
+}
+
+export async function listProjectDatasets(
+  accessToken: string,
+  projectId: string,
+  options?: { limit?: number; offset?: number; signal?: AbortSignal },
+): Promise<DatasetListResponse> {
+  const params = new URLSearchParams();
+  if (options?.limit !== undefined) {
+    params.set("limit", String(options.limit));
+  }
+  if (options?.offset !== undefined) {
+    params.set("offset", String(options.offset));
+  }
+  const query = params.toString();
+  const url = `${getApiBaseUrl()}/api/v1/projects/${projectId}/datasets${query ? `?${query}` : ""}`;
+  const response = await fetch(url, {
+    method: "GET",
+    headers: {
+      Accept: "application/json",
+      Authorization: `Bearer ${accessToken}`,
+    },
+    cache: "no-store",
+    signal: options?.signal,
+  });
+
+  if (!response.ok) {
+    throw await parseError(response, `Failed to load project datasets (HTTP ${response.status}).`);
+  }
+
+  return (await response.json()) as DatasetListResponse;
+}
+
+export async function listDatasets(
+  accessToken: string,
+  options?: { projectId?: string; limit?: number; offset?: number; signal?: AbortSignal },
+): Promise<DatasetListResponse> {
+  const params = new URLSearchParams();
+  if (options?.projectId) {
+    params.set("project_id", options.projectId);
+  }
+  if (options?.limit !== undefined) {
+    params.set("limit", String(options.limit));
+  }
+  if (options?.offset !== undefined) {
+    params.set("offset", String(options.offset));
+  }
+  const query = params.toString();
+  const url = `${getApiBaseUrl()}/api/v1/datasets${query ? `?${query}` : ""}`;
+  const response = await fetch(url, {
+    method: "GET",
+    headers: {
+      Accept: "application/json",
+      Authorization: `Bearer ${accessToken}`,
+    },
+    cache: "no-store",
+    signal: options?.signal,
+  });
+
+  if (!response.ok) {
+    throw await parseError(response, `Failed to load datasets (HTTP ${response.status}).`);
+  }
+
+  return (await response.json()) as DatasetListResponse;
+}
+
+export async function getDataset(
+  accessToken: string,
+  datasetId: string,
+  signal?: AbortSignal,
+): Promise<Dataset> {
+  const response = await fetch(`${getApiBaseUrl()}/api/v1/datasets/${datasetId}`, {
+    method: "GET",
+    headers: {
+      Accept: "application/json",
+      Authorization: `Bearer ${accessToken}`,
+    },
+    cache: "no-store",
+    signal,
+  });
+
+  if (!response.ok) {
+    throw await parseError(response, `Failed to load dataset (HTTP ${response.status}).`);
+  }
+
+  return (await response.json()) as Dataset;
+}
+
+export async function getDatasetPreview(
+  accessToken: string,
+  datasetId: string,
+  options?: { limit?: number; offset?: number; signal?: AbortSignal },
+): Promise<DatasetPreviewResponse> {
+  const params = new URLSearchParams();
+  if (options?.limit !== undefined) {
+    params.set("limit", String(options.limit));
+  }
+  if (options?.offset !== undefined) {
+    params.set("offset", String(options.offset));
+  }
+  const query = params.toString();
+  const url = `${getApiBaseUrl()}/api/v1/datasets/${datasetId}/preview${query ? `?${query}` : ""}`;
+  const response = await fetch(url, {
+    method: "GET",
+    headers: {
+      Accept: "application/json",
+      Authorization: `Bearer ${accessToken}`,
+    },
+    cache: "no-store",
+    signal: options?.signal,
+  });
+
+  if (!response.ok) {
+    throw await parseError(response, `Failed to load dataset preview (HTTP ${response.status}).`);
+  }
+
+  return (await response.json()) as DatasetPreviewResponse;
+}
+
+export async function updateDatasetSchema(
+  accessToken: string,
+  datasetId: string,
+  overrides: Record<string, SemanticDataType | null>,
+): Promise<Dataset> {
+  const response = await fetch(`${getApiBaseUrl()}/api/v1/datasets/${datasetId}/schema`, {
+    method: "PATCH",
+    headers: {
+      Accept: "application/json",
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${accessToken}`,
+    },
+    body: JSON.stringify({ overrides }),
+  });
+
+  if (!response.ok) {
+    throw await parseError(response, `Failed to update schema (HTTP ${response.status}).`);
+  }
+
+  return (await response.json()) as Dataset;
 }

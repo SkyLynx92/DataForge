@@ -24,6 +24,7 @@ describe("DataForge shell", () => {
       expect(nav).toHaveTextContent(label);
     }
     expect(screen.getByRole("link", { name: "Projects" })).toHaveAttribute("href", "/projects");
+    expect(screen.getByRole("link", { name: "Datasets" })).toHaveAttribute("href", "/datasets");
   });
 
   it("displays connected backend health metadata when /api/v1/health succeeds", async () => {
