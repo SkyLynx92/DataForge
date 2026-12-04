@@ -22,7 +22,9 @@ dataforge/
 │   └── worker/                   # Background job worker package (Milestone 3+)
 ├── ml/                           # Deterministic profiling, EDA, preprocessing, and ML
 ├── supabase/
-│   └── migrations/               # SQL schema and RLS migrations (Milestone 1+)
+│   ├── config.toml               # Local Supabase project settings
+│   ├── seed.sql                  # Seed instructions (no hardcoded secrets)
+│   └── migrations/               # Versioned SQL schema and RLS migrations
 ├── docs/
 │   ├── DATAFORGE_DESIGN.md       # Product & technical specification
 │   └── architecture.md           # High-level architecture overview
@@ -63,6 +65,14 @@ dataforge/
    ```
    *(On Windows PowerShell with `Restricted` script execution policy, use `npm.cmd --prefix apps/web install`.)*
 
+4. **Configure Supabase & apply SQL migrations (Milestone 1):**
+   - **Backend environment (`.env` at repository root):** FastAPI reads `.env` from the repository root. Set `SUPABASE_URL` and `SUPABASE_ANON_KEY` (either the newer `sb_publishable_...` key or legacy `anon` key works).
+   - **Frontend environment (`apps/web/.env.local`):** Next.js only reads environment files inside `apps/web/`, **not** the repository root `.env`. Create `apps/web/.env.local` with `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, and `NEXT_PUBLIC_API_BASE_URL=http://localhost:8000`.
+   - **Never add server secrets (`SUPABASE_SERVICE_ROLE_KEY`, `GEMINI_API_KEY`, `DATABASE_URL`) to `apps/web/.env.local` or any `NEXT_PUBLIC_*` variable.**
+   - **Restart/rebuild note:** `NEXT_PUBLIC_*` variables are embedded by Next.js at startup/build time. Whenever you edit `apps/web/.env.local`, restart `npm --prefix apps/web run dev` (or re-run `npm --prefix apps/web run build` for `next start`), and restart `uvicorn` if you edit root `.env`.
+   - Apply [`supabase/migrations/20261204000001_create_profiles_and_projects.sql`](supabase/migrations/20261204000001_create_profiles_and_projects.sql) via Supabase CLI (`supabase db push` / `supabase migration up`) or your Supabase project SQL editor.
+   - This migration creates `public.profiles`, `public.projects`, owner/timestamp indexes, `on_auth_user_created` / `updated_at` triggers, revokes default privileges from `anon` and `authenticated`, grants column-scoped `UPDATE` permissions, and enforces Row Level Security (`ENABLE` + `FORCE ROW LEVEL SECURITY`).
+
 ## Running Locally
 
 Start the backend API and the frontend web app in separate terminals from the repository root:
@@ -71,11 +81,13 @@ Start the backend API and the frontend web app in separate terminals from the re
    ```bash
    uv run uvicorn services.api.app.main:app --reload --port 8000
    ```
-   Verify the health endpoints:
+   Verify the health and Milestone 1 routes:
    - `http://localhost:8000/health`
    - `http://localhost:8000/api/v1/health`
+   - `http://localhost:8000/api/v1/auth/me` (requires Bearer token)
+   - `http://localhost:8000/api/v1/projects` (requires Bearer token)
 
-2. **Start the Next.js frontend** (listens on `http://localhost:3000`):
+2. **Start the Next.js frontend** (listens on `http://localhost:3000`, with `/`, `/auth`, and `/projects`):
    ```bash
    npm --prefix apps/web run dev
    ```
@@ -83,13 +95,15 @@ Start the backend API and the frontend web app in separate terminals from the re
 
 ## Lint, Typecheck, and Tests
 
-### Backend (`services/` and `ml/`)
+### Backend (`services/`, `ml/`, and `tests/`)
 ```bash
 uv run ruff check .
 uv run ruff format --check .
-uv run mypy services ml
+uv run mypy services ml tests
 uv run pytest -v
 ```
+
+To also run the live Supabase RLS integration test in [`tests/integration/test_rls_live.py`](tests/integration/test_rls_live.py) (which skips safely when unconfigured), set `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `TEST_USER_A_EMAIL`, `TEST_USER_A_PASSWORD`, `TEST_USER_B_EMAIL`, and `TEST_USER_B_PASSWORD` in your environment or root `.env` before running `uv run pytest -v`.
 
 ### Frontend (`apps/web/`)
 ```bash
@@ -105,7 +119,7 @@ npm --prefix apps/web run build
 | Milestone | Scope | Status |
 |---|---|---|
 | Milestone 0 | Repository and engineering foundation | Complete |
-| Milestone 1 | Authentication, projects, and database | Planned |
+| Milestone 1 | Authentication, projects, and database | Complete |
 | Milestone 2 | Dataset upload and inspection | Planned |
 | Milestone 3 | Profiling and EDA | Planned |
 | Milestone 4 | Cleaning and preprocessing | Planned |

@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { ApiStatusCard } from "@/components/ApiStatusCard";
 import { AppShell } from "@/components/AppShell";
+import { AuthProvider } from "@/components/AuthProvider";
 
 describe("DataForge shell", () => {
   afterEach(() => {
@@ -11,15 +12,18 @@ describe("DataForge shell", () => {
 
   it("renders all main navigation sections", () => {
     render(
-      <AppShell>
-        <div>Workspace body</div>
-      </AppShell>,
+      <AuthProvider>
+        <AppShell>
+          <div>Workspace body</div>
+        </AppShell>
+      </AuthProvider>,
     );
 
     const nav = screen.getByRole("navigation", { name: "Main navigation" });
     for (const label of ["Overview", "Projects", "Datasets", "Experiments", "Reports", "Settings"]) {
       expect(nav).toHaveTextContent(label);
     }
+    expect(screen.getByRole("link", { name: "Projects" })).toHaveAttribute("href", "/projects");
   });
 
   it("displays connected backend health metadata when /api/v1/health succeeds", async () => {

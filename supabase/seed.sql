@@ -1,0 +1,4 @@
+-- DataForge seed template (Milestone 1).
+-- Intentionally left without hardcoded test users or credentials.
+-- Sign up users via Supabase Auth in local or hosted environments; the
+-- `on_auth_user_created` trigger automatically provisions `public.profiles`.

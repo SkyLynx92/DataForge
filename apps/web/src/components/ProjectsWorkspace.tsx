@@ -1,0 +1,366 @@
+"use client";
+
+import Link from "next/link";
+import { useCallback, useEffect, useState, type FormEvent } from "react";
+
+import { useAuth } from "@/components/AuthProvider";
+import { createProject, listProjects, updateProject, type Project } from "@/lib/api";
+
+export function ProjectsWorkspace() {
+  const { user, accessToken, loading: authLoading } = useAuth();
+
+  const [projects, setProjects] = useState<Project[]>([]);
+  const [includeArchived, setIncludeArchived] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
+  const [newName, setNewName] = useState("");
+  const [newDescription, setNewDescription] = useState("");
+  const [creating, setCreating] = useState(false);
+
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editName, setEditName] = useState("");
+  const [editDescription, setEditDescription] = useState("");
+  const [savingId, setSavingId] = useState<string | null>(null);
+
+  const loadProjects = useCallback(
+    async (signal?: AbortSignal) => {
+      if (!accessToken) {
+        setProjects([]);
+        return;
+      }
+      setLoading(true);
+      setErrorMessage(null);
+      try {
+        const result = await listProjects(accessToken, { includeArchived, signal });
+        setProjects(result.items);
+      } catch (error) {
+        if (error instanceof DOMException && error.name === "AbortError") {
+          return;
+        }
+        setErrorMessage(error instanceof Error ? error.message : "Failed to load projects.");
+      } finally {
+        setLoading(false);
+      }
+    },
+    [accessToken, includeArchived],
+  );
+
+  useEffect(() => {
+    const controller = new AbortController();
+    void loadProjects(controller.signal);
+    return () => controller.abort();
+  }, [loadProjects]);
+
+  async function handleCreate(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!accessToken) return;
+    const trimmed = newName.trim();
+    if (!trimmed) {
+      setErrorMessage("Project name must not be blank.");
+      return;
+    }
+
+    setCreating(true);
+    setErrorMessage(null);
+    try {
+      const created = await createProject(accessToken, {
+        name: trimmed,
+        description: newDescription.trim() || null,
+      });
+      setProjects((prev) => [created, ...prev]);
+      setNewName("");
+      setNewDescription("");
+    } catch (error) {
+      setErrorMessage(error instanceof Error ? error.message : "Failed to create project.");
+    } finally {
+      setCreating(false);
+    }
+  }
+
+  function startEditing(project: Project) {
+    setEditingId(project.id);
+    setEditName(project.name);
+    setEditDescription(project.description ?? "");
+    setErrorMessage(null);
+  }
+
+  async function handleSaveEdit(event: FormEvent<HTMLFormElement>, projectId: string) {
+    event.preventDefault();
+    if (!accessToken) return;
+    const trimmed = editName.trim();
+    if (!trimmed) {
+      setErrorMessage("Project name must not be blank.");
+      return;
+    }
+
+    setSavingId(projectId);
+    setErrorMessage(null);
+    try {
+      const updated = await updateProject(accessToken, projectId, {
+        name: trimmed,
+        description: editDescription.trim() || null,
+      });
+      setProjects((prev) => prev.map((item) => (item.id === projectId ? updated : item)));
+      setEditingId(null);
+    } catch (error) {
+      setErrorMessage(error instanceof Error ? error.message : "Failed to update project.");
+    } finally {
+      setSavingId(null);
+    }
+  }
+
+  async function handleToggleArchive(project: Project) {
+    if (!accessToken) return;
+    setSavingId(project.id);
+    setErrorMessage(null);
+    const shouldArchive = project.archived_at === null;
+    try {
+      const updated = await updateProject(accessToken, project.id, {
+        archived: shouldArchive,
+      });
+      setProjects((prev) => {
+        const next = prev.map((item) => (item.id === project.id ? updated : item));
+        return includeArchived ? next : next.filter((item) => item.archived_at === null);
+      });
+    } catch (error) {
+      setErrorMessage(error instanceof Error ? error.message : "Failed to update archive state.");
+    } finally {
+      setSavingId(null);
+    }
+  }
+
+  if (authLoading) {
+    return (
+      <div className="rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-600">
+        Checking authentication status…
+      </div>
+    );
+  }
+
+  if (!user || !accessToken) {
+    return (
+      <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
+        <h1 className="text-xl font-semibold text-slate-900">Projects</h1>
+        <p className="mt-2 text-sm text-slate-600">
+          Sign in to create and manage your DataForge analysis projects.
+        </p>
+        <Link
+          href="/auth"
+          className="mt-4 inline-block rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800"
+        >
+          Go to sign in
+        </Link>
+      </section>
+    );
+  }
+
+  return (
+    <div className="space-y-6">
+      <header className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 pb-5">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight text-slate-900">Projects</h1>
+          <p className="mt-1 text-sm text-slate-600">
+            Organize uploaded datasets and modeling experiments by project.
+          </p>
+        </div>
+
+        <label className="inline-flex items-center gap-2 text-sm text-slate-700">
+          <input
+            type="checkbox"
+            checked={includeArchived}
+            onChange={(e) => setIncludeArchived(e.target.checked)}
+            className="h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-600"
+          />
+          <span>Show archived</span>
+        </label>
+      </header>
+
+      <section
+        aria-labelledby="create-project-heading"
+        className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm"
+      >
+        <h2 id="create-project-heading" className="text-base font-semibold text-slate-900">
+          Create a project
+        </h2>
+        <form onSubmit={(e) => void handleCreate(e)} className="mt-4 grid gap-4 md:grid-cols-3">
+          <div>
+            <label htmlFor="project-name" className="block text-sm font-medium text-slate-700">
+              Project name
+            </label>
+            <input
+              id="project-name"
+              name="name"
+              type="text"
+              required
+              maxLength={120}
+              value={newName}
+              onChange={(e) => setNewName(e.target.value)}
+              placeholder="Customer Churn Baseline"
+              className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-indigo-600 focus:outline-none focus:ring-1 focus:ring-indigo-600"
+            />
+          </div>
+
+          <div className="md:col-span-2">
+            <label
+              htmlFor="project-description"
+              className="block text-sm font-medium text-slate-700"
+            >
+              Description (optional)
+            </label>
+            <div className="mt-1 flex gap-3">
+              <input
+                id="project-description"
+                name="description"
+                type="text"
+                maxLength={2000}
+                value={newDescription}
+                onChange={(e) => setNewDescription(e.target.value)}
+                placeholder="Quarterly retention dataset and baseline classifiers"
+                className="flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-indigo-600 focus:outline-none focus:ring-1 focus:ring-indigo-600"
+              />
+              <button
+                type="submit"
+                disabled={creating}
+                className="shrink-0 rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
+              >
+                {creating ? "Creating…" : "Create project"}
+              </button>
+            </div>
+          </div>
+        </form>
+      </section>
+
+      {errorMessage ? (
+        <div role="alert" className="rounded-lg border border-rose-200 bg-rose-50 p-4 text-sm text-rose-900">
+          {errorMessage}
+        </div>
+      ) : null}
+
+      <section aria-labelledby="project-list-heading" className="space-y-3">
+        <h2 id="project-list-heading" className="text-base font-semibold text-slate-900">
+          Your projects
+        </h2>
+
+        {loading ? (
+          <div className="rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-600">
+            Loading projects…
+          </div>
+        ) : projects.length === 0 ? (
+          <div className="rounded-xl border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-600">
+            No projects yet. Create your first project above to get started.
+          </div>
+        ) : (
+          <ul className="grid gap-4 md:grid-cols-2">
+            {projects.map((project) => {
+              const isEditing = editingId === project.id;
+              const isSaving = savingId === project.id;
+              const isArchived = project.archived_at !== null;
+
+              return (
+                <li
+                  key={project.id}
+                  className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm"
+                >
+                  {isEditing ? (
+                    <form
+                      onSubmit={(e) => void handleSaveEdit(e, project.id)}
+                      className="space-y-3"
+                    >
+                      <div>
+                        <label
+                          htmlFor={`edit-name-${project.id}`}
+                          className="block text-xs font-medium text-slate-700"
+                        >
+                          Name
+                        </label>
+                        <input
+                          id={`edit-name-${project.id}`}
+                          type="text"
+                          required
+                          maxLength={120}
+                          value={editName}
+                          onChange={(e) => setEditName(e.target.value)}
+                          className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm"
+                        />
+                      </div>
+                      <div>
+                        <label
+                          htmlFor={`edit-desc-${project.id}`}
+                          className="block text-xs font-medium text-slate-700"
+                        >
+                          Description
+                        </label>
+                        <input
+                          id={`edit-desc-${project.id}`}
+                          type="text"
+                          maxLength={2000}
+                          value={editDescription}
+                          onChange={(e) => setEditDescription(e.target.value)}
+                          className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm"
+                        />
+                      </div>
+                      <div className="flex gap-2">
+                        <button
+                          type="submit"
+                          disabled={isSaving}
+                          className="rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-slate-800 disabled:opacity-50"
+                        >
+                          {isSaving ? "Saving…" : "Save"}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setEditingId(null)}
+                          className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    </form>
+                  ) : (
+                    <div className="flex h-full flex-col justify-between gap-4">
+                      <div>
+                        <div className="flex items-start justify-between gap-2">
+                          <h3 className="text-base font-semibold text-slate-900">{project.name}</h3>
+                          {isArchived ? (
+                            <span className="rounded bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-900">
+                              Archived
+                            </span>
+                          ) : null}
+                        </div>
+                        <p className="mt-1 text-sm text-slate-600">
+                          {project.description ?? "No description"}
+                        </p>
+                      </div>
+
+                      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3 text-xs text-slate-500">
+                        <span>Updated {new Date(project.updated_at).toLocaleDateString()}</span>
+                        <div className="flex gap-2">
+                          <button
+                            type="button"
+                            onClick={() => startEditing(project)}
+                            className="rounded-md border border-slate-300 px-2.5 py-1 font-medium text-slate-700 hover:bg-slate-50"
+                          >
+                            Edit
+                          </button>
+                          <button
+                            type="button"
+                            disabled={isSaving}
+                            onClick={() => void handleToggleArchive(project)}
+                            className="rounded-md border border-slate-300 px-2.5 py-1 font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+                          >
+                            {isArchived ? "Restore" : "Archive"}
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </section>
+    </div>
+  );
+}

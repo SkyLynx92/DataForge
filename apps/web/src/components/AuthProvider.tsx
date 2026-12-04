@@ -1,0 +1,130 @@
+"use client";
+
+import type { User } from "@supabase/supabase-js";
+import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
+
+import { getSupabaseBrowserClient, isSupabaseConfigured } from "@/lib/supabase";
+
+export interface AuthActionResult {
+  error: string | null;
+  requiresEmailConfirmation?: boolean;
+}
+
+export interface AuthContextValue {
+  user: User | null;
+  accessToken: string | null;
+  loading: boolean;
+  configured: boolean;
+  signIn: (email: string, password: string) => Promise<AuthActionResult>;
+  signUp: (email: string, password: string, displayName?: string) => Promise<AuthActionResult>;
+  signOut: () => Promise<void>;
+}
+
+const AuthContext = createContext<AuthContextValue | null>(null);
+
+export function AuthProvider({ children }: { children: ReactNode }) {
+  const configured = isSupabaseConfigured();
+  const [user, setUser] = useState<User | null>(null);
+  const [accessToken, setAccessToken] = useState<string | null>(null);
+  const [loading, setLoading] = useState<boolean>(configured);
+
+  useEffect(() => {
+    if (!configured) {
+      setLoading(false);
+      return;
+    }
+
+    const client = getSupabaseBrowserClient();
+    let mounted = true;
+
+    void client.auth.getSession().then(({ data }) => {
+      if (!mounted) return;
+      setUser(data.session?.user ?? null);
+      setAccessToken(data.session?.access_token ?? null);
+      setLoading(false);
+    });
+
+    const {
+      data: { subscription },
+    } = client.auth.onAuthStateChange((_event, session) => {
+      setUser(session?.user ?? null);
+      setAccessToken(session?.access_token ?? null);
+      setLoading(false);
+    });
+
+    return () => {
+      mounted = false;
+      subscription.unsubscribe();
+    };
+  }, [configured]);
+
+  const signIn = useCallback(
+    async (email: string, password: string): Promise<AuthActionResult> => {
+      if (!configured) {
+        return { error: "Supabase authentication is not configured." };
+      }
+      const client = getSupabaseBrowserClient();
+      const { data, error } = await client.auth.signInWithPassword({ email, password });
+      if (error) {
+        return { error: error.message };
+      }
+      setUser(data.session?.user ?? data.user ?? null);
+      setAccessToken(data.session?.access_token ?? null);
+      return { error: null };
+    },
+    [configured],
+  );
+
+  const signUp = useCallback(
+    async (email: string, password: string, displayName?: string): Promise<AuthActionResult> => {
+      if (!configured) {
+        return { error: "Supabase authentication is not configured." };
+      }
+      const client = getSupabaseBrowserClient();
+      const trimmedName = displayName?.trim();
+      const { data, error } = await client.auth.signUp({
+        email,
+        password,
+        options: trimmedName ? { data: { display_name: trimmedName } } : undefined,
+      });
+      if (error) {
+        return { error: error.message };
+      }
+      if (data.session) {
+        setUser(data.session.user);
+        setAccessToken(data.session.access_token);
+        return { error: null, requiresEmailConfirmation: false };
+      }
+      return { error: null, requiresEmailConfirmation: true };
+    },
+    [configured],
+  );
+
+  const signOut = useCallback(async () => {
+    if (!configured) {
+      return;
+    }
+    const client = getSupabaseBrowserClient();
+    await client.auth.signOut();
+    setUser(null);
+    setAccessToken(null);
+  }, [configured]);
+
+  return (
+    <AuthContext.Provider
+      value={{ user, accessToken, loading, configured, signIn, signUp, signOut }}
+    >
+      {children}
+    </AuthContext.Provider>
+  );
+}
+
+export function useAuth(): AuthContextValue {
+  const context = useContext(AuthContext);
+  if (!context) {
+    throw new Error("useAuth must be used within an AuthProvider.");
+  }
+  return context;
+}
+
+export { AuthContext };

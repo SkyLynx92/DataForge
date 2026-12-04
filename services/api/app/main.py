@@ -3,7 +3,7 @@
 import logging
 import re
 import time
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Mapping
 from typing import Any
 from uuid import uuid4
 
@@ -14,7 +14,9 @@ from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from services.api.app.config import Settings, get_settings
+from services.api.app.routes.auth import router as auth_router
 from services.api.app.routes.health import router as health_router
+from services.api.app.routes.projects import router as projects_router
 from services.api.app.schemas import ErrorEnvelope
 
 logger = logging.getLogger("dataforge.api")
@@ -38,6 +40,7 @@ def _error_response(
     message: str,
     request_id: str,
     details: dict[str, Any] | list[dict[str, Any]] | None = None,
+    headers: Mapping[str, str] | None = None,
 ) -> JSONResponse:
     envelope = ErrorEnvelope(
         code=code,
@@ -48,6 +51,7 @@ def _error_response(
     response = JSONResponse(
         status_code=status_code,
         content=envelope.model_dump(mode="json"),
+        headers=dict(headers) if headers else None,
     )
     response.headers["X-Request-ID"] = request_id
     return response
@@ -100,11 +104,17 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     ) -> JSONResponse:
         request_id = _resolve_request_id(request)
         detail = exc.detail if isinstance(exc.detail, str) else "Request failed"
+        headers = dict(exc.headers) if exc.headers else {}
+        if exc.status_code == status.HTTP_401_UNAUTHORIZED and not any(
+            k.lower() == "www-authenticate" for k in headers
+        ):
+            headers["WWW-Authenticate"] = "Bearer"
         return _error_response(
             status_code=exc.status_code,
             code=f"HTTP_{exc.status_code}",
             message=detail,
             request_id=request_id,
+            headers=headers or None,
         )
 
     @application.exception_handler(RequestValidationError)
@@ -122,7 +132,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             for err in exc.errors()
         ]
         return _error_response(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             code="VALIDATION_ERROR",
             message="Request validation failed",
             request_id=request_id,
@@ -144,6 +154,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         )
 
     application.include_router(health_router)
+    application.include_router(auth_router)
+    application.include_router(projects_router)
     return application
 
 

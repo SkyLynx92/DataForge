@@ -12,7 +12,7 @@ from services.api.app.main import create_app
 
 
 def _make_client() -> TestClient:
-    settings = Settings(app_env="test")
+    settings = Settings(_env_file=None, app_env="test")
     return TestClient(create_app(settings))
 
 
