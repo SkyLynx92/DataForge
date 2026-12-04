@@ -1,0 +1,59 @@
+import { render, screen, waitFor } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import { ApiStatusCard } from "@/components/ApiStatusCard";
+import { AppShell } from "@/components/AppShell";
+
+describe("DataForge shell", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("renders all main navigation sections", () => {
+    render(
+      <AppShell>
+        <div>Workspace body</div>
+      </AppShell>,
+    );
+
+    const nav = screen.getByRole("navigation", { name: "Main navigation" });
+    for (const label of ["Overview", "Projects", "Datasets", "Experiments", "Reports", "Settings"]) {
+      expect(nav).toHaveTextContent(label);
+    }
+  });
+
+  it("displays connected backend health metadata when /api/v1/health succeeds", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          status: "ok",
+          service: "DataForge API",
+          version: "0.1.0",
+          environment: "test",
+          timestamp: "2026-12-03T18:00:00Z",
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      ),
+    );
+
+    render(<ApiStatusCard />);
+    expect(screen.getByText(/Checking backend connectivity/i)).toBeInTheDocument();
+
+    await waitFor(() => {
+      expect(screen.getByText("Connected")).toBeInTheDocument();
+    });
+    expect(screen.getByText("DataForge API")).toBeInTheDocument();
+    expect(screen.getByText("0.1.0")).toBeInTheDocument();
+  });
+
+  it("shows an actionable unreachable message when the health request fails", async () => {
+    vi.spyOn(globalThis, "fetch").mockRejectedValue(new Error("Connection refused"));
+
+    render(<ApiStatusCard />);
+
+    await waitFor(() => {
+      expect(screen.getByText("Backend unreachable")).toBeInTheDocument();
+    });
+    expect(screen.getByText("Connection refused")).toBeInTheDocument();
+  });
+});
