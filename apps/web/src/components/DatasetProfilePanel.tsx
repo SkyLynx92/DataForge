@@ -2,14 +2,27 @@
 
 import { useCallback, useEffect, useState } from "react";
 
+import { AiExplanationCard } from "@/components/AiExplanationCard";
 import {
   ApiError,
+  exportDatasetAnalysis,
   getAnalysisJob,
   getDatasetProfile,
   startDatasetProfile,
   type AnalysisJob,
   type DatasetProfileResult,
 } from "@/lib/api";
+
+function triggerBlobDownload(blob: Blob, filename: string) {
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
+}
 
 function formatNumber(val: number | null | undefined, digits = 2): string {
   if (val === null || val === undefined) return "—";
@@ -106,14 +119,46 @@ export function DatasetProfilePanel({
           </p>
         </div>
 
-        <button
-          type="button"
-          disabled={isRunning}
-          onClick={() => void handleRunProfile()}
-          className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
-        >
-          {isRunning ? "Profiling…" : result ? "Rerun profile" : "Run profile"}
-        </button>
+        <div className="flex flex-wrap gap-2">
+          {result ? (
+            <>
+              <button
+                type="button"
+                onClick={() => {
+                  void exportDatasetAnalysis(accessToken, datasetId, "csv", "profile")
+                    .then((blob) => triggerBlobDownload(blob, "profile_analysis.csv"))
+                    .catch((err) =>
+                      setErrorMessage(err instanceof Error ? err.message : "Export failed."),
+                    );
+                }}
+                className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"
+              >
+                Export Profile CSV
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  void exportDatasetAnalysis(accessToken, datasetId, "json", "profile")
+                    .then((blob) => triggerBlobDownload(blob, "profile_analysis.json"))
+                    .catch((err) =>
+                      setErrorMessage(err instanceof Error ? err.message : "Export failed."),
+                    );
+                }}
+                className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"
+              >
+                Export Profile JSON
+              </button>
+            </>
+          ) : null}
+          <button
+            type="button"
+            disabled={isRunning}
+            onClick={() => void handleRunProfile()}
+            className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
+          >
+            {isRunning ? "Profiling…" : result ? "Rerun profile" : "Run profile"}
+          </button>
+        </div>
       </div>
 
       {isRunning && activeJob ? (
@@ -280,6 +325,13 @@ export function DatasetProfilePanel({
               </tbody>
             </table>
           </div>
+
+          <AiExplanationCard
+            accessToken={accessToken}
+            datasetId={datasetId}
+            scope="profile"
+            title="AI Profile Insights"
+          />
         </>
       )}
     </section>

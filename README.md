@@ -76,6 +76,7 @@ dataforge/
      3. [`supabase/migrations/20261204000003_create_analysis_jobs_and_profiles.sql`](supabase/migrations/20261204000003_create_analysis_jobs_and_profiles.sql) — `public.analysis_jobs` table, indexes, column-scoped grants, and owner + dataset-ownership RLS.
      4. [`supabase/migrations/20261204000004_create_preprocessing_configs.sql`](supabase/migrations/20261204000004_create_preprocessing_configs.sql) — `public.preprocessing_configs` table, indexes, column-scoped grants, and owner + dataset-ownership RLS.
      5. [`supabase/migrations/20261204000005_create_experiments_and_artifacts.sql`](supabase/migrations/20261204000005_create_experiments_and_artifacts.sql) — `public.experiments` table, indexes, column-scoped grants, owner + project/dataset-ownership RLS, and private `'dataforge-artifacts'` Storage bucket + RLS.
+     6. [`supabase/migrations/20261204000006_create_reports.sql`](supabase/migrations/20261204000006_create_reports.sql) — `public.reports` table, indexes, least-privilege grants, and owner + project/dataset/experiment-ownership RLS.
 
 ## Running Locally
 
@@ -93,8 +94,12 @@ Start the backend API and the frontend web app in separate terminals from the re
    - `http://localhost:8000/api/v1/datasets` (requires Bearer token)
    - `http://localhost:8000/api/v1/datasets/{id}/profile` (`POST` 202 / `GET` 200, requires Bearer token)
    - `http://localhost:8000/api/v1/datasets/{id}/eda` (`POST` 202 / `GET` 200, requires Bearer token)
+   - `http://localhost:8000/api/v1/datasets/{id}/explanations` (`POST` 200, server-side grounded Gemini/fallback explanation, requires Bearer token)
+   - `http://localhost:8000/api/v1/projects/{id}/reports` (`POST` 201 / `GET` 200, requires Bearer token)
+   - `http://localhost:8000/api/v1/reports` & `http://localhost:8000/api/v1/reports/{id}/download` (requires Bearer token)
+   - `http://localhost:8000/api/v1/datasets/{id}/exports/analysis`, `/api/v1/experiments/{id}/exports/metrics`, `/api/v1/experiments/{id}/exports/model` (requires Bearer token)
 
-2. **Start the Next.js frontend** (listens on `http://localhost:3000`, with `/`, `/auth`, `/projects`, and `/datasets`):
+2. **Start the Next.js frontend** (listens on `http://localhost:3000`, with `/`, `/auth`, `/projects`, `/datasets`, and `/reports`):
    ```bash
    npm --prefix apps/web run dev
    ```
@@ -110,7 +115,7 @@ uv run mypy services ml tests
 uv run pytest -v
 ```
 
-To also run the live Supabase integration tests in [`tests/integration/test_rls_live.py`](tests/integration/test_rls_live.py), [`tests/integration/test_datasets_live.py`](tests/integration/test_datasets_live.py), and [`tests/integration/test_analysis_live.py`](tests/integration/test_analysis_live.py) (each skips safely when unconfigured or when its migration is not yet applied), set `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `TEST_USER_A_EMAIL`, `TEST_USER_A_PASSWORD`, `TEST_USER_B_EMAIL`, and `TEST_USER_B_PASSWORD` in your environment or root `.env` before running `uv run pytest -v`.
+To also run the live Supabase integration tests in [`tests/integration/test_rls_live.py`](tests/integration/test_rls_live.py), [`tests/integration/test_datasets_live.py`](tests/integration/test_datasets_live.py), [`tests/integration/test_analysis_live.py`](tests/integration/test_analysis_live.py), [`tests/integration/test_preprocessing_live.py`](tests/integration/test_preprocessing_live.py), [`tests/integration/test_experiments_live.py`](tests/integration/test_experiments_live.py), and [`tests/integration/test_reports_live.py`](tests/integration/test_reports_live.py) (each skips safely when unconfigured or when its migration is not yet applied), set `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `TEST_USER_A_EMAIL`, `TEST_USER_A_PASSWORD`, `TEST_USER_B_EMAIL`, and `TEST_USER_B_PASSWORD` in your environment or root `.env` before running `uv run pytest -v`.
 
 ### Frontend (`apps/web/`)
 ```bash
@@ -131,5 +136,5 @@ npm --prefix apps/web run build
 | Milestone 3 | Profiling and EDA | Complete |
 | Milestone 4 | Cleaning and preprocessing | Complete |
 | Milestone 5 | Model training and evaluation | Complete |
-| Milestone 6 | Gemini explanations and reporting | Planned |
+| Milestone 6 | Gemini explanations and reporting | Complete |
 | Milestone 7 | Hardening, deployment, and portfolio release | Planned |

@@ -480,3 +480,108 @@ class ExperimentCompareResponse(BaseModel):
     task_type: TaskType
     primary_metric: str
     items: list[ExperimentComparisonEntry]
+
+
+ExplanationScope = Literal["profile", "eda", "experiment", "dataset_overview"]
+ReportType = Literal["full", "profile_eda", "experiment"]
+
+
+class ExplanationRequest(BaseModel):
+    """Request payload for a grounded explanation over computed summaries."""
+
+    scope: ExplanationScope = "dataset_overview"
+    experiment_id: UUID | None = None
+    focus_columns: list[str] = Field(default_factory=list, max_length=15)
+    question: str | None = Field(default=None, max_length=500)
+
+    @field_validator("question")
+    @classmethod
+    def normalize_question(cls, value: str | None) -> str | None:
+        """Trim user question and collapse blank strings to None."""
+        if value is None:
+            return None
+        trimmed = value.strip()
+        return trimmed or None
+
+    @field_validator("focus_columns")
+    @classmethod
+    def normalize_focus_columns(cls, values: list[str]) -> list[str]:
+        """Trim non-empty column names while preserving order."""
+        cleaned: list[str] = []
+        seen: set[str] = set()
+        for val in values:
+            item = val.strip()
+            if item and item not in seen:
+                seen.add(item)
+                cleaned.append(item)
+        return cleaned
+
+
+class ExplanationResponse(BaseModel):
+    """Grounded explanation response (AI-assisted or deterministic fallback)."""
+
+    dataset_id: UUID
+    scope: ExplanationScope
+    experiment_id: UUID | None = None
+    is_ai_assisted: bool
+    label: str
+    model_name: str | None = None
+    prompt_version: str
+    narrative: str
+    key_points: list[str]
+    caveats: list[str]
+    fallback_used: bool = False
+    fallback_reason: str | None = None
+    grounded_summary: dict[str, Any]
+    generated_at: datetime
+
+
+class ReportCreateRequest(BaseModel):
+    """Payload to generate and persist a deterministic PDF analysis/experiment report."""
+
+    dataset_id: UUID
+    experiment_id: UUID | None = None
+    title: str | None = Field(default=None, max_length=160)
+    report_type: ReportType = "full"
+    include_profile: bool = True
+    include_eda: bool = True
+    include_experiment: bool = True
+    include_ai_summary: bool = True
+
+    @field_validator("title")
+    @classmethod
+    def normalize_title(cls, value: str | None) -> str | None:
+        """Trim title and collapse blank strings to None."""
+        if value is None:
+            return None
+        trimmed = value.strip()
+        return trimmed or None
+
+
+class ReportResponse(BaseModel):
+    """Persisted report metadata record referencing the private PDF artifact."""
+
+    id: UUID
+    project_id: UUID
+    dataset_id: UUID
+    experiment_id: UUID | None = None
+    owner_id: UUID
+    title: str
+    report_type: ReportType
+    sections_json: dict[str, Any] = Field(default_factory=dict)
+    storage_path: str
+    content_type: str = "application/pdf"
+    file_size_bytes: int = Field(ge=1)
+    include_ai_summary: bool = False
+    ai_model: str | None = None
+    prompt_version: str | None = None
+    created_at: datetime
+
+
+class ReportListResponse(BaseModel):
+    """Paginated list of user-owned generated reports."""
+
+    items: list[ReportResponse]
+    limit: int
+    offset: int
+    count: int

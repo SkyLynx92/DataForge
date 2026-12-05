@@ -11,10 +11,13 @@ import {
   YAxis,
 } from "recharts";
 
+import { AiExplanationCard } from "@/components/AiExplanationCard";
 import {
   compareExperiments,
   createExperiment,
   deleteExperiment,
+  exportExperimentMetrics,
+  exportExperimentModel,
   getAnalysisJob,
   getExperiment,
   inspectDatasetTarget,
@@ -27,6 +30,17 @@ import {
   type TargetInspectResponse,
   type TaskType,
 } from "@/lib/api";
+
+function triggerBlobDownload(blob: Blob, filename: string) {
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
+}
 
 const CLASSIFICATION_OPTIONS = [
   { id: "dummy_classifier", label: "Dummy Baseline (Most Frequent)", baseline: true },
@@ -84,6 +98,8 @@ export function DatasetModelLabPanel({
   const [training, setTraining] = useState(false);
   const [jobProgress, setJobProgress] = useState<number | null>(null);
   const [comparing, setComparing] = useState(false);
+  const [ackModelWarning, setAckModelWarning] = useState(false);
+  const [exportingModel, setExportingModel] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
 
@@ -655,6 +671,88 @@ export function DatasetModelLabPanel({
               </div>
             </div>
           ) : null}
+
+          <div className="flex flex-wrap items-center gap-2 border-t border-slate-100 pt-4">
+            <button
+              type="button"
+              onClick={() => {
+                void exportExperimentMetrics(accessToken, activeExperiment.id, "csv")
+                  .then((blob) => triggerBlobDownload(blob, `${activeExperiment.name}_metrics.csv`))
+                  .catch((err) =>
+                    setErrorMessage(err instanceof Error ? err.message : "Failed to export CSV."),
+                  );
+              }}
+              className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+            >
+              Export Metrics CSV
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                void exportExperimentMetrics(accessToken, activeExperiment.id, "json")
+                  .then((blob) =>
+                    triggerBlobDownload(blob, `${activeExperiment.name}_metrics.json`),
+                  )
+                  .catch((err) =>
+                    setErrorMessage(err instanceof Error ? err.message : "Failed to export JSON."),
+                  );
+              }}
+              className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+            >
+              Export Metrics JSON
+            </button>
+          </div>
+
+          {activeExperiment.artifact_path ? (
+            <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-950">
+              <p className="font-semibold">Model Artifact Export (.joblib)</p>
+              <p className="mt-1">
+                Security warning: Serialized Python models (.joblib) should only be loaded from
+                trusted sources and compatible Python/scikit-learn environments.
+              </p>
+              <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+                <label className="inline-flex items-center gap-2">
+                  <input
+                    type="checkbox"
+                    checked={ackModelWarning}
+                    onChange={(e) => setAckModelWarning(e.target.checked)}
+                  />
+                  <span>
+                    I understand serialized Python models should only be loaded from trusted sources
+                    and compatible environments.
+                  </span>
+                </label>
+                <button
+                  type="button"
+                  disabled={!ackModelWarning || exportingModel}
+                  onClick={() => {
+                    setExportingModel(true);
+                    void exportExperimentModel(accessToken, activeExperiment.id, true)
+                      .then((blob) =>
+                        triggerBlobDownload(blob, `${activeExperiment.name}_model.joblib`),
+                      )
+                      .catch((err) =>
+                        setErrorMessage(
+                          err instanceof Error ? err.message : "Failed to download model.",
+                        ),
+                      )
+                      .finally(() => setExportingModel(false));
+                  }}
+                  className="rounded-lg bg-slate-900 px-3 py-1.5 font-medium text-white hover:bg-slate-800 disabled:opacity-50"
+                >
+                  {exportingModel ? "Downloading…" : "Download Model (.joblib)"}
+                </button>
+              </div>
+            </div>
+          ) : null}
+
+          <AiExplanationCard
+            accessToken={accessToken}
+            datasetId={datasetId}
+            scope="experiment"
+            experimentId={activeExperiment.id}
+            title="AI Experiment Interpretation"
+          />
         </div>
       ) : null}
 

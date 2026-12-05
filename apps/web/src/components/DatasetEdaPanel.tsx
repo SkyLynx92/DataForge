@@ -13,14 +13,27 @@ import {
   YAxis,
 } from "recharts";
 
+import { AiExplanationCard } from "@/components/AiExplanationCard";
 import {
   ApiError,
+  exportDatasetAnalysis,
   getAnalysisJob,
   getDatasetEda,
   startDatasetEda,
   type AnalysisJob,
   type DatasetEdaResult,
 } from "@/lib/api";
+
+function triggerBlobDownload(blob: Blob, filename: string) {
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
+}
 
 function correlationCellClass(value: number | null): string {
   if (value === null) return "bg-slate-50 text-slate-400";
@@ -148,14 +161,46 @@ export function DatasetEdaPanel({
           </p>
         </div>
 
-        <button
-          type="button"
-          disabled={isRunning}
-          onClick={() => void handleRunEda(scatterX, scatterY)}
-          className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
-        >
-          {isRunning ? "Generating EDA…" : result ? "Regenerate EDA" : "Generate EDA"}
-        </button>
+        <div className="flex flex-wrap gap-2">
+          {result ? (
+            <>
+              <button
+                type="button"
+                onClick={() => {
+                  void exportDatasetAnalysis(accessToken, datasetId, "csv", "eda")
+                    .then((blob) => triggerBlobDownload(blob, "eda_analysis.csv"))
+                    .catch((err) =>
+                      setErrorMessage(err instanceof Error ? err.message : "Export failed."),
+                    );
+                }}
+                className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"
+              >
+                Export EDA CSV
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  void exportDatasetAnalysis(accessToken, datasetId, "json", "eda")
+                    .then((blob) => triggerBlobDownload(blob, "eda_analysis.json"))
+                    .catch((err) =>
+                      setErrorMessage(err instanceof Error ? err.message : "Export failed."),
+                    );
+                }}
+                className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"
+              >
+                Export EDA JSON
+              </button>
+            </>
+          ) : null}
+          <button
+            type="button"
+            disabled={isRunning}
+            onClick={() => void handleRunEda(scatterX, scatterY)}
+            className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
+          >
+            {isRunning ? "Generating EDA…" : result ? "Regenerate EDA" : "Generate EDA"}
+          </button>
+        </div>
       </div>
 
       {isRunning && activeJob ? (
@@ -404,6 +449,13 @@ export function DatasetEdaPanel({
               </div>
             </article>
           ) : null}
+
+          <AiExplanationCard
+            accessToken={accessToken}
+            datasetId={datasetId}
+            scope="eda"
+            title="AI EDA Insights"
+          />
         </div>
       )}
     </section>

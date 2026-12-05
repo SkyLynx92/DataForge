@@ -8,6 +8,7 @@ import { DatasetEdaPanel } from "@/components/DatasetEdaPanel";
 import { DatasetModelLabPanel } from "@/components/DatasetModelLabPanel";
 import { DatasetPreprocessingPanel } from "@/components/DatasetPreprocessingPanel";
 import { DatasetProfilePanel } from "@/components/DatasetProfilePanel";
+import { ReportsWorkspace } from "@/components/ReportsWorkspace";
 import {
   getDataset,
   getDatasetPreview,
@@ -39,7 +40,7 @@ export function DatasetDetailWorkspace({ datasetId }: { datasetId: string }) {
   const [preview, setPreview] = useState<DatasetPreviewResponse | null>(null);
   const [offset, setOffset] = useState(0);
   const [activeTab, setActiveTab] = useState<
-    "preview" | "schema" | "profile" | "eda" | "preprocessing" | "model_lab"
+    "preview" | "schema" | "profile" | "eda" | "preprocessing" | "model_lab" | "reports"
   >("preview");
   const [loading, setLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -277,6 +278,19 @@ export function DatasetDetailWorkspace({ datasetId }: { datasetId: string }) {
             >
               Model Lab
             </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === "reports"}
+              onClick={() => setActiveTab("reports")}
+              className={`border-b-2 px-4 py-2 text-sm font-medium ${
+                activeTab === "reports"
+                  ? "border-slate-900 text-slate-900"
+                  : "border-transparent text-slate-500 hover:text-slate-700"
+              }`}
+            >
+              Reports
+            </button>
           </div>
 
           {activeTab === "preview" ? (
@@ -412,11 +426,16 @@ export function DatasetDetailWorkspace({ datasetId }: { datasetId: string }) {
               accessToken={accessToken}
               columns={columns}
             />
-          ) : (
+          ) : activeTab === "model_lab" ? (
             <DatasetModelLabPanel
               datasetId={datasetId}
               accessToken={accessToken}
               columns={columns}
+            />
+          ) : (
+            <ReportsWorkspace
+              initialProjectId={dataset.project_id}
+              initialDatasetId={dataset.id}
             />
           )}
         </>

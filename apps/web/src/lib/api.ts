@@ -1161,3 +1161,261 @@ export async function deleteExperiment(accessToken: string, experimentId: string
     throw await parseError(response, `Failed to delete experiment (HTTP ${response.status}).`);
   }
 }
+
+export type ExplanationScope = "profile" | "eda" | "experiment" | "dataset_overview";
+export type ReportType = "full" | "profile_eda" | "experiment";
+
+export interface ExplanationRequestInput {
+  scope: ExplanationScope;
+  experiment_id?: string | null;
+  focus_columns?: string[];
+  question?: string | null;
+}
+
+export interface ExplanationResponse {
+  dataset_id: string;
+  scope: ExplanationScope;
+  experiment_id: string | null;
+  is_ai_assisted: boolean;
+  label: string;
+  model_name: string | null;
+  prompt_version: string;
+  narrative: string;
+  key_points: string[];
+  caveats: string[];
+  fallback_used: boolean;
+  fallback_reason: string | null;
+  grounded_summary: Record<string, unknown>;
+  generated_at: string;
+}
+
+export interface ReportCreateInput {
+  dataset_id: string;
+  experiment_id?: string | null;
+  title?: string | null;
+  report_type: ReportType;
+  include_profile?: boolean;
+  include_eda?: boolean;
+  include_experiment?: boolean;
+  include_ai_summary?: boolean;
+}
+
+export interface ReportRecord {
+  id: string;
+  project_id: string;
+  dataset_id: string;
+  experiment_id: string | null;
+  owner_id: string;
+  title: string;
+  report_type: ReportType;
+  sections_json: {
+    include_profile?: boolean;
+    include_eda?: boolean;
+    include_experiment?: boolean;
+    include_ai_summary?: boolean;
+    ai_assisted_used?: boolean;
+    package_versions?: Record<string, string>;
+  };
+  storage_path: string;
+  content_type: string;
+  file_size_bytes: number;
+  include_ai_summary: boolean;
+  ai_model: string | null;
+  prompt_version: string | null;
+  created_at: string;
+}
+
+export interface ReportListResponse {
+  items: ReportRecord[];
+  limit: number;
+  offset: number;
+  count: number;
+}
+
+export async function explainDataset(
+  accessToken: string,
+  datasetId: string,
+  input: ExplanationRequestInput,
+): Promise<ExplanationResponse> {
+  const response = await fetch(`${getApiBaseUrl()}/api/v1/datasets/${datasetId}/explanations`, {
+    method: "POST",
+    headers: {
+      Accept: "application/json",
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${accessToken}`,
+    },
+    body: JSON.stringify(input),
+  });
+
+  if (!response.ok) {
+    throw await parseError(response, `Failed to generate explanation (HTTP ${response.status}).`);
+  }
+
+  return (await response.json()) as ExplanationResponse;
+}
+
+export async function createProjectReport(
+  accessToken: string,
+  projectId: string,
+  input: ReportCreateInput,
+): Promise<ReportRecord> {
+  const response = await fetch(`${getApiBaseUrl()}/api/v1/projects/${projectId}/reports`, {
+    method: "POST",
+    headers: {
+      Accept: "application/json",
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${accessToken}`,
+    },
+    body: JSON.stringify(input),
+  });
+
+  if (!response.ok) {
+    throw await parseError(response, `Failed to generate report (HTTP ${response.status}).`);
+  }
+
+  return (await response.json()) as ReportRecord;
+}
+
+export async function listReports(
+  accessToken: string,
+  signal?: AbortSignal,
+): Promise<ReportListResponse> {
+  const response = await fetch(`${getApiBaseUrl()}/api/v1/reports`, {
+    method: "GET",
+    headers: {
+      Accept: "application/json",
+      Authorization: `Bearer ${accessToken}`,
+    },
+    cache: "no-store",
+    signal,
+  });
+
+  if (!response.ok) {
+    throw await parseError(response, `Failed to load reports (HTTP ${response.status}).`);
+  }
+
+  return (await response.json()) as ReportListResponse;
+}
+
+export async function listProjectReports(
+  accessToken: string,
+  projectId: string,
+  signal?: AbortSignal,
+): Promise<ReportListResponse> {
+  const response = await fetch(`${getApiBaseUrl()}/api/v1/projects/${projectId}/reports`, {
+    method: "GET",
+    headers: {
+      Accept: "application/json",
+      Authorization: `Bearer ${accessToken}`,
+    },
+    cache: "no-store",
+    signal,
+  });
+
+  if (!response.ok) {
+    throw await parseError(response, `Failed to load project reports (HTTP ${response.status}).`);
+  }
+
+  return (await response.json()) as ReportListResponse;
+}
+
+export async function downloadReportPdf(accessToken: string, reportId: string): Promise<Blob> {
+  const response = await fetch(`${getApiBaseUrl()}/api/v1/reports/${reportId}/download`, {
+    method: "GET",
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+    },
+  });
+
+  if (!response.ok) {
+    throw await parseError(response, `Failed to download PDF report (HTTP ${response.status}).`);
+  }
+
+  return await response.blob();
+}
+
+export async function deleteReport(accessToken: string, reportId: string): Promise<void> {
+  const response = await fetch(`${getApiBaseUrl()}/api/v1/reports/${reportId}`, {
+    method: "DELETE",
+    headers: {
+      Accept: "application/json",
+      Authorization: `Bearer ${accessToken}`,
+    },
+  });
+
+  if (!response.ok) {
+    throw await parseError(response, `Failed to delete report (HTTP ${response.status}).`);
+  }
+}
+
+export async function exportDatasetAnalysis(
+  accessToken: string,
+  datasetId: string,
+  format: "json" | "csv",
+  section: "profile" | "eda" | "all",
+): Promise<Blob> {
+  const params = new URLSearchParams({ format, section });
+  const response = await fetch(
+    `${getApiBaseUrl()}/api/v1/datasets/${datasetId}/exports/analysis?${params.toString()}`,
+    {
+      method: "GET",
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+      },
+    },
+  );
+
+  if (!response.ok) {
+    throw await parseError(response, `Failed to export analysis (HTTP ${response.status}).`);
+  }
+
+  return await response.blob();
+}
+
+export async function exportExperimentMetrics(
+  accessToken: string,
+  experimentId: string,
+  format: "json" | "csv",
+): Promise<Blob> {
+  const params = new URLSearchParams({ format });
+  const response = await fetch(
+    `${getApiBaseUrl()}/api/v1/experiments/${experimentId}/exports/metrics?${params.toString()}`,
+    {
+      method: "GET",
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+      },
+    },
+  );
+
+  if (!response.ok) {
+    throw await parseError(response, `Failed to export experiment metrics (HTTP ${response.status}).`);
+  }
+
+  return await response.blob();
+}
+
+export async function exportExperimentModel(
+  accessToken: string,
+  experimentId: string,
+  acknowledgeSecurityWarning: boolean,
+): Promise<Blob> {
+  const params = new URLSearchParams({
+    acknowledge_security_warning: acknowledgeSecurityWarning ? "true" : "false",
+  });
+  const response = await fetch(
+    `${getApiBaseUrl()}/api/v1/experiments/${experimentId}/exports/model?${params.toString()}`,
+    {
+      method: "GET",
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+      },
+    },
+  );
+
+  if (!response.ok) {
+    throw await parseError(response, `Failed to export model artifact (HTTP ${response.status}).`);
+  }
+
+  return await response.blob();
+}

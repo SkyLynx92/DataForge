@@ -18,7 +18,7 @@ const NAV_ITEMS: NavItem[] = [
   { label: "Projects", href: "/projects", enabled: true },
   { label: "Datasets", href: "/datasets", enabled: true },
   { label: "Experiments", href: "#experiments", enabled: false, milestone: "M5" },
-  { label: "Reports", href: "#reports", enabled: false, milestone: "M6" },
+  { label: "Reports", href: "/reports", enabled: true },
   { label: "Settings", href: "#settings", enabled: false, milestone: "M2+" },
 ];
 

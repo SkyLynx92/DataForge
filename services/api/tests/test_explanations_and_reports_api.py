@@ -1,0 +1,464 @@
+"""API tests for Milestone 6 Gemini explanations, deterministic fallback, reports, and exports."""
+
+import csv
+import io
+import json
+from datetime import UTC, datetime
+from typing import Any
+from uuid import UUID
+
+import httpx
+from fastapi.testclient import TestClient
+
+from services.api.app.auth import AuthenticatedUser
+from services.api.app.config import Settings
+from services.api.app.gemini import GeminiExplanationService
+from services.api.app.main import create_app
+from services.api.app.schemas import ReportResponse, ReportType
+from services.api.tests.test_analysis_api import InMemoryAnalysisJobRepository
+from services.api.tests.test_datasets_api import (
+    InMemoryDatasetRepository,
+    InMemoryDatasetStorage,
+    InMemoryProjectRepository,
+    StubTokenVerifier,
+)
+from services.api.tests.test_experiments_api import InMemoryExperimentRepository
+from services.api.tests.test_preprocessing_api import InMemoryPreprocessingConfigRepository
+from services.worker.jobs import InlineJobRunner
+
+
+class InMemoryReportRepository:
+    """Owner-scoped in-memory report store mirroring PostgreSQL RLS."""
+
+    def __init__(self) -> None:
+        self._rows: dict[UUID, ReportResponse] = {}
+
+    def create_report(
+        self,
+        user: AuthenticatedUser,
+        *,
+        report_id: UUID,
+        project_id: UUID,
+        dataset_id: UUID,
+        experiment_id: UUID | None,
+        title: str,
+        report_type: ReportType,
+        sections_json: dict[str, Any],
+        storage_path: str,
+        file_size_bytes: int,
+        include_ai_summary: bool,
+        ai_model: str | None,
+        prompt_version: str | None,
+    ) -> ReportResponse:
+        report = ReportResponse(
+            id=report_id,
+            project_id=project_id,
+            dataset_id=dataset_id,
+            experiment_id=experiment_id,
+            owner_id=user.id,
+            title=title,
+            report_type=report_type,
+            sections_json=sections_json,
+            storage_path=storage_path,
+            content_type="application/pdf",
+            file_size_bytes=file_size_bytes,
+            include_ai_summary=include_ai_summary,
+            ai_model=ai_model,
+            prompt_version=prompt_version,
+            created_at=datetime.now(UTC),
+        )
+        self._rows[report.id] = report
+        return report
+
+    def get_for_user(self, user: AuthenticatedUser, report_id: UUID) -> ReportResponse | None:
+        report = self._rows.get(report_id)
+        if report is None or report.owner_id != user.id:
+            return None
+        return report
+
+    def list_for_user(
+        self,
+        user: AuthenticatedUser,
+        *,
+        limit: int = 50,
+        offset: int = 0,
+    ) -> list[ReportResponse]:
+        items = [r for r in self._rows.values() if r.owner_id == user.id]
+        items.sort(key=lambda r: r.created_at, reverse=True)
+        return items[offset : offset + limit]
+
+    def list_for_project(
+        self,
+        user: AuthenticatedUser,
+        project_id: UUID,
+        *,
+        limit: int = 50,
+        offset: int = 0,
+    ) -> list[ReportResponse]:
+        items = [
+            r for r in self._rows.values() if r.owner_id == user.id and r.project_id == project_id
+        ]
+        items.sort(key=lambda r: r.created_at, reverse=True)
+        return items[offset : offset + limit]
+
+    def delete(self, user: AuthenticatedUser, report_id: UUID) -> bool:
+        if self.get_for_user(user, report_id) is None:
+            return False
+        del self._rows[report_id]
+        return True
+
+
+def _sample_csv_bytes() -> bytes:
+    lines = ["id_note,age,income,churn"]
+    for i in range(40):
+        age = 22 + (i % 25)
+        income = 35000 + i * 1200
+        churn = "yes" if i % 3 == 0 else "no"
+        lines.append(f"secret_raw_row_token_{i},{age},{income},{churn}")
+    return ("\n".join(lines) + "\n").encode("utf-8")
+
+
+def _build_client(
+    *,
+    gemini_api_key: str = "",
+    gemini_transport: httpx.BaseTransport | None = None,
+) -> tuple[TestClient, dict[str, str], dict[str, str]]:
+    settings = Settings(
+        _env_file=None,
+        supabase_url="https://example.supabase.co",
+        supabase_anon_key="anon",
+        gemini_api_key=gemini_api_key,
+        gemini_model="gemini-4-hydrogen",
+    )
+    app = create_app(settings)
+    app.state.token_verifier = StubTokenVerifier()
+    app.state.project_repository = InMemoryProjectRepository()
+    app.state.dataset_repository = InMemoryDatasetRepository()
+    app.state.dataset_storage = InMemoryDatasetStorage()
+    app.state.artifact_storage = InMemoryDatasetStorage()
+    app.state.preprocessing_config_repository = InMemoryPreprocessingConfigRepository()
+    app.state.analysis_job_repository = InMemoryAnalysisJobRepository()
+    app.state.experiment_repository = InMemoryExperimentRepository()
+    app.state.report_repository = InMemoryReportRepository()
+    app.state.job_runner = InlineJobRunner()
+    if gemini_transport is not None:
+        app.state.explanation_service = GeminiExplanationService(
+            settings=settings,
+            client=httpx.Client(transport=gemini_transport),
+        )
+    return (
+        TestClient(app),
+        {"Authorization": "Bearer token-user-a"},
+        {"Authorization": "Bearer token-user-b"},
+    )
+
+
+def _setup_analyzed_dataset(client: TestClient, headers: dict[str, str]) -> tuple[str, str, str]:
+    project_id = str(
+        client.post("/api/v1/projects", headers=headers, json={"name": "M6 Project"}).json()["id"]
+    )
+    dataset_id = str(
+        client.post(
+            f"/api/v1/projects/{project_id}/datasets",
+            headers=headers,
+            files={"file": ("customers.csv", _sample_csv_bytes(), "text/csv")},
+        ).json()["id"]
+    )
+    assert client.post(f"/api/v1/datasets/{dataset_id}/profile", headers=headers).status_code == 202
+    assert client.post(f"/api/v1/datasets/{dataset_id}/eda", headers=headers).status_code == 202
+    exp_resp = client.post(
+        f"/api/v1/datasets/{dataset_id}/experiments",
+        headers=headers,
+        json={
+            "name": "Churn Classifier",
+            "task_type": "classification",
+            "target_column": "churn",
+            "models": ["dummy_classifier", "logistic_regression"],
+            "test_size": 0.25,
+            "random_seed": 42,
+        },
+    )
+    assert exp_resp.status_code == 202
+    experiment_id = str(exp_resp.json()["id"])
+    return project_id, dataset_id, experiment_id
+
+
+def test_gemini_explanation_uses_grounded_summary_only_and_never_raw_rows() -> None:
+    """Server-side Gemini call receives compact computed summaries, not raw dataset rows."""
+    captured_requests: list[dict[str, Any]] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        assert request.headers.get("x-goog-api-key") == "test-secret-key"
+        body = json.loads(request.content.decode("utf-8"))
+        captured_requests.append(body)
+        return httpx.Response(
+            200,
+            json={
+                "output_text": json.dumps(
+                    {
+                        "narrative": (
+                            "Logistic Regression outperformed the dummy baseline on weighted F1."
+                        ),
+                        "key_points": [
+                            "40 rows and 4 columns were analyzed.",
+                            "Income and age show a deterministic positive linear association.",
+                        ],
+                        "caveats": ["Small 40-row fixture limits generalization."],
+                    }
+                )
+            },
+        )
+
+    client, headers_a, _ = _build_client(
+        gemini_api_key="test-secret-key",
+        gemini_transport=httpx.MockTransport(handler),
+    )
+    _, dataset_id, experiment_id = _setup_analyzed_dataset(client, headers_a)
+
+    resp = client.post(
+        f"/api/v1/datasets/{dataset_id}/explanations",
+        headers=headers_a,
+        json={
+            "scope": "experiment",
+            "experiment_id": experiment_id,
+            "question": "How did logistic regression perform vs baseline?",
+        },
+    )
+    assert resp.status_code == 200
+    data = resp.json()
+    assert data["is_ai_assisted"] is True
+    assert data["fallback_used"] is False
+    assert data["model_name"] == "gemini-4-hydrogen"
+    assert data["prompt_version"] == "v1.0.0"
+    assert "AI-Assisted" in data["label"]
+    assert data["grounded_summary"]["raw_rows_included"] is False
+    assert len(captured_requests) == 1
+    sent_payload = json.dumps(captured_requests[0])
+    assert "secret_raw_row_token" not in sent_payload
+    assert "test-secret-key" not in json.dumps(data)
+
+
+def test_explanation_falls_back_gracefully_when_gemini_unavailable() -> None:
+    """Missing key or upstream Gemini errors fall back cleanly to deterministic summary."""
+    client_no_key, headers_a, _ = _build_client(gemini_api_key="")
+    _, dataset_id, _ = _setup_analyzed_dataset(client_no_key, headers_a)
+
+    resp = client_no_key.post(
+        f"/api/v1/datasets/{dataset_id}/explanations",
+        headers=headers_a,
+        json={"scope": "profile"},
+    )
+    assert resp.status_code == 200
+    data = resp.json()
+    assert data["is_ai_assisted"] is False
+    assert data["fallback_used"] is True
+    assert data["model_name"] is None
+    assert "Deterministic" in data["label"]
+    assert "missing cells" in data["narrative"].lower()
+
+    def failing_handler(_request: httpx.Request) -> httpx.Response:
+        return httpx.Response(503, json={"error": "unavailable"})
+
+    client_err, headers_a2, _ = _build_client(
+        gemini_api_key="test-key",
+        gemini_transport=httpx.MockTransport(failing_handler),
+    )
+    _, dataset_id_2, _ = _setup_analyzed_dataset(client_err, headers_a2)
+    resp_err = client_err.post(
+        f"/api/v1/datasets/{dataset_id_2}/explanations",
+        headers=headers_a2,
+        json={"scope": "eda"},
+    )
+    assert resp_err.status_code == 200
+    err_data = resp_err.json()
+    assert err_data["fallback_used"] is True
+    assert err_data["is_ai_assisted"] is False
+    assert "HTTP 503" in (err_data["fallback_reason"] or "")
+
+
+def test_explanation_requires_completed_prerequisite_step() -> None:
+    """Requesting profile/EDA/experiment explanation before completion returns 422."""
+    client, headers_a, _ = _build_client()
+    project_id = str(
+        client.post("/api/v1/projects", headers=headers_a, json={"name": "Empty P"}).json()["id"]
+    )
+    dataset_id = str(
+        client.post(
+            f"/api/v1/projects/{project_id}/datasets",
+            headers=headers_a,
+            files={"file": ("customers.csv", _sample_csv_bytes(), "text/csv")},
+        ).json()["id"]
+    )
+
+    assert (
+        client.post(
+            f"/api/v1/datasets/{dataset_id}/explanations",
+            headers=headers_a,
+            json={"scope": "profile"},
+        ).status_code
+        == 422
+    )
+    assert (
+        client.post(
+            f"/api/v1/datasets/{dataset_id}/explanations",
+            headers=headers_a,
+            json={"scope": "eda"},
+        ).status_code
+        == 422
+    )
+    assert (
+        client.post(
+            f"/api/v1/datasets/{dataset_id}/explanations",
+            headers=headers_a,
+            json={"scope": "experiment"},
+        ).status_code
+        == 422
+    )
+
+
+def test_reports_exports_security_warning_and_cross_user_isolation() -> None:
+    """Verify PDF report generation/download, CSV/JSON exports, model warning, and RLS."""
+
+    def ok_handler(_request: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            200,
+            json={
+                "output_text": json.dumps(
+                    {
+                        "narrative": "Summary grounded in computed metrics.",
+                        "key_points": ["Weighted F1 exceeded baseline."],
+                        "caveats": ["No causal claims."],
+                    }
+                )
+            },
+        )
+
+    client, headers_a, headers_b = _build_client(
+        gemini_api_key="test-key",
+        gemini_transport=httpx.MockTransport(ok_handler),
+    )
+    project_id, dataset_id, experiment_id = _setup_analyzed_dataset(client, headers_a)
+
+    # Create PDF report
+    create_resp = client.post(
+        f"/api/v1/projects/{project_id}/reports",
+        headers=headers_a,
+        json={
+            "dataset_id": dataset_id,
+            "experiment_id": experiment_id,
+            "title": "Customer Churn Evaluation Report",
+            "report_type": "full",
+            "include_profile": True,
+            "include_eda": True,
+            "include_experiment": True,
+            "include_ai_summary": True,
+        },
+    )
+    assert create_resp.status_code == 201
+    report = create_resp.json()
+    report_id = report["id"]
+    assert report["ai_model"] == "gemini-4-hydrogen"
+    assert report["sections_json"]["ai_assisted_used"] is True
+    assert report["file_size_bytes"] > 200
+
+    # List & download PDF
+    assert len(client.get("/api/v1/reports", headers=headers_a).json()["items"]) == 1
+    assert (
+        len(client.get(f"/api/v1/projects/{project_id}/reports", headers=headers_a).json()["items"])
+        == 1
+    )
+
+    dl_resp = client.get(f"/api/v1/reports/{report_id}/download", headers=headers_a)
+    assert dl_resp.status_code == 200
+    assert dl_resp.headers["content-type"] == "application/pdf"
+    assert dl_resp.content.startswith(b"%PDF-1.4")
+    pdf_text = dl_resp.content.decode("latin-1")
+    assert dataset_id in pdf_text
+    assert "random_seed=42" in pdf_text
+    assert "AI-Assisted Executive Summary" in pdf_text
+
+    # Exports: analysis CSV + JSON
+    analysis_csv_resp = client.get(
+        f"/api/v1/datasets/{dataset_id}/exports/analysis",
+        headers=headers_a,
+        params={"format": "csv", "section": "all"},
+    )
+    assert analysis_csv_resp.status_code == 200
+    assert "text/csv" in analysis_csv_resp.headers["content-type"]
+    csv_rows = list(csv.reader(io.StringIO(analysis_csv_resp.text)))
+    assert any(r[0] == "profile_column" for r in csv_rows)
+
+    analysis_json_resp = client.get(
+        f"/api/v1/datasets/{dataset_id}/exports/analysis",
+        headers=headers_a,
+        params={"format": "json", "section": "profile"},
+    )
+    assert analysis_json_resp.status_code == 200
+    assert analysis_json_resp.json()["dataset_id"] == dataset_id
+
+    # Exports: experiment metrics CSV + JSON
+    exp_csv_resp = client.get(
+        f"/api/v1/experiments/{experiment_id}/exports/metrics",
+        headers=headers_a,
+        params={"format": "csv"},
+    )
+    assert exp_csv_resp.status_code == 200
+    exp_rows = list(csv.reader(io.StringIO(exp_csv_resp.text)))
+    assert len(exp_rows) == 3
+
+    exp_json_resp = client.get(
+        f"/api/v1/experiments/{experiment_id}/exports/metrics",
+        headers=headers_a,
+        params={"format": "json"},
+    )
+    assert exp_json_resp.status_code == 200
+    assert exp_json_resp.json()["random_seed"] == 42
+
+    # Model export requires explicit security acknowledgement
+    blocked_model_resp = client.get(
+        f"/api/v1/experiments/{experiment_id}/exports/model",
+        headers=headers_a,
+    )
+    assert blocked_model_resp.status_code == 400
+    assert "trusted sources" in blocked_model_resp.json()["message"].lower()
+
+    allowed_model_resp = client.get(
+        f"/api/v1/experiments/{experiment_id}/exports/model",
+        headers=headers_a,
+        params={"acknowledge_security_warning": "true"},
+    )
+    assert allowed_model_resp.status_code == 200
+    assert len(allowed_model_resp.content) > 50
+    assert "trusted sources" in allowed_model_resp.headers["x-dataforge-security-warning"].lower()
+
+    # Cross-user isolation (User B blocked from User A resources)
+    assert (
+        client.post(
+            f"/api/v1/datasets/{dataset_id}/explanations",
+            headers=headers_b,
+            json={"scope": "profile"},
+        ).status_code
+        == 404
+    )
+    assert client.get(f"/api/v1/reports/{report_id}", headers=headers_b).status_code == 404
+    assert client.get(f"/api/v1/reports/{report_id}/download", headers=headers_b).status_code == 404
+    assert client.delete(f"/api/v1/reports/{report_id}", headers=headers_b).status_code == 404
+    assert (
+        client.get(
+            f"/api/v1/datasets/{dataset_id}/exports/analysis",
+            headers=headers_b,
+        ).status_code
+        == 404
+    )
+    assert (
+        client.get(
+            f"/api/v1/experiments/{experiment_id}/exports/model",
+            headers=headers_b,
+            params={"acknowledge_security_warning": "true"},
+        ).status_code
+        == 404
+    )
+
+    # Delete report as owner
+    assert client.delete(f"/api/v1/reports/{report_id}", headers=headers_a).status_code == 204
+    assert client.get(f"/api/v1/reports/{report_id}", headers=headers_a).status_code == 404

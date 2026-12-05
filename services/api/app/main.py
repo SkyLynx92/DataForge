@@ -18,9 +18,11 @@ from services.api.app.routes.analysis import router as analysis_router
 from services.api.app.routes.auth import router as auth_router
 from services.api.app.routes.datasets import router as datasets_router
 from services.api.app.routes.experiments import router as experiments_router
+from services.api.app.routes.explanations import router as explanations_router
 from services.api.app.routes.health import router as health_router
 from services.api.app.routes.preprocessing import router as preprocessing_router
 from services.api.app.routes.projects import router as projects_router
+from services.api.app.routes.reports import router as reports_router
 from services.api.app.schemas import ErrorEnvelope
 
 logger = logging.getLogger("dataforge.api")
@@ -164,6 +166,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     application.include_router(analysis_router)
     application.include_router(preprocessing_router)
     application.include_router(experiments_router)
+    application.include_router(explanations_router)
+    application.include_router(reports_router)
     return application
 
 
