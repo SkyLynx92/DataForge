@@ -870,3 +870,294 @@ export async function deletePreprocessingConfig(
     );
   }
 }
+
+export type TaskType = "classification" | "regression";
+
+export type TargetInspectResponse = {
+  dataset_id: string;
+  target_column: string;
+  inferred_target_type: SemanticDataType;
+  suggested_task: TaskType;
+  rationale: string;
+  row_count: number;
+  non_null_count: number;
+  null_count: number;
+  unique_count: number;
+  class_distribution: { label: string; count: number; ratio: number }[];
+  numeric_summary: Record<string, number | null> | null;
+  imbalance_warning: string | null;
+  leakage_warnings: string[];
+};
+
+export type TrainedModelResult = {
+  model_name: string;
+  display_name: string;
+  is_baseline: boolean;
+  metrics: {
+    accuracy?: number | null;
+    precision_macro?: number | null;
+    precision_weighted?: number | null;
+    recall_macro?: number | null;
+    recall_weighted?: number | null;
+    f1_macro?: number | null;
+    f1_weighted?: number | null;
+    roc_auc?: number | null;
+    roc_auc_note?: string | null;
+    positive_class?: string | null;
+    averaging_notes?: string;
+    confusion_matrix?: { labels: string[]; matrix: number[][] };
+    per_class_metrics?: {
+      label: string;
+      precision: number | null;
+      recall: number | null;
+      f1: number | null;
+      support: number;
+    }[];
+    mae?: number | null;
+    mse?: number | null;
+    rmse?: number | null;
+    r2?: number | null;
+    r2_note?: string | null;
+    actual_vs_predicted?: { actual: number | null; predicted: number | null }[];
+    residuals?: { predicted: number | null; residual: number | null }[];
+  };
+};
+
+export type ExperimentMetricsPayload = {
+  task_type: TaskType;
+  target_column: string;
+  primary_metric: string;
+  best_model_name: string;
+  best_model_display_name: string;
+  baseline_model_name: string;
+  split: {
+    rows_before_cleaning: number;
+    rows_after_cleaning: number;
+    train_rows: number;
+    test_rows: number;
+    train_outliers_removed: number;
+    test_size: number;
+    random_seed: number;
+    stratified: boolean;
+    fitted_on_train_only: boolean;
+  };
+  class_distribution: { label: string; count: number; ratio: number }[];
+  models: TrainedModelResult[];
+  warnings: string[];
+  disclosure: string;
+};
+
+export type ExperimentRecord = {
+  id: string;
+  project_id: string;
+  dataset_id: string;
+  preprocessing_config_id: string | null;
+  job_id: string | null;
+  owner_id: string;
+  name: string;
+  task_type: TaskType;
+  target_column: string;
+  status: JobStatus;
+  config_json: {
+    task_type: TaskType;
+    target_column: string;
+    models: string[];
+    test_size: number;
+    random_seed: number;
+    stratify: boolean;
+    preprocessing: PreprocessingConfig;
+  };
+  metrics_json: ExperimentMetricsPayload | null;
+  best_model_name: string | null;
+  artifact_path: string | null;
+  error_code: string | null;
+  error_message_safe: string | null;
+  created_at: string;
+  started_at: string | null;
+  finished_at: string | null;
+};
+
+export type ExperimentListResponse = {
+  items: ExperimentRecord[];
+  limit: number;
+  offset: number;
+  count: number;
+};
+
+export type ExperimentComparisonEntry = {
+  experiment_id: string;
+  name: string;
+  dataset_id: string;
+  target_column: string;
+  task_type: TaskType;
+  status: JobStatus;
+  best_model_name: string | null;
+  best_metrics: Record<string, unknown>;
+  baseline_model_name: string | null;
+  baseline_metrics: Record<string, unknown>;
+  created_at: string;
+};
+
+export type ExperimentCompareResponse = {
+  task_type: TaskType;
+  primary_metric: string;
+  items: ExperimentComparisonEntry[];
+};
+
+export async function inspectDatasetTarget(
+  accessToken: string,
+  datasetId: string,
+  targetColumn: string,
+): Promise<TargetInspectResponse> {
+  const response = await fetch(`${getApiBaseUrl()}/api/v1/datasets/${datasetId}/target-inspect`, {
+    method: "POST",
+    headers: {
+      Accept: "application/json",
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${accessToken}`,
+    },
+    body: JSON.stringify({ target_column: targetColumn }),
+  });
+
+  if (!response.ok) {
+    throw await parseError(response, `Failed to inspect target column (HTTP ${response.status}).`);
+  }
+
+  return (await response.json()) as TargetInspectResponse;
+}
+
+export async function createExperiment(
+  accessToken: string,
+  datasetId: string,
+  payload: {
+    name?: string;
+    task_type: TaskType;
+    target_column: string;
+    models: string[];
+    test_size?: number;
+    random_seed?: number;
+    stratify?: boolean;
+    preprocessing_config_id?: string | null;
+    preprocessing?: PreprocessingConfig | null;
+  },
+): Promise<ExperimentRecord> {
+  const response = await fetch(`${getApiBaseUrl()}/api/v1/datasets/${datasetId}/experiments`, {
+    method: "POST",
+    headers: {
+      Accept: "application/json",
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${accessToken}`,
+    },
+    body: JSON.stringify(payload),
+  });
+
+  if (!response.ok) {
+    throw await parseError(response, `Failed to start training experiment (HTTP ${response.status}).`);
+  }
+
+  return (await response.json()) as ExperimentRecord;
+}
+
+export async function listDatasetExperiments(
+  accessToken: string,
+  datasetId: string,
+  signal?: AbortSignal,
+): Promise<ExperimentListResponse> {
+  const response = await fetch(`${getApiBaseUrl()}/api/v1/datasets/${datasetId}/experiments`, {
+    method: "GET",
+    headers: {
+      Accept: "application/json",
+      Authorization: `Bearer ${accessToken}`,
+    },
+    cache: "no-store",
+    signal,
+  });
+
+  if (!response.ok) {
+    throw await parseError(response, `Failed to load experiments (HTTP ${response.status}).`);
+  }
+
+  return (await response.json()) as ExperimentListResponse;
+}
+
+export async function listProjectExperiments(
+  accessToken: string,
+  projectId: string,
+  signal?: AbortSignal,
+): Promise<ExperimentListResponse> {
+  const response = await fetch(`${getApiBaseUrl()}/api/v1/projects/${projectId}/experiments`, {
+    method: "GET",
+    headers: {
+      Accept: "application/json",
+      Authorization: `Bearer ${accessToken}`,
+    },
+    cache: "no-store",
+    signal,
+  });
+
+  if (!response.ok) {
+    throw await parseError(
+      response,
+      `Failed to load project experiments (HTTP ${response.status}).`,
+    );
+  }
+
+  return (await response.json()) as ExperimentListResponse;
+}
+
+export async function getExperiment(
+  accessToken: string,
+  experimentId: string,
+  signal?: AbortSignal,
+): Promise<ExperimentRecord> {
+  const response = await fetch(`${getApiBaseUrl()}/api/v1/experiments/${experimentId}`, {
+    method: "GET",
+    headers: {
+      Accept: "application/json",
+      Authorization: `Bearer ${accessToken}`,
+    },
+    cache: "no-store",
+    signal,
+  });
+
+  if (!response.ok) {
+    throw await parseError(response, `Failed to load experiment (HTTP ${response.status}).`);
+  }
+
+  return (await response.json()) as ExperimentRecord;
+}
+
+export async function compareExperiments(
+  accessToken: string,
+  experimentIds: string[],
+): Promise<ExperimentCompareResponse> {
+  const response = await fetch(`${getApiBaseUrl()}/api/v1/experiments/compare`, {
+    method: "POST",
+    headers: {
+      Accept: "application/json",
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${accessToken}`,
+    },
+    body: JSON.stringify({ experiment_ids: experimentIds }),
+  });
+
+  if (!response.ok) {
+    throw await parseError(response, `Failed to compare experiments (HTTP ${response.status}).`);
+  }
+
+  return (await response.json()) as ExperimentCompareResponse;
+}
+
+export async function deleteExperiment(accessToken: string, experimentId: string): Promise<void> {
+  const response = await fetch(`${getApiBaseUrl()}/api/v1/experiments/${experimentId}`, {
+    method: "DELETE",
+    headers: {
+      Accept: "application/json",
+      Authorization: `Bearer ${accessToken}`,
+    },
+  });
+
+  if (!response.ok) {
+    throw await parseError(response, `Failed to delete experiment (HTTP ${response.status}).`);
+  }
+}

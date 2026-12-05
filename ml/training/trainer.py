@@ -1,0 +1,499 @@
+"""Leak-free scikit-learn supervised ML training and target inspection engine."""
+
+import io
+import math
+from typing import Any
+
+import joblib
+import numpy as np
+import pandas as pd
+from sklearn.dummy import DummyClassifier, DummyRegressor
+from sklearn.ensemble import (
+    HistGradientBoostingClassifier,
+    HistGradientBoostingRegressor,
+    RandomForestClassifier,
+    RandomForestRegressor,
+)
+from sklearn.linear_model import LogisticRegression, Ridge
+from sklearn.model_selection import train_test_split
+from sklearn.pipeline import Pipeline
+
+from ml.datasets.io import infer_schema
+from ml.evaluation.metrics import evaluate_classification, evaluate_regression
+from ml.preprocessing.pipeline import (
+    PreprocessingValidationError,
+    _compute_train_iqr_bounds,
+    _prepare_feature_frame,
+    apply_stateless_row_cleaning,
+    build_preprocessing_pipeline,
+    resolve_feature_groups,
+)
+from ml.training.config import TaskType, TrainingConfig
+
+
+class TrainingValidationError(Exception):
+    """Domain validation error surfaced with safe code and message."""
+
+    def __init__(self, code: str, message: str) -> None:
+        super().__init__(message)
+        self.code = code
+        self.message = message
+
+
+def _safe_float(value: Any, *, digits: int = 4) -> float | None:
+    if value is None:
+        return None
+    try:
+        num = float(value)
+    except (TypeError, ValueError):
+        return None
+    if math.isnan(num) or math.isinf(num):
+        return None
+    return round(num, digits)
+
+
+def _display_model_name(model_name: str) -> str:
+    labels = {
+        "dummy_classifier": "Dummy Baseline (Most Frequent)",
+        "logistic_regression": "Logistic Regression",
+        "random_forest_classifier": "Random Forest Classifier",
+        "hist_gradient_boosting_classifier": "HistGradientBoosting Classifier",
+        "dummy_regressor": "Dummy Baseline (Mean)",
+        "ridge_regression": "Ridge Regression",
+        "random_forest_regressor": "Random Forest Regressor",
+        "hist_gradient_boosting_regressor": "HistGradientBoosting Regressor",
+    }
+    return labels.get(model_name, model_name)
+
+
+def _build_estimator(model_name: str, random_seed: int) -> Any:
+    if model_name == "dummy_classifier":
+        return DummyClassifier(strategy="most_frequent", random_state=random_seed)
+    if model_name == "logistic_regression":
+        return LogisticRegression(max_iter=1000, random_state=random_seed)
+    if model_name == "random_forest_classifier":
+        return RandomForestClassifier(n_estimators=100, random_state=random_seed, n_jobs=1)
+    if model_name == "hist_gradient_boosting_classifier":
+        return HistGradientBoostingClassifier(random_state=random_seed)
+    if model_name == "dummy_regressor":
+        return DummyRegressor(strategy="mean")
+    if model_name == "ridge_regression":
+        return Ridge(random_state=random_seed)
+    if model_name == "random_forest_regressor":
+        return RandomForestRegressor(n_estimators=100, random_state=random_seed, n_jobs=1)
+    if model_name == "hist_gradient_boosting_regressor":
+        return HistGradientBoostingRegressor(random_state=random_seed)
+    raise TrainingValidationError("UNSUPPORTED_MODEL", f"Unsupported model: {model_name}.")
+
+
+def inspect_target_column(
+    df: pd.DataFrame,
+    target_column: str,
+    schema_columns: list[dict[str, Any]] | None = None,
+) -> dict[str, Any]:
+    """Validate candidate target, suggest task type, and detect leakage/imbalance risks."""
+    working = df.copy(deep=True)
+    working.columns = [str(col) for col in working.columns]
+    if target_column not in working.columns:
+        raise TrainingValidationError(
+            "TARGET_NOT_FOUND",
+            f"Target column '{target_column}' was not found in this dataset.",
+        )
+
+    inferred = infer_schema(working)
+    type_map: dict[str, str] = {
+        str(col["name"]): str(col["effective_type"]) for col in inferred["columns"]
+    }
+    if schema_columns:
+        for item in schema_columns:
+            if isinstance(item, dict) and "name" in item and "effective_type" in item:
+                col_name = str(item["name"])
+                if col_name in type_map:
+                    type_map[col_name] = str(item["effective_type"])
+
+    target_type = type_map.get(target_column, "categorical")
+    series = working[target_column]
+    non_null = series.dropna()
+    null_count = int(series.isna().sum())
+    non_null_count = int(len(non_null))
+    unique_count = int(non_null.nunique())
+
+    if target_type == "datetime":
+        raise TrainingValidationError(
+            "INVALID_TARGET",
+            f"Column '{target_column}' has datetime type and cannot be used directly as target.",
+        )
+    if non_null_count < 10:
+        raise TrainingValidationError(
+            "INVALID_TARGET",
+            (
+                f"Target '{target_column}' has only {non_null_count} non-null values "
+                "(minimum 10 required)."
+            ),
+        )
+    if unique_count < 2:
+        raise TrainingValidationError(
+            "INVALID_TARGET",
+            f"Target '{target_column}' has fewer than 2 distinct non-null values.",
+        )
+    if target_type in ("categorical", "text") and unique_count == non_null_count:
+        raise TrainingValidationError(
+            "INVALID_TARGET",
+            f"Target '{target_column}' has all unique values and looks like an identifier column.",
+        )
+
+    suggested_task: TaskType
+    rationale: str
+    if target_type in ("categorical", "boolean", "text"):
+        if unique_count > 50:
+            raise TrainingValidationError(
+                "INVALID_TARGET",
+                f"Categorical target '{target_column}' has {unique_count} classes (limit 50).",
+            )
+        suggested_task = "classification"
+        rationale = (
+            f"Suggested classification because '{target_column}' is {target_type} with "
+            f"{unique_count} distinct classes."
+        )
+    else:
+        num_vals = pd.to_numeric(non_null, errors="coerce").dropna()
+        is_discrete_int = bool(
+            not num_vals.empty and np.all(np.isclose(num_vals.to_numpy(), np.round(num_vals)))
+        )
+        if (
+            is_discrete_int
+            and unique_count <= 15
+            and (unique_count / max(non_null_count, 1)) <= 0.25
+        ):
+            suggested_task = "classification"
+            rationale = (
+                f"Suggested classification because discrete numeric column '{target_column}' has "
+                f"only {unique_count} distinct values (confirm regression if ordinal/continuous)."
+            )
+        else:
+            suggested_task = "regression"
+            rationale = (
+                f"Suggested regression because numeric column '{target_column}' has "
+                f"{unique_count} distinct values."
+            )
+
+    counts = non_null.map(str).value_counts()
+    class_distribution = [
+        {
+            "label": str(label),
+            "count": int(cnt),
+            "ratio": round(float(cnt) / non_null_count, 4),
+        }
+        for label, cnt in counts.head(25).items()
+    ]
+
+    imbalance_warning: str | None = None
+    if suggested_task == "classification" and not counts.empty:
+        max_cnt = int(counts.iloc[0])
+        min_cnt = int(counts.iloc[-1])
+        if min_cnt > 0 and (max_cnt / min_cnt >= 3.0 or (min_cnt / non_null_count) < 0.15):
+            imbalance_warning = (
+                f"Class imbalance detected (largest class {max_cnt}, smallest class {min_cnt}). "
+                "Prefer macro/weighted F1 and confusion matrices over accuracy alone."
+            )
+
+    numeric_summary: dict[str, float | None] | None = None
+    target_num = pd.to_numeric(series, errors="coerce")
+    if target_type == "numeric" and int(target_num.notna().sum()) >= 2:
+        clean_num = target_num.dropna()
+        numeric_summary = {
+            "min": _safe_float(clean_num.min()),
+            "max": _safe_float(clean_num.max()),
+            "mean": _safe_float(clean_num.mean()),
+            "median": _safe_float(clean_num.median()),
+            "std": _safe_float(clean_num.std(ddof=1)),
+        }
+
+    leakage_warnings: list[str] = []
+    target_str = series.astype(str)
+    for col in working.columns:
+        if col == target_column:
+            continue
+        col_type = type_map.get(col, "categorical")
+        if col_type == "datetime":
+            leakage_warnings.append(
+                f"Column '{col}' is datetime; time-dependent data needs chronological validation."
+            )
+            continue
+        if col_type == "numeric" and target_type == "numeric":
+            col_num = pd.to_numeric(working[col], errors="coerce")
+            pair = pd.DataFrame({"x": col_num, "y": target_num}).dropna()
+            if len(pair) >= 5 and float(pair["x"].std()) > 0 and float(pair["y"].std()) > 0:
+                corr = float(pair["x"].corr(pair["y"]))
+                if not math.isnan(corr) and abs(corr) >= 0.99:
+                    leakage_warnings.append(
+                        f"Potential leakage: feature '{col}' has r={round(corr, 4)} "
+                        f"with '{target_column}'."
+                    )
+        else:
+            col_str = working[col].astype(str)
+            valid_pair = series.notna() & working[col].notna()
+            if int(valid_pair.sum()) >= 5:
+                same_ratio = float((col_str[valid_pair] == target_str[valid_pair]).mean())
+                if same_ratio >= 0.98:
+                    pct = round(same_ratio * 100, 1)
+                    leakage_warnings.append(
+                        f"Potential leakage: feature '{col}' matches target '{target_column}' "
+                        f"on {pct}% of rows."
+                    )
+
+    return {
+        "target_column": target_column,
+        "inferred_target_type": target_type,
+        "suggested_task": suggested_task,
+        "rationale": rationale,
+        "row_count": int(len(working)),
+        "non_null_count": non_null_count,
+        "null_count": null_count,
+        "unique_count": unique_count,
+        "class_distribution": class_distribution,
+        "numeric_summary": numeric_summary,
+        "imbalance_warning": imbalance_warning,
+        "leakage_warnings": leakage_warnings,
+    }
+
+
+def train_and_evaluate(
+    df: pd.DataFrame,
+    config: TrainingConfig,
+    *,
+    schema_columns: list[dict[str, Any]] | None = None,
+) -> tuple[dict[str, Any], bytes]:
+    """Train baseline and selected models using Milestone 4 preprocessing and held-out split."""
+    working = df.copy(deep=True)
+    working.columns = [str(col) for col in working.columns]
+
+    if config.target_column not in working.columns:
+        raise TrainingValidationError(
+            "TARGET_NOT_FOUND",
+            f"Target column '{config.target_column}' was not found in this dataset.",
+        )
+
+    try:
+        cleaned_df, clean_stats = apply_stateless_row_cleaning(working, config.preprocessing)
+    except PreprocessingValidationError as exc:
+        raise TrainingValidationError(exc.code, exc.message) from exc
+
+    # Supervised training cannot fit or evaluate on missing target rows.
+    before_target_drop = len(cleaned_df)
+    cleaned_df = cleaned_df.loc[cleaned_df[config.target_column].notna()].reset_index(drop=True)
+    target_nulls_dropped = int(before_target_drop - len(cleaned_df))
+
+    if len(cleaned_df) < 10:
+        raise TrainingValidationError(
+            "INSUFFICIENT_ROWS",
+            "At least 10 rows with non-null targets must remain after cleaning to train models.",
+        )
+
+    try:
+        numeric_features, categorical_features, warnings = resolve_feature_groups(
+            cleaned_df,
+            config.preprocessing,
+            schema_columns=schema_columns,
+        )
+    except PreprocessingValidationError as exc:
+        raise TrainingValidationError(exc.code, exc.message) from exc
+
+    if target_nulls_dropped > 0:
+        warnings.append(
+            f"Dropped {target_nulls_dropped} row(s) with missing target values before splitting."
+        )
+
+    if categorical_features and config.preprocessing.categorical_encoding == "none":
+        raise TrainingValidationError(
+            "INVALID_PREPROCESSING",
+            "Categorical features require onehot or ordinal encoding before model training.",
+        )
+
+    y_raw = cleaned_df[config.target_column]
+    y_target: pd.Series
+    stratify_series: pd.Series | None = None
+    class_distribution: list[dict[str, Any]] = []
+
+    if config.task_type == "classification":
+        y_target = y_raw.map(str)
+        counts = y_target.value_counts()
+        if len(counts) < 2:
+            raise TrainingValidationError(
+                "INVALID_TARGET",
+                "Classification requires at least 2 distinct target classes.",
+            )
+        if len(counts) > 50 or (len(counts) == len(y_target) and len(y_target) > 10):
+            raise TrainingValidationError(
+                "INVALID_TARGET",
+                (
+                    f"Target '{config.target_column}' has {len(counts)} classes; select regression "
+                    "or reduce target cardinality."
+                ),
+            )
+        total_y = int(len(y_target))
+        class_distribution = [
+            {"label": str(lbl), "count": int(cnt), "ratio": round(float(cnt) / total_y, 4)}
+            for lbl, cnt in counts.items()
+        ]
+        min_class_count = int(counts.min())
+        min_test_rows = max(1, int(math.floor(len(cleaned_df) * config.test_size)))
+        if config.stratify:
+            if min_class_count >= 2 and min_test_rows >= len(counts):
+                stratify_series = y_target
+            else:
+                warnings.append(
+                    "Stratified split skipped because at least one class has fewer than 2 rows "
+                    "or test split is smaller than class count."
+                )
+    else:
+        y_numeric = pd.to_numeric(y_raw, errors="coerce")
+        if int(y_numeric.isna().sum()) > 0:
+            raise TrainingValidationError(
+                "INVALID_TARGET",
+                (
+                    f"Target column '{config.target_column}' contains non-numeric values "
+                    "incompatible with regression."
+                ),
+            )
+        if y_numeric.nunique() < 2:
+            raise TrainingValidationError(
+                "INVALID_TARGET",
+                (
+                    f"Regression target '{config.target_column}' must have at least 2 distinct "
+                    "numeric values."
+                ),
+            )
+        y_target = y_numeric
+
+    # Leakage prevention: split BEFORE fitting any learned transformer or outlier boundary.
+    train_idx, test_idx = train_test_split(
+        cleaned_df.index,
+        test_size=config.test_size,
+        random_state=config.random_seed,
+        stratify=stratify_series,
+    )
+    train_df = cleaned_df.loc[train_idx].copy()
+    test_df = cleaned_df.loc[test_idx].copy()
+    y_train = y_target.loc[train_idx].copy()
+    y_test = y_target.loc[test_idx].copy()
+
+    outlier_summary, train_keep_mask = _compute_train_iqr_bounds(
+        train_df,
+        test_df,
+        numeric_features,
+        config.preprocessing.outlier_iqr_multiplier,
+    )
+    train_outliers_removed = 0
+    if config.preprocessing.outlier_method == "iqr_drop_train":
+        train_df = train_df.loc[train_keep_mask].copy()
+        y_train = y_train.loc[train_keep_mask].copy()
+        train_outliers_removed = int((~train_keep_mask).sum())
+        if len(train_df) < 4:
+            raise TrainingValidationError(
+                "INSUFFICIENT_ROWS",
+                "Too few training rows remain after dropping training outliers.",
+            )
+
+    x_train = _prepare_feature_frame(train_df, numeric_features, categorical_features)
+    x_test = _prepare_feature_frame(test_df, numeric_features, categorical_features)
+
+    results: list[dict[str, Any]] = []
+    fitted_pipelines: dict[str, Pipeline] = {}
+    class_labels = (
+        sorted(str(v) for v in y_train.unique()) if config.task_type == "classification" else None
+    )
+
+    for model_name in config.models:
+        prep_pipe = build_preprocessing_pipeline(
+            numeric_features,
+            categorical_features,
+            config.preprocessing,
+        )
+        estimator = _build_estimator(model_name, config.random_seed)
+        full_pipe = Pipeline(steps=[("preprocessing", prep_pipe), ("model", estimator)])
+        full_pipe.fit(x_train, y_train)
+        y_pred = full_pipe.predict(x_test)
+
+        if config.task_type == "classification":
+            y_proba = (
+                full_pipe.predict_proba(x_test) if hasattr(full_pipe, "predict_proba") else None
+            )
+            est_classes = (
+                [str(c) for c in full_pipe.classes_]
+                if hasattr(full_pipe, "classes_")
+                else class_labels
+            )
+            metrics = evaluate_classification(y_test, y_pred, y_proba, labels=est_classes)
+        else:
+            metrics = evaluate_regression(y_test, y_pred)
+
+        results.append(
+            {
+                "model_name": model_name,
+                "display_name": _display_model_name(model_name),
+                "is_baseline": model_name in ("dummy_classifier", "dummy_regressor"),
+                "metrics": metrics,
+            }
+        )
+        fitted_pipelines[model_name] = full_pipe
+
+    if config.task_type == "classification":
+        results.sort(
+            key=lambda item: (
+                float(item["metrics"].get("f1_weighted") or -1.0),
+                float(item["metrics"].get("accuracy") or -1.0),
+                not bool(item["is_baseline"]),
+            ),
+            reverse=True,
+        )
+        primary_metric = "f1_weighted"
+    else:
+        results.sort(
+            key=lambda item: (
+                float(
+                    item["metrics"].get("rmse") if item["metrics"].get("rmse") is not None else 1e18
+                ),
+                float(
+                    item["metrics"].get("mae") if item["metrics"].get("mae") is not None else 1e18
+                ),
+            )
+        )
+        primary_metric = "rmse"
+
+    best_entry = results[0]
+    best_model_name = str(best_entry["model_name"])
+    baseline_entry = next((r for r in results if r["is_baseline"]), results[-1])
+
+    buffer = io.BytesIO()
+    joblib.dump(fitted_pipelines[best_model_name], buffer)
+    artifact_bytes = buffer.getvalue()
+
+    metrics_payload: dict[str, Any] = {
+        "task_type": config.task_type,
+        "target_column": config.target_column,
+        "primary_metric": primary_metric,
+        "best_model_name": best_model_name,
+        "best_model_display_name": best_entry["display_name"],
+        "baseline_model_name": baseline_entry["model_name"],
+        "split": {
+            "rows_before_cleaning": clean_stats["rows_before"],
+            "rows_after_cleaning": int(len(cleaned_df)),
+            "train_rows": int(len(x_train)),
+            "test_rows": int(len(x_test)),
+            "train_outliers_removed": train_outliers_removed,
+            "test_size": config.test_size,
+            "random_seed": config.random_seed,
+            "stratified": stratify_series is not None,
+            "fitted_on_train_only": True,
+        },
+        "class_distribution": class_distribution,
+        "outlier_summary": outlier_summary,
+        "models": results,
+        "warnings": warnings,
+        "disclosure": (
+            "All metrics are evaluated on held-out test rows after fitting preprocessing strictly "
+            "on training data. Performance depends on dataset size, seed, and feature quality."
+        ),
+    }
+    return metrics_payload, artifact_bytes

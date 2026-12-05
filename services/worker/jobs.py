@@ -10,12 +10,16 @@ from fastapi import Depends, HTTPException, Request
 
 from ml.datasets.io import DatasetValidationError, load_dataset_dataframe
 from ml.eda.charts import compute_eda_payload
+from ml.preprocessing.pipeline import PreprocessingValidationError
 from ml.profiling.profiler import compute_dataset_profile
+from ml.training.config import TrainingConfig
+from ml.training.trainer import TrainingValidationError, train_and_evaluate
 from services.api.app.auth import AuthenticatedUser
 from services.api.app.config import Settings
+from services.api.app.repositories.experiments import ExperimentRepository
 from services.api.app.repositories.jobs import AnalysisJobRepository
 from services.api.app.schemas import DatasetResponse
-from services.api.app.storage import DatasetObjectStorage
+from services.api.app.storage import ArtifactObjectStorage, DatasetObjectStorage
 
 logger = logging.getLogger("dataforge.worker")
 
@@ -49,6 +53,22 @@ class AnalysisJobRunner(Protocol):
         selected_y: str | None,
     ) -> None:
         """Schedule or run a dataset EDA computation job."""
+
+    def submit_training(
+        self,
+        *,
+        user: AuthenticatedUser,
+        experiment_id: UUID,
+        job_id: UUID,
+        dataset: DatasetResponse,
+        training_config: TrainingConfig,
+        job_repo: AnalysisJobRepository,
+        experiment_repo: ExperimentRepository,
+        dataset_storage: DatasetObjectStorage,
+        artifact_storage: ArtifactObjectStorage,
+        settings: Settings,
+    ) -> None:
+        """Schedule or run an ML experiment training & evaluation job."""
 
 
 def _execute_analysis_job(
@@ -171,6 +191,162 @@ def _mark_job_failed(
         logger.exception("Failed to persist failure status for job_id=%s", job_id)
 
 
+def _execute_training_job(
+    *,
+    user: AuthenticatedUser,
+    experiment_id: UUID,
+    job_id: UUID,
+    dataset: DatasetResponse,
+    training_config: TrainingConfig,
+    job_repo: AnalysisJobRepository,
+    experiment_repo: ExperimentRepository,
+    dataset_storage: DatasetObjectStorage,
+    artifact_storage: ArtifactObjectStorage,
+    settings: Settings,
+) -> None:
+    started = datetime.now(UTC)
+    try:
+        job_repo.update_job(
+            user,
+            job_id,
+            status_value="running",
+            progress=15,
+            started_at=started,
+        )
+        experiment_repo.update_experiment(
+            user,
+            experiment_id,
+            status_value="running",
+            started_at=started,
+        )
+
+        raw_bytes = dataset_storage.download_bytes(user, dataset.storage_path)
+        job_repo.update_job(user, job_id, progress=35)
+
+        max_bytes = settings.max_upload_mb * 1024 * 1024
+        df = load_dataset_dataframe(raw_bytes, dataset.file_type, max_bytes=max_bytes)
+        job_repo.update_job(user, job_id, progress=50)
+
+        schema_cols: list[dict[str, Any]] | None = None
+        if dataset.schema_info is not None:
+            schema_cols = [col.model_dump(mode="json") for col in dataset.schema_info.columns]
+
+        metrics_payload, artifact_bytes = train_and_evaluate(
+            df,
+            training_config,
+            schema_columns=schema_cols,
+        )
+        job_repo.update_job(user, job_id, progress=80)
+
+        artifact_path = f"{user.id}/experiments/{experiment_id}/best_model.joblib"
+        artifact_storage.upload_bytes(
+            user,
+            artifact_path,
+            artifact_bytes,
+            "application/octet-stream",
+        )
+
+        finished = datetime.now(UTC)
+        best_model_name = str(metrics_payload["best_model_name"])
+        experiment_repo.update_experiment(
+            user,
+            experiment_id,
+            status_value="succeeded",
+            metrics_json=metrics_payload,
+            best_model_name=best_model_name,
+            artifact_path=artifact_path,
+            finished_at=finished,
+        )
+        job_repo.update_job(
+            user,
+            job_id,
+            status_value="succeeded",
+            progress=100,
+            result_json={
+                "experiment_id": str(experiment_id),
+                "best_model_name": best_model_name,
+            },
+            finished_at=finished,
+        )
+    except (DatasetValidationError, PreprocessingValidationError, TrainingValidationError) as exc:
+        logger.warning(
+            "Validation error in training experiment_id=%s code=%s",
+            experiment_id,
+            exc.code,
+        )
+        _mark_training_failed(
+            user=user,
+            experiment_id=experiment_id,
+            job_id=job_id,
+            job_repo=job_repo,
+            experiment_repo=experiment_repo,
+            error_code=exc.code,
+            safe_message=exc.message,
+        )
+    except HTTPException as exc:
+        logger.warning(
+            "Service error in training experiment_id=%s status=%s",
+            experiment_id,
+            exc.status_code,
+        )
+        safe_detail = (
+            exc.detail if isinstance(exc.detail, str) else "Unable to complete training job."
+        )
+        _mark_training_failed(
+            user=user,
+            experiment_id=experiment_id,
+            job_id=job_id,
+            job_repo=job_repo,
+            experiment_repo=experiment_repo,
+            error_code=f"HTTP_{exc.status_code}",
+            safe_message=safe_detail,
+        )
+    except Exception as exc:
+        logger.exception(
+            "Unhandled error in training experiment_id=%s", experiment_id, exc_info=exc
+        )
+        _mark_training_failed(
+            user=user,
+            experiment_id=experiment_id,
+            job_id=job_id,
+            job_repo=job_repo,
+            experiment_repo=experiment_repo,
+            error_code="TRAINING_FAILED",
+            safe_message="Model training failed due to an unexpected processing error.",
+        )
+
+
+def _mark_training_failed(
+    *,
+    user: AuthenticatedUser,
+    experiment_id: UUID,
+    job_id: UUID,
+    job_repo: AnalysisJobRepository,
+    experiment_repo: ExperimentRepository,
+    error_code: str,
+    safe_message: str,
+) -> None:
+    finished = datetime.now(UTC)
+    try:
+        experiment_repo.update_experiment(
+            user,
+            experiment_id,
+            status_value="failed",
+            error_code=error_code,
+            error_message_safe=safe_message,
+            finished_at=finished,
+        )
+    except Exception:
+        logger.exception("Failed to persist failure status for experiment_id=%s", experiment_id)
+    _mark_job_failed(
+        user=user,
+        job_id=job_id,
+        job_repo=job_repo,
+        error_code=error_code,
+        safe_message=safe_message,
+    )
+
+
 class BackgroundThreadJobRunner:
     """Thread-pool worker executing profiling and EDA off the API request thread."""
 
@@ -230,6 +406,35 @@ class BackgroundThreadJobRunner:
             selected_y=selected_y,
         )
 
+    def submit_training(
+        self,
+        *,
+        user: AuthenticatedUser,
+        experiment_id: UUID,
+        job_id: UUID,
+        dataset: DatasetResponse,
+        training_config: TrainingConfig,
+        job_repo: AnalysisJobRepository,
+        experiment_repo: ExperimentRepository,
+        dataset_storage: DatasetObjectStorage,
+        artifact_storage: ArtifactObjectStorage,
+        settings: Settings,
+    ) -> None:
+        """Submit ML experiment training to the background thread pool."""
+        self._executor.submit(
+            _execute_training_job,
+            user=user,
+            experiment_id=experiment_id,
+            job_id=job_id,
+            dataset=dataset,
+            training_config=training_config,
+            job_repo=job_repo,
+            experiment_repo=experiment_repo,
+            dataset_storage=dataset_storage,
+            artifact_storage=artifact_storage,
+            settings=settings,
+        )
+
 
 class InlineJobRunner:
     """Synchronous runner for deterministic unit testing."""
@@ -280,6 +485,34 @@ class InlineJobRunner:
             settings=settings,
             selected_x=selected_x,
             selected_y=selected_y,
+        )
+
+    def submit_training(
+        self,
+        *,
+        user: AuthenticatedUser,
+        experiment_id: UUID,
+        job_id: UUID,
+        dataset: DatasetResponse,
+        training_config: TrainingConfig,
+        job_repo: AnalysisJobRepository,
+        experiment_repo: ExperimentRepository,
+        dataset_storage: DatasetObjectStorage,
+        artifact_storage: ArtifactObjectStorage,
+        settings: Settings,
+    ) -> None:
+        """Execute ML experiment training inline."""
+        _execute_training_job(
+            user=user,
+            experiment_id=experiment_id,
+            job_id=job_id,
+            dataset=dataset,
+            training_config=training_config,
+            job_repo=job_repo,
+            experiment_repo=experiment_repo,
+            dataset_storage=dataset_storage,
+            artifact_storage=artifact_storage,
+            settings=settings,
         )
 
 

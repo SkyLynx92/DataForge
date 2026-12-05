@@ -1,0 +1,316 @@
+"""Protected API routes for target inspection, ML training experiments, and comparison."""
+
+import contextlib
+from typing import Any
+from uuid import UUID, uuid4
+
+from fastapi import APIRouter, HTTPException, Query, Request, Response, status
+
+from ml.datasets.io import DatasetValidationError, load_dataset_dataframe
+from ml.preprocessing.config import PreprocessingConfig
+from ml.training.config import TrainingConfig
+from ml.training.trainer import TrainingValidationError, inspect_target_column
+from services.api.app.auth import CurrentUser
+from services.api.app.config import Settings, get_settings
+from services.api.app.repositories.datasets import DatasetRepo
+from services.api.app.repositories.experiments import ExperimentRepo
+from services.api.app.repositories.jobs import AnalysisJobRepo
+from services.api.app.repositories.preprocessing import PreprocessingConfigRepo
+from services.api.app.repositories.projects import ProjectRepo
+from services.api.app.schemas import (
+    ExperimentCompareRequest,
+    ExperimentCompareResponse,
+    ExperimentComparisonEntry,
+    ExperimentCreateRequest,
+    ExperimentListResponse,
+    ExperimentResponse,
+    TargetInspectRequest,
+    TargetInspectResponse,
+)
+from services.api.app.storage import ArtifactStorageDep, DatasetStorageDep
+from services.worker.jobs import JobRunnerDep
+
+router = APIRouter(prefix="/api/v1", tags=["experiments"])
+
+
+@router.post(
+    "/datasets/{dataset_id}/target-inspect",
+    response_model=TargetInspectResponse,
+)
+def inspect_dataset_target(
+    dataset_id: UUID,
+    payload: TargetInspectRequest,
+    request: Request,
+    user: CurrentUser,
+    dataset_repo: DatasetRepo,
+    storage: DatasetStorageDep,
+) -> TargetInspectResponse:
+    """Inspect candidate target suitability, suggested task type, and leakage risks."""
+    dataset = dataset_repo.get_for_user(user, dataset_id)
+    if dataset is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Dataset not found.",
+        )
+
+    settings: Settings = getattr(request.app.state, "settings", None) or get_settings()
+    raw_bytes = storage.download_bytes(user, dataset.storage_path)
+    max_bytes = settings.max_upload_mb * 1024 * 1024
+    try:
+        df = load_dataset_dataframe(raw_bytes, dataset.file_type, max_bytes=max_bytes)
+        schema_cols: list[dict[str, Any]] | None = None
+        if dataset.schema_info is not None:
+            schema_cols = [col.model_dump(mode="json") for col in dataset.schema_info.columns]
+        result = inspect_target_column(df, payload.target_column, schema_columns=schema_cols)
+    except (DatasetValidationError, TrainingValidationError) as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail=exc.message,
+        ) from exc
+
+    return TargetInspectResponse(dataset_id=dataset.id, **result)
+
+
+@router.post(
+    "/datasets/{dataset_id}/experiments",
+    response_model=ExperimentResponse,
+    status_code=status.HTTP_202_ACCEPTED,
+)
+def start_experiment_training(
+    dataset_id: UUID,
+    payload: ExperimentCreateRequest,
+    request: Request,
+    user: CurrentUser,
+    dataset_repo: DatasetRepo,
+    preprocessing_repo: PreprocessingConfigRepo,
+    job_repo: AnalysisJobRepo,
+    experiment_repo: ExperimentRepo,
+    dataset_storage: DatasetStorageDep,
+    artifact_storage: ArtifactStorageDep,
+    runner: JobRunnerDep,
+) -> ExperimentResponse:
+    """Enqueue an asynchronous ML training and evaluation experiment."""
+    dataset = dataset_repo.get_for_user(user, dataset_id)
+    if dataset is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Dataset not found.",
+        )
+
+    prep_config = payload.preprocessing or PreprocessingConfig()
+    if payload.preprocessing_config_id is not None:
+        saved_prep = preprocessing_repo.get_for_user(user, payload.preprocessing_config_id)
+        if saved_prep is None or saved_prep.dataset_id != dataset.id:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Preprocessing configuration not found for this dataset.",
+            )
+        prep_config = saved_prep.config_json
+
+    try:
+        training_config = TrainingConfig(
+            task_type=payload.task_type,
+            target_column=payload.target_column,
+            models=payload.models,
+            test_size=payload.test_size,
+            random_seed=payload.random_seed,
+            stratify=payload.stratify,
+            preprocessing=prep_config,
+        )
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail=str(exc),
+        ) from exc
+
+    settings: Settings = getattr(request.app.state, "settings", None) or get_settings()
+    job = job_repo.create_job(user, dataset_id=dataset.id, job_type="train")
+    experiment_id = uuid4()
+    exp_name = payload.name or f"{payload.task_type.title()} ({payload.target_column})"
+
+    experiment = experiment_repo.create_experiment(
+        user,
+        experiment_id=experiment_id,
+        project_id=dataset.project_id,
+        dataset_id=dataset.id,
+        preprocessing_config_id=payload.preprocessing_config_id,
+        job_id=job.id,
+        name=exp_name,
+        config=training_config,
+    )
+
+    runner.submit_training(
+        user=user,
+        experiment_id=experiment.id,
+        job_id=job.id,
+        dataset=dataset,
+        training_config=training_config,
+        job_repo=job_repo,
+        experiment_repo=experiment_repo,
+        dataset_storage=dataset_storage,
+        artifact_storage=artifact_storage,
+        settings=settings,
+    )
+    return experiment
+
+
+@router.get("/datasets/{dataset_id}/experiments", response_model=ExperimentListResponse)
+def list_dataset_experiments(
+    dataset_id: UUID,
+    user: CurrentUser,
+    dataset_repo: DatasetRepo,
+    experiment_repo: ExperimentRepo,
+    limit: int = Query(default=50, ge=1, le=100),
+    offset: int = Query(default=0, ge=0),
+) -> ExperimentListResponse:
+    """List experiments for an owned dataset."""
+    dataset = dataset_repo.get_for_user(user, dataset_id)
+    if dataset is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Dataset not found.",
+        )
+    items = experiment_repo.list_for_dataset(user, dataset.id, limit=limit, offset=offset)
+    return ExperimentListResponse(items=items, limit=limit, offset=offset, count=len(items))
+
+
+@router.get("/projects/{project_id}/experiments", response_model=ExperimentListResponse)
+def list_project_experiments(
+    project_id: UUID,
+    user: CurrentUser,
+    project_repo: ProjectRepo,
+    experiment_repo: ExperimentRepo,
+    limit: int = Query(default=50, ge=1, le=100),
+    offset: int = Query(default=0, ge=0),
+) -> ExperimentListResponse:
+    """List experiments for an owned project."""
+    project = project_repo.get_for_user(user, project_id)
+    if project is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Project not found.",
+        )
+    items = experiment_repo.list_for_project(user, project.id, limit=limit, offset=offset)
+    return ExperimentListResponse(items=items, limit=limit, offset=offset, count=len(items))
+
+
+@router.post("/experiments/compare", response_model=ExperimentCompareResponse)
+def compare_experiments(
+    payload: ExperimentCompareRequest,
+    user: CurrentUser,
+    experiment_repo: ExperimentRepo,
+) -> ExperimentCompareResponse:
+    """Compare two or more owned experiments sharing the same task type."""
+    unique_ids: list[UUID] = []
+    seen: set[UUID] = set()
+    for exp_id in payload.experiment_ids:
+        if exp_id not in seen:
+            seen.add(exp_id)
+            unique_ids.append(exp_id)
+
+    if len(unique_ids) < 2:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail="Select at least two distinct experiments to compare.",
+        )
+
+    loaded: list[ExperimentResponse] = []
+    for exp_id in unique_ids:
+        exp = experiment_repo.get_for_user(user, exp_id)
+        if exp is None:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Experiment not found.",
+            )
+        loaded.append(exp)
+
+    task_types = {exp.task_type for exp in loaded}
+    if len(task_types) > 1:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail="Cannot compare classification and regression experiments together.",
+        )
+
+    task_type = loaded[0].task_type
+    primary_metric = "f1_weighted" if task_type == "classification" else "rmse"
+    entries: list[ExperimentComparisonEntry] = []
+
+    for exp in loaded:
+        metrics = exp.metrics_json or {}
+        model_rows = metrics.get("models", []) if isinstance(metrics, dict) else []
+        best_metrics: dict[str, Any] = {}
+        baseline_metrics: dict[str, Any] = {}
+        baseline_name = metrics.get("baseline_model_name") if isinstance(metrics, dict) else None
+        if isinstance(model_rows, list):
+            for row in model_rows:
+                if not isinstance(row, dict):
+                    continue
+                if row.get("model_name") == exp.best_model_name and isinstance(
+                    row.get("metrics"), dict
+                ):
+                    best_metrics = dict(row["metrics"])
+                if row.get("is_baseline") and isinstance(row.get("metrics"), dict):
+                    baseline_metrics = dict(row["metrics"])
+        entries.append(
+            ExperimentComparisonEntry(
+                experiment_id=exp.id,
+                name=exp.name,
+                dataset_id=exp.dataset_id,
+                target_column=exp.target_column,
+                task_type=exp.task_type,
+                status=exp.status,
+                best_model_name=exp.best_model_name,
+                best_metrics=best_metrics,
+                baseline_model_name=str(baseline_name) if baseline_name else None,
+                baseline_metrics=baseline_metrics,
+                created_at=exp.created_at,
+            )
+        )
+
+    return ExperimentCompareResponse(
+        task_type=task_type,
+        primary_metric=primary_metric,
+        items=entries,
+    )
+
+
+@router.get("/experiments/{experiment_id}", response_model=ExperimentResponse)
+def get_experiment(
+    experiment_id: UUID,
+    user: CurrentUser,
+    experiment_repo: ExperimentRepo,
+) -> ExperimentResponse:
+    """Fetch a single experiment owned by the caller."""
+    item = experiment_repo.get_for_user(user, experiment_id)
+    if item is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Experiment not found.",
+        )
+    return item
+
+
+@router.delete("/experiments/{experiment_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_experiment(
+    experiment_id: UUID,
+    user: CurrentUser,
+    experiment_repo: ExperimentRepo,
+    artifact_storage: ArtifactStorageDep,
+) -> Response:
+    """Delete an owned experiment and best-effort clean up its model artifact."""
+    existing = experiment_repo.get_for_user(user, experiment_id)
+    if existing is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Experiment not found.",
+        )
+    deleted = experiment_repo.delete(user, experiment_id)
+    if not deleted:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Experiment not found.",
+        )
+    if existing.artifact_path:
+        with contextlib.suppress(HTTPException):
+            artifact_storage.delete_object(user, existing.artifact_path)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)

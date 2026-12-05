@@ -155,3 +155,34 @@ def get_dataset_storage(request: Request) -> DatasetObjectStorage:
 
 
 DatasetStorageDep = Annotated[DatasetObjectStorage, Depends(get_dataset_storage)]
+
+
+ArtifactObjectStorage = DatasetObjectStorage
+
+
+class SupabaseArtifactObjectStorage(SupabaseDatasetObjectStorage):
+    """Supabase Storage adapter for private ML model artifacts under owner RLS."""
+
+    def _object_url(self, storage_path: str) -> tuple[str, str]:
+        supabase_url = self._settings.supabase_url.strip().rstrip("/")
+        anon_key = self._settings.supabase_anon_key.strip()
+        bucket = self._settings.artifact_bucket.strip()
+        if not supabase_url or not anon_key or not bucket:
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail="Artifact storage service is not configured.",
+            )
+        encoded_path = quote(storage_path.lstrip("/"), safe="/")
+        return f"{supabase_url}/storage/v1/object/{quote(bucket)}/{encoded_path}", anon_key
+
+
+def get_artifact_storage(request: Request) -> ArtifactObjectStorage:
+    """Resolve the active ArtifactObjectStorage from app state or settings."""
+    custom = getattr(request.app.state, "artifact_storage", None)
+    if custom is not None:
+        return custom  # type: ignore[no-any-return]
+    settings: Settings = getattr(request.app.state, "settings", None) or get_settings()
+    return SupabaseArtifactObjectStorage(settings=settings)
+
+
+ArtifactStorageDep = Annotated[ArtifactObjectStorage, Depends(get_artifact_storage)]

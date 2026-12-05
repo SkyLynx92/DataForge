@@ -7,6 +7,7 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from ml.preprocessing.config import PreprocessingConfig
+from ml.training.config import TaskType, TrainingConfig
 
 
 class HealthResponse(BaseModel):
@@ -351,3 +352,131 @@ class PreprocessingPreviewResponse(BaseModel):
     test_preview_rows: list[dict[str, Any]]
     warnings: list[str]
     pipeline_steps: list[str]
+
+
+class TargetInspectRequest(BaseModel):
+    """Request payload to inspect a candidate target column before training."""
+
+    target_column: str = Field(min_length=1, max_length=255)
+
+    @field_validator("target_column")
+    @classmethod
+    def validate_target_column(cls, value: str) -> str:
+        """Trim target column name and reject blank values."""
+        trimmed = value.strip()
+        if not trimmed:
+            raise ValueError("Target column must not be blank.")
+        return trimmed
+
+
+class TargetInspectResponse(BaseModel):
+    """Target suitability, suggested task type, distribution, and leakage warnings."""
+
+    dataset_id: UUID
+    target_column: str
+    inferred_target_type: SemanticDataType
+    suggested_task: TaskType
+    rationale: str
+    row_count: int = Field(ge=0)
+    non_null_count: int = Field(ge=0)
+    null_count: int = Field(ge=0)
+    unique_count: int = Field(ge=0)
+    class_distribution: list[dict[str, Any]]
+    numeric_summary: dict[str, float | None] | None = None
+    imbalance_warning: str | None = None
+    leakage_warnings: list[str]
+
+
+class ExperimentCreateRequest(BaseModel):
+    """Payload to enqueue an asynchronous ML training & evaluation experiment."""
+
+    name: str | None = Field(default=None, max_length=120)
+    task_type: TaskType
+    target_column: str = Field(min_length=1, max_length=255)
+    models: list[str] = Field(min_length=1)
+    test_size: float = Field(default=0.2, ge=0.1, le=0.5)
+    random_seed: int = Field(default=42, ge=0, le=2_147_483_647)
+    stratify: bool = True
+    preprocessing_config_id: UUID | None = None
+    preprocessing: PreprocessingConfig | None = None
+
+    @field_validator("name")
+    @classmethod
+    def normalize_name(cls, value: str | None) -> str | None:
+        """Trim experiment name and convert blank strings to None."""
+        if value is None:
+            return None
+        trimmed = value.strip()
+        return trimmed or None
+
+    @field_validator("target_column")
+    @classmethod
+    def validate_target_column(cls, value: str) -> str:
+        """Trim target column name and reject blank values."""
+        trimmed = value.strip()
+        if not trimmed:
+            raise ValueError("Target column must not be blank.")
+        return trimmed
+
+
+class ExperimentResponse(BaseModel):
+    """Persisted ML experiment record with configuration, status, metrics, and artifact path."""
+
+    id: UUID
+    project_id: UUID
+    dataset_id: UUID
+    preprocessing_config_id: UUID | None = None
+    job_id: UUID | None = None
+    owner_id: UUID
+    name: str
+    task_type: TaskType
+    target_column: str
+    status: JobStatus
+    config_json: TrainingConfig
+    metrics_json: dict[str, Any] | None = None
+    best_model_name: str | None = None
+    artifact_path: str | None = None
+    error_code: str | None = None
+    error_message_safe: str | None = None
+    created_at: datetime
+    started_at: datetime | None = None
+    finished_at: datetime | None = None
+
+
+class ExperimentListResponse(BaseModel):
+    """Paginated list of user-owned ML experiments."""
+
+    items: list[ExperimentResponse]
+    limit: int
+    offset: int
+    count: int
+
+
+class ExperimentCompareRequest(BaseModel):
+    """Payload selecting two or more experiments of the same task type to compare."""
+
+    experiment_ids: list[UUID] = Field(min_length=2, max_length=10)
+
+
+class ExperimentComparisonEntry(BaseModel):
+    """Normalized comparison row for one completed or tracked experiment."""
+
+    experiment_id: UUID
+    name: str
+    dataset_id: UUID
+    target_column: str
+    task_type: TaskType
+    status: JobStatus
+    best_model_name: str | None = None
+    best_metrics: dict[str, Any] = Field(default_factory=dict)
+    baseline_model_name: str | None = None
+    baseline_metrics: dict[str, Any] = Field(default_factory=dict)
+    created_at: datetime
+
+
+class ExperimentCompareResponse(BaseModel):
+    """Side-by-side experiment comparison summary."""
+
+    task_type: TaskType
+    primary_metric: str
+    items: list[ExperimentComparisonEntry]

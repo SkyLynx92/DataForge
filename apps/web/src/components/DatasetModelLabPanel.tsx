@@ -1,0 +1,771 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import {
+  CartesianGrid,
+  ResponsiveContainer,
+  Scatter,
+  ScatterChart,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from "recharts";
+
+import {
+  compareExperiments,
+  createExperiment,
+  deleteExperiment,
+  getAnalysisJob,
+  getExperiment,
+  inspectDatasetTarget,
+  listDatasetExperiments,
+  listPreprocessingConfigs,
+  type ColumnSchemaItem,
+  type ExperimentCompareResponse,
+  type ExperimentRecord,
+  type PreprocessingConfigRecord,
+  type TargetInspectResponse,
+  type TaskType,
+} from "@/lib/api";
+
+const CLASSIFICATION_OPTIONS = [
+  { id: "dummy_classifier", label: "Dummy Baseline (Most Frequent)", baseline: true },
+  { id: "logistic_regression", label: "Logistic Regression", baseline: false },
+  { id: "random_forest_classifier", label: "Random Forest Classifier", baseline: false },
+  { id: "hist_gradient_boosting_classifier", label: "HistGradientBoosting Classifier", baseline: false },
+];
+
+const REGRESSION_OPTIONS = [
+  { id: "dummy_regressor", label: "Dummy Baseline (Mean)", baseline: true },
+  { id: "ridge_regression", label: "Ridge Regression", baseline: false },
+  { id: "random_forest_regressor", label: "Random Forest Regressor", baseline: false },
+  { id: "hist_gradient_boosting_regressor", label: "HistGradientBoosting Regressor", baseline: false },
+];
+
+function formatMetric(value: unknown): string {
+  if (typeof value !== "number" || Number.isNaN(value)) return "—";
+  return value.toFixed(4);
+}
+
+export function DatasetModelLabPanel({
+  datasetId,
+  accessToken,
+  columns,
+}: {
+  datasetId: string;
+  accessToken: string;
+  columns: ColumnSchemaItem[];
+}) {
+  const [targetColumn, setTargetColumn] = useState<string>(
+    columns[columns.length - 1]?.name ?? "",
+  );
+  const [inspection, setInspection] = useState<TargetInspectResponse | null>(null);
+  const [inspecting, setInspecting] = useState(false);
+
+  const [taskType, setTaskType] = useState<TaskType>("classification");
+  const [selectedModels, setSelectedModels] = useState<string[]>([
+    "dummy_classifier",
+    "logistic_regression",
+    "random_forest_classifier",
+  ]);
+  const [experimentName, setExperimentName] = useState("");
+  const [selectedPrepId, setSelectedPrepId] = useState<string>("__inline__");
+  const [testSize, setTestSize] = useState(0.2);
+  const [randomSeed, setRandomSeed] = useState(42);
+  const [stratify, setStratify] = useState(true);
+
+  const [prepConfigs, setPrepConfigs] = useState<PreprocessingConfigRecord[]>([]);
+  const [experiments, setExperiments] = useState<ExperimentRecord[]>([]);
+  const [activeExperiment, setActiveExperiment] = useState<ExperimentRecord | null>(null);
+  const [compareIds, setCompareIds] = useState<string[]>([]);
+  const [comparison, setComparison] = useState<ExperimentCompareResponse | null>(null);
+
+  const [loadingList, setLoadingList] = useState(false);
+  const [training, setTraining] = useState(false);
+  const [jobProgress, setJobProgress] = useState<number | null>(null);
+  const [comparing, setComparing] = useState(false);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [statusMessage, setStatusMessage] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!targetColumn && columns.length > 0) {
+      setTargetColumn(columns[columns.length - 1]?.name ?? "");
+    }
+  }, [columns, targetColumn]);
+
+  const loadWorkspaceData = useCallback(
+    async (signal?: AbortSignal) => {
+      setLoadingList(true);
+      try {
+        const [prepRes, expRes] = await Promise.all([
+          listPreprocessingConfigs(accessToken, datasetId, signal),
+          listDatasetExperiments(accessToken, datasetId, signal),
+        ]);
+        setPrepConfigs(prepRes.items);
+        const defaultPrep = prepRes.items.find((item) => item.is_default);
+        if (defaultPrep) {
+          setSelectedPrepId((prev) => (prev === "__inline__" ? defaultPrep.id : prev));
+        }
+        setExperiments(expRes.items);
+        if (expRes.items.length > 0) {
+          setActiveExperiment((prev) => prev ?? expRes.items[0] ?? null);
+        }
+      } catch (error) {
+        if (error instanceof DOMException && error.name === "AbortError") {
+          return;
+        }
+        setErrorMessage(
+          error instanceof Error ? error.message : "Failed to load Model Lab metadata.",
+        );
+      } finally {
+        setLoadingList(false);
+      }
+    },
+    [accessToken, datasetId],
+  );
+
+  useEffect(() => {
+    const controller = new AbortController();
+    void loadWorkspaceData(controller.signal);
+    return () => controller.abort();
+  }, [loadWorkspaceData]);
+
+  function handleTaskTypeChange(nextTask: TaskType) {
+    setTaskType(nextTask);
+    if (nextTask === "classification") {
+      setSelectedModels(["dummy_classifier", "logistic_regression", "random_forest_classifier"]);
+    } else {
+      setSelectedModels(["dummy_regressor", "ridge_regression", "random_forest_regressor"]);
+    }
+  }
+
+  function handleToggleModel(modelId: string, isBaseline: boolean) {
+    if (isBaseline) return;
+    setSelectedModels((prev) =>
+      prev.includes(modelId) ? prev.filter((item) => item !== modelId) : [...prev, modelId],
+    );
+  }
+
+  async function handleInspectTarget() {
+    if (!targetColumn) return;
+    setInspecting(true);
+    setErrorMessage(null);
+    try {
+      const res = await inspectDatasetTarget(accessToken, datasetId, targetColumn);
+      setInspection(res);
+      handleTaskTypeChange(res.suggested_task);
+    } catch (error) {
+      setErrorMessage(error instanceof Error ? error.message : "Failed to inspect target column.");
+    } finally {
+      setInspecting(false);
+    }
+  }
+
+  async function handleStartTraining() {
+    if (!targetColumn) {
+      setErrorMessage("Select a target column before starting training.");
+      return;
+    }
+    setTraining(true);
+    setJobProgress(0);
+    setErrorMessage(null);
+    setStatusMessage(null);
+
+    try {
+      const created = await createExperiment(accessToken, datasetId, {
+        name: experimentName.trim() || undefined,
+        task_type: taskType,
+        target_column: targetColumn,
+        models: selectedModels,
+        test_size: testSize,
+        random_seed: randomSeed,
+        stratify,
+        preprocessing_config_id: selectedPrepId === "__inline__" ? null : selectedPrepId,
+      });
+      setActiveExperiment(created);
+
+      let latestExp = created;
+      for (let attempt = 0; attempt < 120; attempt += 1) {
+        if (latestExp.status === "succeeded" || latestExp.status === "failed") {
+          break;
+        }
+        await new Promise((resolve) => setTimeout(resolve, 400));
+        if (created.job_id) {
+          try {
+            const job = await getAnalysisJob(accessToken, created.job_id);
+            setJobProgress(job.progress);
+          } catch {
+            // Keep polling experiment record directly if job endpoint hiccups.
+          }
+        }
+        latestExp = await getExperiment(accessToken, created.id);
+        setActiveExperiment(latestExp);
+      }
+
+      if (latestExp.status === "failed") {
+        setErrorMessage(latestExp.error_message_safe ?? "Model training job failed.");
+      } else if (latestExp.status === "succeeded") {
+        setStatusMessage(
+          `Experiment "${latestExp.name}" succeeded. Best model: ${latestExp.best_model_name}.`,
+        );
+      }
+      await loadWorkspaceData();
+    } catch (error) {
+      setErrorMessage(
+        error instanceof Error ? error.message : "Failed to start model training.",
+      );
+    } finally {
+      setTraining(false);
+      setJobProgress(null);
+    }
+  }
+
+  async function handleCompareSelected() {
+    if (compareIds.length < 2) {
+      setErrorMessage("Select at least two experiments to compare.");
+      return;
+    }
+    setComparing(true);
+    setErrorMessage(null);
+    try {
+      const res = await compareExperiments(accessToken, compareIds);
+      setComparison(res);
+    } catch (error) {
+      setErrorMessage(
+        error instanceof Error ? error.message : "Failed to compare selected experiments.",
+      );
+    } finally {
+      setComparing(false);
+    }
+  }
+
+  async function handleDeleteExperiment(expId: string) {
+    setErrorMessage(null);
+    try {
+      await deleteExperiment(accessToken, expId);
+      setCompareIds((prev) => prev.filter((id) => id !== expId));
+      if (activeExperiment?.id === expId) {
+        setActiveExperiment(null);
+      }
+      setStatusMessage("Deleted experiment.");
+      await loadWorkspaceData();
+    } catch (error) {
+      setErrorMessage(error instanceof Error ? error.message : "Failed to delete experiment.");
+    }
+  }
+
+  const modelOptions =
+    taskType === "classification" ? CLASSIFICATION_OPTIONS : REGRESSION_OPTIONS;
+  const activeMetrics = activeExperiment?.metrics_json ?? null;
+  const bestModelEntry =
+    activeMetrics?.models.find((m) => m.model_name === activeMetrics.best_model_name) ??
+    activeMetrics?.models[0] ??
+    null;
+
+  return (
+    <section className="space-y-6">
+      <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div>
+            <h2 className="text-base font-semibold text-slate-900">
+              Model Lab &amp; Experiment Setup
+            </h2>
+            <p className="mt-1 text-xs text-slate-600">
+              Fits Milestone 4 preprocessing strictly on training folds before evaluating baseline
+              and candidate models on held-out test rows.
+            </p>
+          </div>
+          <span className="rounded-full bg-indigo-50 px-3 py-1 text-xs font-medium text-indigo-800">
+            Held-Out Test Evaluation
+          </span>
+        </div>
+
+        {errorMessage ? (
+          <p
+            role="alert"
+            className="mt-4 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-800"
+          >
+            {errorMessage}
+          </p>
+        ) : null}
+
+        {statusMessage ? (
+          <p
+            role="status"
+            className="mt-4 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-900"
+          >
+            {statusMessage}
+          </p>
+        ) : null}
+
+        <div className="mt-5 grid gap-4 md:grid-cols-3">
+          <div>
+            <label htmlFor="lab-target" className="block text-xs font-medium text-slate-700">
+              Target Column
+            </label>
+            <div className="mt-1 flex gap-2">
+              <select
+                id="lab-target"
+                value={targetColumn}
+                onChange={(e) => setTargetColumn(e.target.value)}
+                className="w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-sm text-slate-900"
+              >
+                {columns.map((col) => (
+                  <option key={col.name} value={col.name}>
+                    {col.name} ({col.effective_type})
+                  </option>
+                ))}
+              </select>
+              <button
+                type="button"
+                disabled={inspecting || !targetColumn}
+                onClick={() => void handleInspectTarget()}
+                className="shrink-0 rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+              >
+                {inspecting ? "Inspecting..." : "Inspect"}
+              </button>
+            </div>
+          </div>
+
+          <div>
+            <label htmlFor="lab-task" className="block text-xs font-medium text-slate-700">
+              Task Type (Confirm)
+            </label>
+            <select
+              id="lab-task"
+              value={taskType}
+              onChange={(e) => handleTaskTypeChange(e.target.value as TaskType)}
+              className="mt-1 w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-sm text-slate-900"
+            >
+              <option value="classification">Classification</option>
+              <option value="regression">Regression</option>
+            </select>
+          </div>
+
+          <div>
+            <label htmlFor="lab-prep" className="block text-xs font-medium text-slate-700">
+              Preprocessing Configuration
+            </label>
+            <select
+              id="lab-prep"
+              value={selectedPrepId}
+              onChange={(e) => setSelectedPrepId(e.target.value)}
+              className="mt-1 w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-sm text-slate-900"
+            >
+              <option value="__inline__">Default Safe Pipeline (median + standard + onehot)</option>
+              {prepConfigs.map((cfg) => (
+                <option key={cfg.id} value={cfg.id}>
+                  {cfg.name} (v{cfg.version}){cfg.is_default ? " [Default]" : ""}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div>
+            <label htmlFor="lab-exp-name" className="block text-xs font-medium text-slate-700">
+              Experiment Name (optional)
+            </label>
+            <input
+              id="lab-exp-name"
+              type="text"
+              placeholder={`${taskType} (${targetColumn || "target"})`}
+              value={experimentName}
+              onChange={(e) => setExperimentName(e.target.value)}
+              className="mt-1 w-full rounded-md border border-slate-300 px-2.5 py-1.5 text-sm text-slate-900"
+            />
+          </div>
+
+          <div>
+            <label htmlFor="lab-test-size" className="block text-xs font-medium text-slate-700">
+              Held-Out Test Ratio
+            </label>
+            <input
+              id="lab-test-size"
+              type="number"
+              min="0.1"
+              max="0.5"
+              step="0.05"
+              value={testSize}
+              onChange={(e) => setTestSize(Number(e.target.value) || 0.2)}
+              className="mt-1 w-full rounded-md border border-slate-300 px-2.5 py-1.5 text-sm text-slate-900"
+            />
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label htmlFor="lab-seed" className="block text-xs font-medium text-slate-700">
+                Random Seed
+              </label>
+              <input
+                id="lab-seed"
+                type="number"
+                min="0"
+                value={randomSeed}
+                onChange={(e) => setRandomSeed(Number(e.target.value) || 0)}
+                className="mt-1 w-full rounded-md border border-slate-300 px-2.5 py-1.5 text-sm text-slate-900"
+              />
+            </div>
+            <div className="flex items-end pb-1.5">
+              <label className="flex items-center gap-1.5 text-xs text-slate-800">
+                <input
+                  type="checkbox"
+                  disabled={taskType !== "classification"}
+                  checked={stratify}
+                  onChange={(e) => setStratify(e.target.checked)}
+                />
+                Stratify split
+              </label>
+            </div>
+          </div>
+        </div>
+
+        {inspection ? (
+          <div className="mt-4 rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs text-slate-700">
+            <p className="font-semibold text-slate-900">{inspection.rationale}</p>
+            <p className="mt-1">
+              Non-null: {inspection.non_null_count} · Nulls: {inspection.null_count} · Unique:{" "}
+              {inspection.unique_count}
+            </p>
+            {inspection.imbalance_warning ? (
+              <p className="mt-1 font-medium text-amber-800">{inspection.imbalance_warning}</p>
+            ) : null}
+            {inspection.leakage_warnings.map((warn, idx) => (
+              <p key={idx} className="mt-1 font-medium text-rose-700">
+                {warn}
+              </p>
+            ))}
+          </div>
+        ) : null}
+
+        <div className="mt-5">
+          <p className="text-xs font-medium text-slate-700">
+            Models to Train (baseline always included)
+          </p>
+          <div className="mt-2 flex flex-wrap gap-2">
+            {modelOptions.map((opt) => (
+              <label
+                key={opt.id}
+                className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs text-slate-800"
+              >
+                <input
+                  type="checkbox"
+                  disabled={opt.baseline}
+                  checked={selectedModels.includes(opt.id)}
+                  onChange={() => handleToggleModel(opt.id, opt.baseline)}
+                />
+                <span>{opt.label}</span>
+              </label>
+            ))}
+          </div>
+        </div>
+
+        <div className="mt-5 flex items-center justify-between border-t border-slate-100 pt-4">
+          <span className="text-xs text-slate-500">
+            {training
+              ? `Training models in background worker${jobProgress !== null ? ` (${jobProgress}%)` : ""}...`
+              : "Models and fitted preprocessing pipelines are saved as private owner-scoped artifacts."}
+          </span>
+          <button
+            type="button"
+            disabled={training || !targetColumn}
+            onClick={() => void handleStartTraining()}
+            className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
+          >
+            {training ? "Training..." : "Start Training"}
+          </button>
+        </div>
+      </div>
+
+      {activeExperiment && activeMetrics ? (
+        <div className="space-y-4 rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 className="text-sm font-semibold text-slate-900">
+                Evaluation: {activeExperiment.name}
+              </h3>
+              <p className="text-xs text-slate-600">
+                Best: <span className="font-medium">{activeMetrics.best_model_display_name}</span> ·
+                Train {activeMetrics.split.train_rows} / Test {activeMetrics.split.test_rows} · Seed{" "}
+                {activeMetrics.split.random_seed}
+              </p>
+            </div>
+            <span className="rounded bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-800">
+              {activeExperiment.task_type}
+            </span>
+          </div>
+
+          <p className="rounded bg-slate-50 px-3 py-2 text-xs text-slate-600">
+            {activeMetrics.disclosure}
+          </p>
+
+          {activeMetrics.warnings.length > 0 ? (
+            <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
+              {activeMetrics.warnings.map((w, idx) => (
+                <p key={idx}>{w}</p>
+              ))}
+            </div>
+          ) : null}
+
+          <div className="overflow-x-auto rounded-lg border border-slate-200">
+            {activeExperiment.task_type === "classification" ? (
+              <table className="min-w-full divide-y divide-slate-200 text-left text-xs">
+                <thead className="bg-slate-50 text-slate-700">
+                  <tr>
+                    <th className="px-3 py-2">Model</th>
+                    <th className="px-3 py-2">Accuracy</th>
+                    <th className="px-3 py-2">Precision (Weighted)</th>
+                    <th className="px-3 py-2">Recall (Weighted)</th>
+                    <th className="px-3 py-2">F1 (Macro)</th>
+                    <th className="px-3 py-2">F1 (Weighted)</th>
+                    <th className="px-3 py-2">ROC-AUC</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {activeMetrics.models.map((row) => (
+                    <tr key={row.model_name}>
+                      <td className="px-3 py-2 font-medium text-slate-900">
+                        {row.display_name}{" "}
+                        {row.model_name === activeMetrics.best_model_name ? (
+                          <span className="ml-1 rounded bg-emerald-100 px-1.5 py-0.5 text-[10px] text-emerald-900">
+                            Best
+                          </span>
+                        ) : null}
+                      </td>
+                      <td className="px-3 py-2">{formatMetric(row.metrics.accuracy)}</td>
+                      <td className="px-3 py-2">{formatMetric(row.metrics.precision_weighted)}</td>
+                      <td className="px-3 py-2">{formatMetric(row.metrics.recall_weighted)}</td>
+                      <td className="px-3 py-2">{formatMetric(row.metrics.f1_macro)}</td>
+                      <td className="px-3 py-2 font-semibold">
+                        {formatMetric(row.metrics.f1_weighted)}
+                      </td>
+                      <td className="px-3 py-2">{formatMetric(row.metrics.roc_auc)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            ) : (
+              <table className="min-w-full divide-y divide-slate-200 text-left text-xs">
+                <thead className="bg-slate-50 text-slate-700">
+                  <tr>
+                    <th className="px-3 py-2">Model</th>
+                    <th className="px-3 py-2">RMSE</th>
+                    <th className="px-3 py-2">MAE</th>
+                    <th className="px-3 py-2">MSE</th>
+                    <th className="px-3 py-2">R²</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {activeMetrics.models.map((row) => (
+                    <tr key={row.model_name}>
+                      <td className="px-3 py-2 font-medium text-slate-900">
+                        {row.display_name}{" "}
+                        {row.model_name === activeMetrics.best_model_name ? (
+                          <span className="ml-1 rounded bg-emerald-100 px-1.5 py-0.5 text-[10px] text-emerald-900">
+                            Best
+                          </span>
+                        ) : null}
+                      </td>
+                      <td className="px-3 py-2 font-semibold">{formatMetric(row.metrics.rmse)}</td>
+                      <td className="px-3 py-2">{formatMetric(row.metrics.mae)}</td>
+                      <td className="px-3 py-2">{formatMetric(row.metrics.mse)}</td>
+                      <td className="px-3 py-2">{formatMetric(row.metrics.r2)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+          </div>
+
+          {activeExperiment.task_type === "classification" &&
+          bestModelEntry?.metrics.confusion_matrix ? (
+            <div className="space-y-2">
+              <p className="text-xs font-semibold text-slate-900">
+                Confusion Matrix ({bestModelEntry.display_name})
+              </p>
+              {bestModelEntry.metrics.roc_auc_note ? (
+                <p className="text-[11px] text-slate-500">{bestModelEntry.metrics.roc_auc_note}</p>
+              ) : null}
+              <div className="overflow-x-auto rounded-lg border border-slate-200">
+                <table className="min-w-full divide-y divide-slate-200 text-center text-xs">
+                  <thead className="bg-slate-50">
+                    <tr>
+                      <th className="px-3 py-1.5 text-left text-slate-600">Actual \ Predicted</th>
+                      {bestModelEntry.metrics.confusion_matrix.labels.map((lbl) => (
+                        <th key={lbl} className="px-3 py-1.5 font-medium text-slate-900">
+                          {lbl}
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {bestModelEntry.metrics.confusion_matrix.matrix.map((rowVals, rIdx) => (
+                      <tr key={rIdx}>
+                        <td className="bg-slate-50 px-3 py-1.5 text-left font-medium text-slate-900">
+                          {bestModelEntry.metrics.confusion_matrix?.labels[rIdx]}
+                        </td>
+                        {rowVals.map((cell, cIdx) => (
+                          <td key={cIdx} className="px-3 py-1.5 font-mono text-slate-800">
+                            {cell}
+                          </td>
+                        ))}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          ) : null}
+
+          {activeExperiment.task_type === "regression" &&
+          bestModelEntry?.metrics.actual_vs_predicted &&
+          bestModelEntry.metrics.residuals ? (
+            <div className="grid gap-4 md:grid-cols-2">
+              <div className="rounded-lg border border-slate-200 p-3">
+                <p className="mb-2 text-xs font-semibold text-slate-900">
+                  Actual vs Predicted ({bestModelEntry.display_name})
+                </p>
+                <div className="h-56 w-full">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <ScatterChart>
+                      <CartesianGrid strokeDasharray="3 3" />
+                      <XAxis type="number" dataKey="actual" name="Actual" />
+                      <YAxis type="number" dataKey="predicted" name="Predicted" />
+                      <Tooltip />
+                      <Scatter data={bestModelEntry.metrics.actual_vs_predicted} fill="#0f172a" />
+                    </ScatterChart>
+                  </ResponsiveContainer>
+                </div>
+              </div>
+
+              <div className="rounded-lg border border-slate-200 p-3">
+                <p className="mb-2 text-xs font-semibold text-slate-900">
+                  Residuals vs Predicted ({bestModelEntry.display_name})
+                </p>
+                <div className="h-56 w-full">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <ScatterChart>
+                      <CartesianGrid strokeDasharray="3 3" />
+                      <XAxis type="number" dataKey="predicted" name="Predicted" />
+                      <YAxis type="number" dataKey="residual" name="Residual" />
+                      <Tooltip />
+                      <Scatter data={bestModelEntry.metrics.residuals} fill="#4f46e5" />
+                    </ScatterChart>
+                  </ResponsiveContainer>
+                </div>
+              </div>
+            </div>
+          ) : null}
+        </div>
+      ) : null}
+
+      <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h3 className="text-sm font-semibold text-slate-900">Experiment History &amp; Comparison</h3>
+          <button
+            type="button"
+            disabled={comparing || compareIds.length < 2}
+            onClick={() => void handleCompareSelected()}
+            className="rounded-md border border-slate-300 bg-white px-3 py-1 text-xs font-medium text-slate-800 hover:bg-slate-50 disabled:opacity-50"
+          >
+            {comparing ? "Comparing..." : `Compare Selected (${compareIds.length})`}
+          </button>
+        </div>
+
+        {loadingList ? (
+          <p className="mt-2 text-xs text-slate-500">Loading experiment history...</p>
+        ) : experiments.length === 0 ? (
+          <p className="mt-2 text-xs text-slate-500">
+            No training experiments yet. Configure a target and click Start Training above.
+          </p>
+        ) : (
+          <ul className="mt-3 divide-y divide-slate-100">
+            {experiments.map((exp) => (
+              <li key={exp.id} className="flex flex-wrap items-center justify-between gap-3 py-2.5">
+                <label className="flex items-center gap-2.5 text-sm text-slate-900">
+                  <input
+                    type="checkbox"
+                    checked={compareIds.includes(exp.id)}
+                    onChange={() =>
+                      setCompareIds((prev) =>
+                        prev.includes(exp.id)
+                          ? prev.filter((id) => id !== exp.id)
+                          : [...prev, exp.id],
+                      )
+                    }
+                  />
+                  <div>
+                    <div className="font-medium">
+                      {exp.name}{" "}
+                      <span className="ml-1 rounded bg-slate-100 px-1.5 py-0.5 text-[10px] uppercase text-slate-700">
+                        {exp.status}
+                      </span>
+                    </div>
+                    <p className="text-xs text-slate-500">
+                      {exp.task_type} · target: {exp.target_column}
+                      {exp.best_model_name ? ` · best: ${exp.best_model_name}` : ""}
+                    </p>
+                  </div>
+                </label>
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setActiveExperiment(exp)}
+                    className="rounded-md border border-slate-300 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                  >
+                    View
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void handleDeleteExperiment(exp.id)}
+                    className="rounded-md border border-rose-200 px-2.5 py-1 text-xs font-medium text-rose-700 hover:bg-rose-50"
+                  >
+                    Delete
+                  </button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+
+        {comparison ? (
+          <div className="mt-4 overflow-x-auto rounded-lg border border-slate-200">
+            <table className="min-w-full divide-y divide-slate-200 text-left text-xs">
+              <thead className="bg-slate-50 text-slate-700">
+                <tr>
+                  <th className="px-3 py-2">Experiment</th>
+                  <th className="px-3 py-2">Target</th>
+                  <th className="px-3 py-2">Best Model</th>
+                  <th className="px-3 py-2">
+                    {comparison.task_type === "classification" ? "Best F1 (W)" : "Best RMSE"}
+                  </th>
+                  <th className="px-3 py-2">
+                    {comparison.task_type === "classification" ? "Baseline F1 (W)" : "Baseline RMSE"}
+                  </th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {comparison.items.map((item) => (
+                  <tr key={item.experiment_id}>
+                    <td className="px-3 py-2 font-medium text-slate-900">{item.name}</td>
+                    <td className="px-3 py-2">{item.target_column}</td>
+                    <td className="px-3 py-2">{item.best_model_name ?? "—"}</td>
+                    <td className="px-3 py-2 font-semibold">
+                      {comparison.task_type === "classification"
+                        ? formatMetric(item.best_metrics.f1_weighted)
+                        : formatMetric(item.best_metrics.rmse)}
+                    </td>
+                    <td className="px-3 py-2">
+                      {comparison.task_type === "classification"
+                        ? formatMetric(item.baseline_metrics.f1_weighted)
+                        : formatMetric(item.baseline_metrics.rmse)}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : null}
+      </div>
+    </section>
+  );
+}

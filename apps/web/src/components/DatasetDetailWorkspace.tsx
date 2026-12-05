@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 
 import { useAuth } from "@/components/AuthProvider";
 import { DatasetEdaPanel } from "@/components/DatasetEdaPanel";
+import { DatasetModelLabPanel } from "@/components/DatasetModelLabPanel";
 import { DatasetPreprocessingPanel } from "@/components/DatasetPreprocessingPanel";
 import { DatasetProfilePanel } from "@/components/DatasetProfilePanel";
 import {
@@ -38,7 +39,7 @@ export function DatasetDetailWorkspace({ datasetId }: { datasetId: string }) {
   const [preview, setPreview] = useState<DatasetPreviewResponse | null>(null);
   const [offset, setOffset] = useState(0);
   const [activeTab, setActiveTab] = useState<
-    "preview" | "schema" | "profile" | "eda" | "preprocessing"
+    "preview" | "schema" | "profile" | "eda" | "preprocessing" | "model_lab"
   >("preview");
   const [loading, setLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -263,6 +264,19 @@ export function DatasetDetailWorkspace({ datasetId }: { datasetId: string }) {
             >
               Cleaning &amp; Preprocessing
             </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === "model_lab"}
+              onClick={() => setActiveTab("model_lab")}
+              className={`border-b-2 px-4 py-2 text-sm font-medium ${
+                activeTab === "model_lab"
+                  ? "border-slate-900 text-slate-900"
+                  : "border-transparent text-slate-500 hover:text-slate-700"
+              }`}
+            >
+              Model Lab
+            </button>
           </div>
 
           {activeTab === "preview" ? (
@@ -392,8 +406,14 @@ export function DatasetDetailWorkspace({ datasetId }: { datasetId: string }) {
             <DatasetProfilePanel datasetId={datasetId} accessToken={accessToken} />
           ) : activeTab === "eda" ? (
             <DatasetEdaPanel datasetId={datasetId} accessToken={accessToken} />
-          ) : (
+          ) : activeTab === "preprocessing" ? (
             <DatasetPreprocessingPanel
+              datasetId={datasetId}
+              accessToken={accessToken}
+              columns={columns}
+            />
+          ) : (
+            <DatasetModelLabPanel
               datasetId={datasetId}
               accessToken={accessToken}
               columns={columns}
