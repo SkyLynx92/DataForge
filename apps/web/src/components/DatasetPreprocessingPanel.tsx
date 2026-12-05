@@ -1,0 +1,726 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+
+import {
+  createPreprocessingConfig,
+  deletePreprocessingConfig,
+  listPreprocessingConfigs,
+  previewPreprocessing,
+  type CategoricalEncodingStrategy,
+  type CategoricalImputationStrategy,
+  type ColumnSchemaItem,
+  type MissingRowPolicy,
+  type NumericImputationStrategy,
+  type NumericScalingStrategy,
+  type OutlierMethod,
+  type PreprocessingConfig,
+  type PreprocessingConfigRecord,
+  type PreprocessingPreviewResponse,
+} from "@/lib/api";
+
+const DEFAULT_CONFIG: PreprocessingConfig = {
+  target_column: null,
+  drop_columns: [],
+  selected_features: null,
+  drop_duplicates: false,
+  missing_row_policy: "keep",
+  numeric_imputation: "median",
+  numeric_fill_value: 0,
+  categorical_imputation: "most_frequent",
+  categorical_fill_value: "missing",
+  numeric_scaling: "standard",
+  categorical_encoding: "onehot",
+  outlier_method: "none",
+  outlier_iqr_multiplier: 1.5,
+  variance_threshold: null,
+  test_size: 0.2,
+  random_seed: 42,
+};
+
+export function DatasetPreprocessingPanel({
+  datasetId,
+  accessToken,
+  columns,
+}: {
+  datasetId: string;
+  accessToken: string;
+  columns: ColumnSchemaItem[];
+}) {
+  const [config, setConfig] = useState<PreprocessingConfig>(DEFAULT_CONFIG);
+  const [configName, setConfigName] = useState("Baseline Preprocessing");
+  const [isDefault, setIsDefault] = useState(true);
+  const [varianceInput, setVarianceInput] = useState("");
+
+  const [savedConfigs, setSavedConfigs] = useState<PreprocessingConfigRecord[]>([]);
+  const [loadingConfigs, setLoadingConfigs] = useState(false);
+  const [previewLoading, setPreviewLoading] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [statusMessage, setStatusMessage] = useState<string | null>(null);
+  const [preview, setPreview] = useState<PreprocessingPreviewResponse | null>(null);
+  const [splitTab, setSplitTab] = useState<"train" | "test">("train");
+
+  const loadSavedConfigs = useCallback(
+    async (signal?: AbortSignal) => {
+      setLoadingConfigs(true);
+      try {
+        const res = await listPreprocessingConfigs(accessToken, datasetId, signal);
+        setSavedConfigs(res.items);
+      } catch (error) {
+        if (error instanceof DOMException && error.name === "AbortError") {
+          return;
+        }
+        setErrorMessage(
+          error instanceof Error ? error.message : "Failed to load saved configurations.",
+        );
+      } finally {
+        setLoadingConfigs(false);
+      }
+    },
+    [accessToken, datasetId],
+  );
+
+  useEffect(() => {
+    const controller = new AbortController();
+    void loadSavedConfigs(controller.signal);
+    return () => controller.abort();
+  }, [loadSavedConfigs]);
+
+  function resolveConfigForSubmit(): PreprocessingConfig {
+    const trimmedVariance = varianceInput.trim();
+    const parsedVariance = trimmedVariance ? Number(trimmedVariance) : null;
+    return {
+      ...config,
+      variance_threshold:
+        parsedVariance !== null && !Number.isNaN(parsedVariance) ? parsedVariance : null,
+    };
+  }
+
+  function handleTargetChange(nextTarget: string) {
+    const targetVal = nextTarget === "__none__" ? null : nextTarget;
+    setConfig((prev) => ({
+      ...prev,
+      target_column: targetVal,
+      drop_columns: targetVal
+        ? prev.drop_columns.filter((col) => col !== targetVal)
+        : prev.drop_columns,
+      missing_row_policy:
+        targetVal === null && prev.missing_row_policy === "drop_target_only"
+          ? "keep"
+          : prev.missing_row_policy,
+    }));
+  }
+
+  function handleToggleDropColumn(colName: string) {
+    if (colName === config.target_column) return;
+    setConfig((prev) => {
+      const exists = prev.drop_columns.includes(colName);
+      return {
+        ...prev,
+        drop_columns: exists
+          ? prev.drop_columns.filter((c) => c !== colName)
+          : [...prev.drop_columns, colName],
+      };
+    });
+  }
+
+  function handleLoadSaved(record: PreprocessingConfigRecord) {
+    setConfig(record.config_json);
+    setConfigName(record.name);
+    setIsDefault(record.is_default);
+    setVarianceInput(
+      record.config_json.variance_threshold !== null
+        ? String(record.config_json.variance_threshold)
+        : "",
+    );
+    setStatusMessage(`Loaded "${record.name}" (v${record.version}). Click Preview to run.`);
+    setErrorMessage(null);
+  }
+
+  async function handlePreview() {
+    setPreviewLoading(true);
+    setErrorMessage(null);
+    setStatusMessage(null);
+    try {
+      const payload = resolveConfigForSubmit();
+      const result = await previewPreprocessing(accessToken, datasetId, payload, 25);
+      setPreview(result);
+    } catch (error) {
+      setErrorMessage(
+        error instanceof Error ? error.message : "Failed to preview preprocessing pipeline.",
+      );
+    } finally {
+      setPreviewLoading(false);
+    }
+  }
+
+  async function handleSave() {
+    const trimmedName = configName.trim();
+    if (!trimmedName) {
+      setErrorMessage("Please provide a name for the preprocessing configuration.");
+      return;
+    }
+    setSaving(true);
+    setErrorMessage(null);
+    setStatusMessage(null);
+    try {
+      const payload = resolveConfigForSubmit();
+      const created = await createPreprocessingConfig(accessToken, datasetId, {
+        name: trimmedName,
+        config: payload,
+        is_default: isDefault,
+      });
+      setStatusMessage(`Saved configuration "${created.name}" (v${created.version}).`);
+      await loadSavedConfigs();
+    } catch (error) {
+      setErrorMessage(
+        error instanceof Error ? error.message : "Failed to save preprocessing configuration.",
+      );
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function handleDelete(configId: string) {
+    setDeletingId(configId);
+    setErrorMessage(null);
+    setStatusMessage(null);
+    try {
+      await deletePreprocessingConfig(accessToken, configId);
+      setStatusMessage("Deleted preprocessing configuration.");
+      await loadSavedConfigs();
+    } catch (error) {
+      setErrorMessage(
+        error instanceof Error ? error.message : "Failed to delete preprocessing configuration.",
+      );
+    } finally {
+      setDeletingId(null);
+    }
+  }
+
+  const activeRows = splitTab === "train" ? (preview?.train_preview_rows ?? []) : (preview?.test_preview_rows ?? []);
+
+  return (
+    <section className="space-y-6">
+      <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div>
+            <h2 className="text-base font-semibold text-slate-900">
+              Data Cleaning &amp; Scikit-Learn Preprocessing
+            </h2>
+            <p className="mt-1 text-xs text-slate-600">
+              Original uploaded files remain immutable. Transformers fit strictly on training rows
+              before evaluating held-out test rows.
+            </p>
+          </div>
+          <span className="rounded-full bg-emerald-50 px-3 py-1 text-xs font-medium text-emerald-800">
+            Leak-Free Train-Only Fit
+          </span>
+        </div>
+
+        {errorMessage ? (
+          <p
+            role="alert"
+            className="mt-4 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-800"
+          >
+            {errorMessage}
+          </p>
+        ) : null}
+
+        {statusMessage ? (
+          <p
+            role="status"
+            className="mt-4 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-900"
+          >
+            {statusMessage}
+          </p>
+        ) : null}
+
+        <div className="mt-5 grid gap-4 md:grid-cols-3">
+          <div>
+            <label htmlFor="prep-target" className="block text-xs font-medium text-slate-700">
+              Target Column (excluded from features)
+            </label>
+            <select
+              id="prep-target"
+              value={config.target_column ?? "__none__"}
+              onChange={(e) => handleTargetChange(e.target.value)}
+              className="mt-1 w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-sm text-slate-900"
+            >
+              <option value="__none__">None (Unsupervised / All Features)</option>
+              {columns.map((col) => (
+                <option key={col.name} value={col.name}>
+                  {col.name} ({col.effective_type})
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div>
+            <label htmlFor="prep-missing-policy" className="block text-xs font-medium text-slate-700">
+              Missing-Row Policy
+            </label>
+            <select
+              id="prep-missing-policy"
+              value={config.missing_row_policy}
+              onChange={(e) =>
+                setConfig((prev) => ({
+                  ...prev,
+                  missing_row_policy: e.target.value as MissingRowPolicy,
+                }))
+              }
+              className="mt-1 w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-sm text-slate-900"
+            >
+              <option value="keep">Keep &amp; impute missing values</option>
+              <option value="drop_any">Drop rows with any null</option>
+              <option value="drop_target_only" disabled={!config.target_column}>
+                Drop rows missing target only
+              </option>
+            </select>
+          </div>
+
+          <div className="flex items-end pb-1">
+            <label className="flex cursor-pointer items-center gap-2 text-sm text-slate-800">
+              <input
+                type="checkbox"
+                checked={config.drop_duplicates}
+                onChange={(e) =>
+                  setConfig((prev) => ({ ...prev, drop_duplicates: e.target.checked }))
+                }
+                className="h-4 w-4 rounded border-slate-300"
+              />
+              Remove exact duplicate rows
+            </label>
+          </div>
+
+          <div>
+            <label htmlFor="prep-num-impute" className="block text-xs font-medium text-slate-700">
+              Numeric Imputation
+            </label>
+            <select
+              id="prep-num-impute"
+              value={config.numeric_imputation}
+              onChange={(e) =>
+                setConfig((prev) => ({
+                  ...prev,
+                  numeric_imputation: e.target.value as NumericImputationStrategy,
+                }))
+              }
+              className="mt-1 w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-sm text-slate-900"
+            >
+              <option value="median">Median (train split)</option>
+              <option value="mean">Mean (train split)</option>
+              <option value="constant">Constant</option>
+              <option value="none">None</option>
+            </select>
+          </div>
+
+          <div>
+            <label htmlFor="prep-num-scale" className="block text-xs font-medium text-slate-700">
+              Numeric Scaling
+            </label>
+            <select
+              id="prep-num-scale"
+              value={config.numeric_scaling}
+              onChange={(e) =>
+                setConfig((prev) => ({
+                  ...prev,
+                  numeric_scaling: e.target.value as NumericScalingStrategy,
+                }))
+              }
+              className="mt-1 w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-sm text-slate-900"
+            >
+              <option value="standard">StandardScaler (z-score)</option>
+              <option value="minmax">MinMaxScaler ([0, 1])</option>
+              <option value="robust">RobustScaler (median/IQR)</option>
+              <option value="none">None</option>
+            </select>
+          </div>
+
+          <div>
+            <label htmlFor="prep-cat-impute" className="block text-xs font-medium text-slate-700">
+              Categorical Imputation
+            </label>
+            <select
+              id="prep-cat-impute"
+              value={config.categorical_imputation}
+              onChange={(e) =>
+                setConfig((prev) => ({
+                  ...prev,
+                  categorical_imputation: e.target.value as CategoricalImputationStrategy,
+                }))
+              }
+              className="mt-1 w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-sm text-slate-900"
+            >
+              <option value="most_frequent">Most Frequent</option>
+              <option value="constant">Constant</option>
+              <option value="none">None</option>
+            </select>
+          </div>
+
+          <div>
+            <label htmlFor="prep-cat-encode" className="block text-xs font-medium text-slate-700">
+              Categorical Encoding
+            </label>
+            <select
+              id="prep-cat-encode"
+              value={config.categorical_encoding}
+              onChange={(e) =>
+                setConfig((prev) => ({
+                  ...prev,
+                  categorical_encoding: e.target.value as CategoricalEncodingStrategy,
+                }))
+              }
+              className="mt-1 w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-sm text-slate-900"
+            >
+              <option value="onehot">OneHotEncoder (ignore unseen)</option>
+              <option value="ordinal">OrdinalEncoder (unseen = -1)</option>
+              <option value="none">None (passthrough)</option>
+            </select>
+          </div>
+
+          <div>
+            <label htmlFor="prep-outliers" className="block text-xs font-medium text-slate-700">
+              Outlier Handling (Train IQR)
+            </label>
+            <select
+              id="prep-outliers"
+              value={config.outlier_method}
+              onChange={(e) =>
+                setConfig((prev) => ({
+                  ...prev,
+                  outlier_method: e.target.value as OutlierMethod,
+                }))
+              }
+              className="mt-1 w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-sm text-slate-900"
+            >
+              <option value="none">None</option>
+              <option value="iqr_clip">Clip to Train IQR Fences</option>
+              <option value="iqr_drop_train">Drop Outlier Rows (Train Only)</option>
+            </select>
+          </div>
+
+          <div>
+            <label htmlFor="prep-variance" className="block text-xs font-medium text-slate-700">
+              VarianceThreshold (optional)
+            </label>
+            <input
+              id="prep-variance"
+              type="number"
+              min="0"
+              step="0.01"
+              placeholder="Disabled (e.g. 0.0)"
+              value={varianceInput}
+              onChange={(e) => setVarianceInput(e.target.value)}
+              className="mt-1 w-full rounded-md border border-slate-300 px-2.5 py-1.5 text-sm text-slate-900"
+            />
+          </div>
+
+          <div>
+            <label htmlFor="prep-test-size" className="block text-xs font-medium text-slate-700">
+              Held-out Test Ratio
+            </label>
+            <input
+              id="prep-test-size"
+              type="number"
+              min="0.05"
+              max="0.5"
+              step="0.05"
+              value={config.test_size}
+              onChange={(e) =>
+                setConfig((prev) => ({ ...prev, test_size: Number(e.target.value) || 0.2 }))
+              }
+              className="mt-1 w-full rounded-md border border-slate-300 px-2.5 py-1.5 text-sm text-slate-900"
+            />
+          </div>
+
+          <div>
+            <label htmlFor="prep-seed" className="block text-xs font-medium text-slate-700">
+              Random Seed
+            </label>
+            <input
+              id="prep-seed"
+              type="number"
+              min="0"
+              value={config.random_seed}
+              onChange={(e) =>
+                setConfig((prev) => ({ ...prev, random_seed: Number(e.target.value) || 0 }))
+              }
+              className="mt-1 w-full rounded-md border border-slate-300 px-2.5 py-1.5 text-sm text-slate-900"
+            />
+          </div>
+        </div>
+
+        {columns.length > 0 ? (
+          <div className="mt-5">
+            <p className="text-xs font-medium text-slate-700">
+              Columns to Drop Before Pipeline (check to drop)
+            </p>
+            <div className="mt-2 flex flex-wrap gap-2">
+              {columns.map((col) => {
+                const isTarget = col.name === config.target_column;
+                const checked = config.drop_columns.includes(col.name);
+                return (
+                  <label
+                    key={col.name}
+                    className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs ${
+                      isTarget
+                        ? "border-slate-200 bg-slate-100 text-slate-400"
+                        : checked
+                          ? "border-rose-300 bg-rose-50 text-rose-900"
+                          : "border-slate-200 bg-slate-50 text-slate-800"
+                    }`}
+                  >
+                    <input
+                      type="checkbox"
+                      disabled={isTarget}
+                      checked={checked}
+                      onChange={() => handleToggleDropColumn(col.name)}
+                    />
+                    <span>{col.name}</span>
+                  </label>
+                );
+              })}
+            </div>
+          </div>
+        ) : null}
+
+        <div className="mt-6 flex flex-wrap items-end justify-between gap-4 border-t border-slate-100 pt-4">
+          <div className="flex flex-wrap items-end gap-3">
+            <div>
+              <label htmlFor="prep-config-name" className="block text-xs font-medium text-slate-700">
+                Configuration Name
+              </label>
+              <input
+                id="prep-config-name"
+                type="text"
+                value={configName}
+                onChange={(e) => setConfigName(e.target.value)}
+                className="mt-1 w-56 rounded-md border border-slate-300 px-2.5 py-1.5 text-sm text-slate-900"
+              />
+            </div>
+            <label className="mb-1.5 flex items-center gap-1.5 text-xs text-slate-700">
+              <input
+                type="checkbox"
+                checked={isDefault}
+                onChange={(e) => setIsDefault(e.target.checked)}
+              />
+              Set as default
+            </label>
+          </div>
+
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              disabled={previewLoading || saving}
+              onClick={() => void handlePreview()}
+              className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-800 hover:bg-slate-50 disabled:opacity-50"
+            >
+              {previewLoading ? "Running Preview..." : "Preview Pipeline"}
+            </button>
+            <button
+              type="button"
+              disabled={saving || previewLoading}
+              onClick={() => void handleSave()}
+              className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
+            >
+              {saving ? "Saving..." : "Save Configuration"}
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+        <h3 className="text-sm font-semibold text-slate-900">Saved Pipeline Configurations</h3>
+        {loadingConfigs ? (
+          <p className="mt-2 text-xs text-slate-500">Loading saved configurations...</p>
+        ) : savedConfigs.length === 0 ? (
+          <p className="mt-2 text-xs text-slate-500">
+            No saved preprocessing configurations yet. Configure and save a pipeline above.
+          </p>
+        ) : (
+          <ul className="mt-3 divide-y divide-slate-100">
+            {savedConfigs.map((item) => (
+              <li key={item.id} className="flex flex-wrap items-center justify-between gap-3 py-2.5">
+                <div>
+                  <div className="flex items-center gap-2 text-sm font-medium text-slate-900">
+                    <span>{item.name}</span>
+                    <span className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[11px] text-slate-700">
+                      v{item.version}
+                    </span>
+                    {item.is_default ? (
+                      <span className="rounded bg-indigo-50 px-1.5 py-0.5 text-[11px] font-medium text-indigo-700">
+                        Default
+                      </span>
+                    ) : null}
+                  </div>
+                  <p className="text-xs text-slate-500">
+                    Target: {item.config_json.target_column ?? "None"} · Num:{" "}
+                    {item.config_json.numeric_imputation}/{item.config_json.numeric_scaling} · Cat:{" "}
+                    {item.config_json.categorical_imputation}/{item.config_json.categorical_encoding}{" "}
+                    · Outliers: {item.config_json.outlier_method}
+                  </p>
+                </div>
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    onClick={() => handleLoadSaved(item)}
+                    className="rounded-md border border-slate-300 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                  >
+                    Load
+                  </button>
+                  <button
+                    type="button"
+                    disabled={deletingId === item.id}
+                    onClick={() => void handleDelete(item.id)}
+                    className="rounded-md border border-rose-200 px-2.5 py-1 text-xs font-medium text-rose-700 hover:bg-rose-50 disabled:opacity-50"
+                  >
+                    {deletingId === item.id ? "Deleting..." : "Delete"}
+                  </button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+
+      {preview ? (
+        <div className="space-y-4 rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="text-sm font-semibold text-slate-900">Transformed Pipeline Preview</h3>
+            <span className="text-xs text-slate-600">
+              Seed {preview.summary.random_seed} · Test ratio {preview.summary.test_size}
+            </span>
+          </div>
+
+          <dl className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="rounded-lg bg-slate-50 p-3">
+              <dt className="text-xs text-slate-500">Rows (Before -&gt; Clean)</dt>
+              <dd className="mt-1 text-base font-semibold text-slate-900">
+                {preview.summary.rows_before} -&gt; {preview.summary.rows_after_cleaning}
+              </dd>
+            </div>
+            <div className="rounded-lg bg-slate-50 p-3">
+              <dt className="text-xs text-slate-500">Train / Test Split Rows</dt>
+              <dd className="mt-1 text-base font-semibold text-slate-900">
+                {preview.summary.train_rows} / {preview.summary.test_rows}
+              </dd>
+            </div>
+            <div className="rounded-lg bg-slate-50 p-3">
+              <dt className="text-xs text-slate-500">Duplicates / Missing Dropped</dt>
+              <dd className="mt-1 text-base font-semibold text-slate-900">
+                {preview.summary.duplicates_removed} / {preview.summary.missing_rows_removed}
+              </dd>
+            </div>
+            <div className="rounded-lg bg-slate-50 p-3">
+              <dt className="text-xs text-slate-500">Features (In -&gt; Out)</dt>
+              <dd className="mt-1 text-base font-semibold text-slate-900">
+                {preview.summary.input_feature_count} -&gt; {preview.summary.output_feature_count}
+              </dd>
+            </div>
+          </dl>
+
+          {preview.warnings.length > 0 ? (
+            <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
+              {preview.warnings.map((w, idx) => (
+                <p key={idx}>{w}</p>
+              ))}
+            </div>
+          ) : null}
+
+          <div className="rounded-lg border border-slate-100 bg-slate-50 p-3 text-xs text-slate-700">
+            <p className="font-semibold text-slate-900">ColumnTransformer Pipeline Steps</p>
+            <ul className="mt-1 list-disc space-y-0.5 pl-4">
+              {preview.pipeline_steps.map((step, idx) => (
+                <li key={idx}>{step}</li>
+              ))}
+            </ul>
+          </div>
+
+          {preview.outlier_summary.length > 0 ? (
+            <div className="overflow-x-auto rounded-lg border border-slate-200">
+              <table className="min-w-full divide-y divide-slate-200 text-left text-xs">
+                <thead className="bg-slate-50 text-slate-700">
+                  <tr>
+                    <th className="px-3 py-2">Numeric Column</th>
+                    <th className="px-3 py-2">Train Lower Fence</th>
+                    <th className="px-3 py-2">Train Upper Fence</th>
+                    <th className="px-3 py-2">Train Outliers</th>
+                    <th className="px-3 py-2">Test Outliers</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {preview.outlier_summary.map((item) => (
+                    <tr key={item.column}>
+                      <td className="px-3 py-2 font-medium text-slate-900">{item.column}</td>
+                      <td className="px-3 py-2 text-slate-700">{item.lower_bound ?? "—"}</td>
+                      <td className="px-3 py-2 text-slate-700">{item.upper_bound ?? "—"}</td>
+                      <td className="px-3 py-2 text-slate-700">{item.train_outliers}</td>
+                      <td className="px-3 py-2 text-slate-700">{item.test_outliers}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : null}
+
+          <div className="flex gap-2 border-b border-slate-200">
+            <button
+              type="button"
+              onClick={() => setSplitTab("train")}
+              className={`border-b-2 px-3 py-1.5 text-xs font-medium ${
+                splitTab === "train"
+                  ? "border-slate-900 text-slate-900"
+                  : "border-transparent text-slate-500"
+              }`}
+            >
+              Train Split Preview ({preview.train_preview_rows.length})
+            </button>
+            <button
+              type="button"
+              onClick={() => setSplitTab("test")}
+              className={`border-b-2 px-3 py-1.5 text-xs font-medium ${
+                splitTab === "test"
+                  ? "border-slate-900 text-slate-900"
+                  : "border-transparent text-slate-500"
+              }`}
+            >
+              Test Split Preview ({preview.test_preview_rows.length})
+            </button>
+          </div>
+
+          <div className="overflow-x-auto rounded-lg border border-slate-200">
+            <table className="min-w-full divide-y divide-slate-200 text-left text-xs">
+              <thead className="bg-slate-50">
+                <tr>
+                  {preview.output_columns.map((col) => (
+                    <th key={col} className="whitespace-nowrap px-3 py-2 font-semibold text-slate-900">
+                      {col}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {activeRows.map((row, rowIdx) => (
+                  <tr key={rowIdx}>
+                    {preview.output_columns.map((col) => {
+                      const val = row[col];
+                      return (
+                        <td key={col} className="whitespace-nowrap px-3 py-1.5 text-slate-700">
+                          {val === null || val === undefined ? "null" : String(val)}
+                        </td>
+                      );
+                    })}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      ) : null}
+    </section>
+  );
+}

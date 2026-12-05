@@ -662,3 +662,211 @@ export async function getAnalysisJob(
 
   return (await response.json()) as AnalysisJob;
 }
+
+export type MissingRowPolicy = "keep" | "drop_any" | "drop_target_only";
+export type NumericImputationStrategy = "median" | "mean" | "constant" | "none";
+export type CategoricalImputationStrategy = "most_frequent" | "constant" | "none";
+export type NumericScalingStrategy = "standard" | "minmax" | "robust" | "none";
+export type CategoricalEncodingStrategy = "onehot" | "ordinal" | "none";
+export type OutlierMethod = "none" | "iqr_clip" | "iqr_drop_train";
+
+export type PreprocessingConfig = {
+  target_column: string | null;
+  drop_columns: string[];
+  selected_features: string[] | null;
+  drop_duplicates: boolean;
+  missing_row_policy: MissingRowPolicy;
+  numeric_imputation: NumericImputationStrategy;
+  numeric_fill_value: number;
+  categorical_imputation: CategoricalImputationStrategy;
+  categorical_fill_value: string;
+  numeric_scaling: NumericScalingStrategy;
+  categorical_encoding: CategoricalEncodingStrategy;
+  outlier_method: OutlierMethod;
+  outlier_iqr_multiplier: number;
+  variance_threshold: number | null;
+  test_size: number;
+  random_seed: number;
+};
+
+export type PreprocessingConfigRecord = {
+  id: string;
+  dataset_id: string;
+  owner_id: string;
+  name: string;
+  version: number;
+  config_json: PreprocessingConfig;
+  summary_json: Record<string, unknown> | null;
+  is_default: boolean;
+  created_at: string;
+  updated_at: string;
+};
+
+export type PreprocessingConfigListResponse = {
+  items: PreprocessingConfigRecord[];
+  limit: number;
+  offset: number;
+  count: number;
+};
+
+export type PreprocessingOutlierSummaryItem = {
+  column: string;
+  lower_bound: number | null;
+  upper_bound: number | null;
+  train_outliers: number;
+  test_outliers: number;
+};
+
+export type PreprocessingPreviewSummary = {
+  rows_before: number;
+  rows_after_cleaning: number;
+  duplicates_removed: number;
+  missing_rows_removed: number;
+  train_rows: number;
+  test_rows: number;
+  train_outliers_removed: number;
+  input_feature_count: number;
+  output_feature_count: number;
+  numeric_features: string[];
+  categorical_features: string[];
+  target_column: string | null;
+  random_seed: number;
+  test_size: number;
+  fitted_on_train_only: boolean;
+};
+
+export type PreprocessingPreviewResponse = {
+  dataset_id: string;
+  summary: PreprocessingPreviewSummary;
+  outlier_summary: PreprocessingOutlierSummaryItem[];
+  output_columns: string[];
+  train_preview_rows: Record<string, unknown>[];
+  test_preview_rows: Record<string, unknown>[];
+  warnings: string[];
+  pipeline_steps: string[];
+};
+
+export async function previewPreprocessing(
+  accessToken: string,
+  datasetId: string,
+  config: PreprocessingConfig,
+  previewLimit = 25,
+): Promise<PreprocessingPreviewResponse> {
+  const response = await fetch(
+    `${getApiBaseUrl()}/api/v1/datasets/${datasetId}/preprocessing/preview`,
+    {
+      method: "POST",
+      headers: {
+        Accept: "application/json",
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${accessToken}`,
+      },
+      body: JSON.stringify({ config, preview_limit: previewLimit }),
+    },
+  );
+
+  if (!response.ok) {
+    throw await parseError(response, `Failed to preview preprocessing (HTTP ${response.status}).`);
+  }
+
+  return (await response.json()) as PreprocessingPreviewResponse;
+}
+
+export async function listPreprocessingConfigs(
+  accessToken: string,
+  datasetId: string,
+  signal?: AbortSignal,
+): Promise<PreprocessingConfigListResponse> {
+  const response = await fetch(`${getApiBaseUrl()}/api/v1/datasets/${datasetId}/preprocessing`, {
+    method: "GET",
+    headers: {
+      Accept: "application/json",
+      Authorization: `Bearer ${accessToken}`,
+    },
+    cache: "no-store",
+    signal,
+  });
+
+  if (!response.ok) {
+    throw await parseError(
+      response,
+      `Failed to load saved configurations (HTTP ${response.status}).`,
+    );
+  }
+
+  return (await response.json()) as PreprocessingConfigListResponse;
+}
+
+export async function createPreprocessingConfig(
+  accessToken: string,
+  datasetId: string,
+  payload: { name: string; config: PreprocessingConfig; is_default?: boolean },
+): Promise<PreprocessingConfigRecord> {
+  const response = await fetch(`${getApiBaseUrl()}/api/v1/datasets/${datasetId}/preprocessing`, {
+    method: "POST",
+    headers: {
+      Accept: "application/json",
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${accessToken}`,
+    },
+    body: JSON.stringify({
+      name: payload.name,
+      config: payload.config,
+      is_default: payload.is_default ?? false,
+    }),
+  });
+
+  if (!response.ok) {
+    throw await parseError(
+      response,
+      `Failed to save preprocessing configuration (HTTP ${response.status}).`,
+    );
+  }
+
+  return (await response.json()) as PreprocessingConfigRecord;
+}
+
+export async function updatePreprocessingConfig(
+  accessToken: string,
+  configId: string,
+  payload: { name?: string; config?: PreprocessingConfig; is_default?: boolean },
+): Promise<PreprocessingConfigRecord> {
+  const response = await fetch(`${getApiBaseUrl()}/api/v1/preprocessing/${configId}`, {
+    method: "PATCH",
+    headers: {
+      Accept: "application/json",
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${accessToken}`,
+    },
+    body: JSON.stringify(payload),
+  });
+
+  if (!response.ok) {
+    throw await parseError(
+      response,
+      `Failed to update preprocessing configuration (HTTP ${response.status}).`,
+    );
+  }
+
+  return (await response.json()) as PreprocessingConfigRecord;
+}
+
+export async function deletePreprocessingConfig(
+  accessToken: string,
+  configId: string,
+): Promise<void> {
+  const response = await fetch(`${getApiBaseUrl()}/api/v1/preprocessing/${configId}`, {
+    method: "DELETE",
+    headers: {
+      Accept: "application/json",
+      Authorization: `Bearer ${accessToken}`,
+    },
+  });
+
+  if (!response.ok) {
+    throw await parseError(
+      response,
+      `Failed to delete preprocessing configuration (HTTP ${response.status}).`,
+    );
+  }
+}

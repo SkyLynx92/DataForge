@@ -1,0 +1,194 @@
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import { DatasetPreprocessingPanel } from "@/components/DatasetPreprocessingPanel";
+import type { ColumnSchemaItem } from "@/lib/api";
+
+const SAMPLE_COLUMNS: ColumnSchemaItem[] = [
+  {
+    name: "age",
+    safe_name: "age",
+    index: 0,
+    inferred_type: "numeric",
+    override_type: null,
+    effective_type: "numeric",
+    null_count: 1,
+  },
+  {
+    name: "city",
+    safe_name: "city",
+    index: 1,
+    inferred_type: "categorical",
+    override_type: null,
+    effective_type: "categorical",
+    null_count: 0,
+  },
+  {
+    name: "target",
+    safe_name: "target",
+    index: 2,
+    inferred_type: "numeric",
+    override_type: null,
+    effective_type: "numeric",
+    null_count: 0,
+  },
+];
+
+describe("DatasetPreprocessingPanel", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("previews leak-free preprocessing pipeline and displays train/test rows", async () => {
+    vi.spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ items: [], limit: 50, offset: 0, count: 0 }), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        }),
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            dataset_id: "ds-1",
+            summary: {
+              rows_before: 10,
+              rows_after_cleaning: 9,
+              duplicates_removed: 1,
+              missing_rows_removed: 0,
+              train_rows: 7,
+              test_rows: 2,
+              train_outliers_removed: 0,
+              input_feature_count: 2,
+              output_feature_count: 3,
+              numeric_features: ["age"],
+              categorical_features: ["city"],
+              target_column: "target",
+              random_seed: 42,
+              test_size: 0.2,
+              fitted_on_train_only: true,
+            },
+            outlier_summary: [
+              {
+                column: "age",
+                lower_bound: 10,
+                upper_bound: 55,
+                train_outliers: 0,
+                test_outliers: 1,
+              },
+            ],
+            output_columns: ["age", "city_LA", "city_NYC"],
+            train_preview_rows: [{ age: -0.5, city_LA: 1, city_NYC: 0 }],
+            test_preview_rows: [{ age: 1.2, city_LA: 0, city_NYC: 1 }],
+            warnings: [],
+            pipeline_steps: ["Numeric (1 cols): impute=median, outlier=none, scale=standard"],
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        ),
+      );
+
+    render(
+      <DatasetPreprocessingPanel
+        datasetId="ds-1"
+        accessToken="token-user-a"
+        columns={SAMPLE_COLUMNS}
+      />,
+    );
+
+    await screen.findByText(/No saved preprocessing configurations yet/i);
+    fireEvent.change(screen.getByLabelText(/Target Column/i), { target: { value: "target" } });
+    fireEvent.click(screen.getByRole("button", { name: "Preview Pipeline" }));
+
+    await waitFor(() => {
+      expect(screen.getByText("Transformed Pipeline Preview")).toBeInTheDocument();
+    });
+    expect(screen.getByText("7 / 2")).toBeInTheDocument();
+    expect(screen.getByText("city_LA")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /Test Split Preview/i }));
+    expect(screen.getByText("1.2")).toBeInTheDocument();
+  });
+
+  it("saves and deletes persisted preprocessing configurations", async () => {
+    const savedRecord = {
+      id: "cfg-1",
+      dataset_id: "ds-1",
+      owner_id: "u-1",
+      name: "My Clean Pipeline",
+      version: 1,
+      config_json: {
+        target_column: "target",
+        drop_columns: [],
+        selected_features: null,
+        drop_duplicates: true,
+        missing_row_policy: "keep",
+        numeric_imputation: "median",
+        numeric_fill_value: 0,
+        categorical_imputation: "most_frequent",
+        categorical_fill_value: "missing",
+        numeric_scaling: "standard",
+        categorical_encoding: "onehot",
+        outlier_method: "iqr_clip",
+        outlier_iqr_multiplier: 1.5,
+        variance_threshold: null,
+        test_size: 0.2,
+        random_seed: 42,
+      },
+      summary_json: null,
+      is_default: true,
+      created_at: "2026-12-05T00:00:00Z",
+      updated_at: "2026-12-05T00:00:00Z",
+    };
+
+    vi.spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ items: [], limit: 50, offset: 0, count: 0 }), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        }),
+      )
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify(savedRecord), {
+          status: 201,
+          headers: { "Content-Type": "application/json" },
+        }),
+      )
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ items: [savedRecord], limit: 50, offset: 0, count: 1 }), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        }),
+      )
+      .mockResolvedValueOnce(new Response(null, { status: 204 }))
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ items: [], limit: 50, offset: 0, count: 0 }), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        }),
+      );
+
+    render(
+      <DatasetPreprocessingPanel
+        datasetId="ds-1"
+        accessToken="token-user-a"
+        columns={SAMPLE_COLUMNS}
+      />,
+    );
+
+    await screen.findByText(/No saved preprocessing configurations yet/i);
+    fireEvent.change(screen.getByLabelText("Configuration Name"), {
+      target: { value: "My Clean Pipeline" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Save Configuration" }));
+
+    await screen.findByText("My Clean Pipeline");
+    fireEvent.click(screen.getByRole("button", { name: "Load" }));
+    await screen.findByText(/Loaded "My Clean Pipeline" \(v1\)/i);
+    expect(screen.getByLabelText("Remove exact duplicate rows")).toBeChecked();
+    expect((screen.getByLabelText(/Outlier Handling/i) as HTMLSelectElement).value).toBe(
+      "iqr_clip",
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+    await screen.findByText("Deleted preprocessing configuration.");
+  });
+});

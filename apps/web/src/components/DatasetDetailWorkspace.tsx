@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 
 import { useAuth } from "@/components/AuthProvider";
 import { DatasetEdaPanel } from "@/components/DatasetEdaPanel";
+import { DatasetPreprocessingPanel } from "@/components/DatasetPreprocessingPanel";
 import { DatasetProfilePanel } from "@/components/DatasetProfilePanel";
 import {
   getDataset,
@@ -36,7 +37,9 @@ export function DatasetDetailWorkspace({ datasetId }: { datasetId: string }) {
   const [dataset, setDataset] = useState<Dataset | null>(null);
   const [preview, setPreview] = useState<DatasetPreviewResponse | null>(null);
   const [offset, setOffset] = useState(0);
-  const [activeTab, setActiveTab] = useState<"preview" | "schema" | "profile" | "eda">("preview");
+  const [activeTab, setActiveTab] = useState<
+    "preview" | "schema" | "profile" | "eda" | "preprocessing"
+  >("preview");
   const [loading, setLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [savingCol, setSavingCol] = useState<string | null>(null);
@@ -247,6 +250,19 @@ export function DatasetDetailWorkspace({ datasetId }: { datasetId: string }) {
             >
               EDA Workspace
             </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === "preprocessing"}
+              onClick={() => setActiveTab("preprocessing")}
+              className={`border-b-2 px-4 py-2 text-sm font-medium ${
+                activeTab === "preprocessing"
+                  ? "border-slate-900 text-slate-900"
+                  : "border-transparent text-slate-500 hover:text-slate-700"
+              }`}
+            >
+              Cleaning &amp; Preprocessing
+            </button>
           </div>
 
           {activeTab === "preview" ? (
@@ -374,8 +390,14 @@ export function DatasetDetailWorkspace({ datasetId }: { datasetId: string }) {
             </section>
           ) : activeTab === "profile" ? (
             <DatasetProfilePanel datasetId={datasetId} accessToken={accessToken} />
-          ) : (
+          ) : activeTab === "eda" ? (
             <DatasetEdaPanel datasetId={datasetId} accessToken={accessToken} />
+          ) : (
+            <DatasetPreprocessingPanel
+              datasetId={datasetId}
+              accessToken={accessToken}
+              columns={columns}
+            />
           )}
         </>
       ) : null}

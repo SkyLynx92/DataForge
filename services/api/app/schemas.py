@@ -6,6 +6,8 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
+from ml.preprocessing.config import PreprocessingConfig
+
 
 class HealthResponse(BaseModel):
     """Health-check payload returned by system probe endpoints."""
@@ -256,3 +258,96 @@ class DatasetEdaResultResponse(BaseModel):
     job_id: UUID
     computed_at: datetime
     eda: dict[str, Any]
+
+
+class PreprocessingConfigCreateRequest(BaseModel):
+    """Payload to validate and persist a reproducible preprocessing configuration."""
+
+    name: str = Field(min_length=1, max_length=120)
+    config: PreprocessingConfig
+    is_default: bool = False
+
+    @field_validator("name")
+    @classmethod
+    def validate_name(cls, value: str) -> str:
+        """Trim configuration name and reject whitespace-only values."""
+        trimmed = value.strip()
+        if not trimmed:
+            raise ValueError("Configuration name must not be blank.")
+        return trimmed
+
+
+class PreprocessingConfigUpdateRequest(BaseModel):
+    """Payload to update a saved preprocessing configuration."""
+
+    name: str | None = Field(default=None, max_length=120)
+    config: PreprocessingConfig | None = None
+    is_default: bool | None = None
+
+    @field_validator("name")
+    @classmethod
+    def validate_name(cls, value: str | None) -> str | None:
+        """Trim updated name and reject whitespace-only values."""
+        if value is None:
+            return None
+        trimmed = value.strip()
+        if not trimmed:
+            raise ValueError("Configuration name must not be blank.")
+        return trimmed
+
+    @model_validator(mode="after")
+    def require_at_least_one_field(self) -> "PreprocessingConfigUpdateRequest":
+        """Ensure at least one updatable field was explicitly provided."""
+        if not self.model_fields_set:
+            raise ValueError("Provide at least one field to update.")
+        if "name" in self.model_fields_set and self.name is None:
+            raise ValueError("Configuration name cannot be null.")
+        if "config" in self.model_fields_set and self.config is None:
+            raise ValueError("Preprocessing config cannot be null.")
+        if "is_default" in self.model_fields_set and self.is_default is None:
+            raise ValueError("is_default cannot be null.")
+        return self
+
+
+class PreprocessingConfigResponse(BaseModel):
+    """Persisted dataset-scoped preprocessing configuration record."""
+
+    id: UUID
+    dataset_id: UUID
+    owner_id: UUID
+    name: str
+    version: int = Field(ge=1)
+    config_json: PreprocessingConfig
+    summary_json: dict[str, Any] | None = None
+    is_default: bool = False
+    created_at: datetime
+    updated_at: datetime
+
+
+class PreprocessingConfigListResponse(BaseModel):
+    """Paginated list of preprocessing configurations for an owned dataset."""
+
+    items: list[PreprocessingConfigResponse]
+    limit: int
+    offset: int
+    count: int
+
+
+class PreprocessingPreviewRequest(BaseModel):
+    """Payload to preview a leak-free preprocessing pipeline without mutating data."""
+
+    config: PreprocessingConfig
+    preview_limit: int = Field(default=25, ge=5, le=100)
+
+
+class PreprocessingPreviewResponse(BaseModel):
+    """Transformed train/test preview rows, outlier stats, and pipeline steps."""
+
+    dataset_id: UUID
+    summary: dict[str, Any]
+    outlier_summary: list[dict[str, Any]]
+    output_columns: list[str]
+    train_preview_rows: list[dict[str, Any]]
+    test_preview_rows: list[dict[str, Any]]
+    warnings: list[str]
+    pipeline_steps: list[str]

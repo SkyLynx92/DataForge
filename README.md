@@ -74,6 +74,7 @@ dataforge/
      1. [`supabase/migrations/20261204000001_create_profiles_and_projects.sql`](supabase/migrations/20261204000001_create_profiles_and_projects.sql) — `public.profiles`, `public.projects`, indexes, triggers, column-scoped grants, and owner RLS.
      2. [`supabase/migrations/20261204000002_create_datasets_and_storage.sql`](supabase/migrations/20261204000002_create_datasets_and_storage.sql) — `public.datasets` metadata table, column-scoped grants, owner + project-ownership RLS, and private `'datasets'` Storage bucket + RLS.
      3. [`supabase/migrations/20261204000003_create_analysis_jobs_and_profiles.sql`](supabase/migrations/20261204000003_create_analysis_jobs_and_profiles.sql) — `public.analysis_jobs` table, indexes, column-scoped grants, and owner + dataset-ownership RLS.
+     4. [`supabase/migrations/20261204000004_create_preprocessing_configs.sql`](supabase/migrations/20261204000004_create_preprocessing_configs.sql) — `public.preprocessing_configs` table, indexes, column-scoped grants, and owner + dataset-ownership RLS.
 
 ## Running Locally
 
@@ -127,7 +128,7 @@ npm --prefix apps/web run build
 | Milestone 1 | Authentication, projects, and database | Complete |
 | Milestone 2 | Dataset upload and inspection | Complete |
 | Milestone 3 | Profiling and EDA | Complete |
-| Milestone 4 | Cleaning and preprocessing | Planned |
+| Milestone 4 | Cleaning and preprocessing | Complete |
 | Milestone 5 | Model training and evaluation | Planned |
 | Milestone 6 | Gemini explanations and reporting | Planned |
 | Milestone 7 | Hardening, deployment, and portfolio release | Planned |

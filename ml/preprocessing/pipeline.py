@@ -1,0 +1,460 @@
+"""Leak-free scikit-learn ColumnTransformer & Pipeline builder and preview engine."""
+
+import math
+from typing import Any
+
+import numpy as np
+import pandas as pd
+from sklearn.compose import ColumnTransformer
+from sklearn.feature_selection import VarianceThreshold
+from sklearn.impute import SimpleImputer
+from sklearn.model_selection import train_test_split
+from sklearn.pipeline import Pipeline
+from sklearn.preprocessing import (
+    MinMaxScaler,
+    OneHotEncoder,
+    OrdinalEncoder,
+    RobustScaler,
+    StandardScaler,
+)
+
+from ml.datasets.io import infer_schema
+from ml.preprocessing.config import PreprocessingConfig
+from ml.preprocessing.transformers import IQRClipper
+
+
+class PreprocessingValidationError(Exception):
+    """Domain validation error surfaced with safe code/message."""
+
+    def __init__(self, code: str, message: str) -> None:
+        super().__init__(message)
+        self.code = code
+        self.message = message
+
+
+def _serialize_cell(value: Any) -> Any:
+    if value is None:
+        return None
+    if isinstance(value, (bool, np.bool_)):
+        return bool(value)
+    if isinstance(value, (int, np.integer)):
+        return int(value)
+    if isinstance(value, (float, np.floating)):
+        num = float(value)
+        if math.isnan(num) or math.isinf(num):
+            return None
+        return round(num, 4)
+    if pd.isna(value):
+        return None
+    return str(value)
+
+
+def _safe_float(value: Any, *, digits: int = 4) -> float | None:
+    if value is None:
+        return None
+    try:
+        num = float(value)
+    except (TypeError, ValueError):
+        return None
+    if math.isnan(num) or math.isinf(num):
+        return None
+    return round(num, digits)
+
+
+def apply_stateless_row_cleaning(
+    df: pd.DataFrame,
+    config: PreprocessingConfig,
+) -> tuple[pd.DataFrame, dict[str, int]]:
+    """Apply deterministic stateless cleaning (drops, dedupe, missing-row filtering)."""
+    working = df.copy(deep=True)
+    existing = set(str(col) for col in working.columns)
+    working.columns = [str(col) for col in working.columns]
+
+    if config.target_column is not None and config.target_column not in existing:
+        raise PreprocessingValidationError(
+            "COLUMN_NOT_FOUND",
+            f"Target column '{config.target_column}' was not found in this dataset.",
+        )
+
+    missing_drops = [col for col in config.drop_columns if col not in existing]
+    if missing_drops:
+        raise PreprocessingValidationError(
+            "COLUMN_NOT_FOUND",
+            f"Drop column(s) not found in dataset: {', '.join(missing_drops)}.",
+        )
+
+    if config.selected_features is not None:
+        missing_selected = [col for col in config.selected_features if col not in existing]
+        if missing_selected:
+            raise PreprocessingValidationError(
+                "COLUMN_NOT_FOUND",
+                f"Selected feature(s) not found in dataset: {', '.join(missing_selected)}.",
+            )
+
+    rows_before = int(len(working))
+    if config.drop_columns:
+        working = working.drop(columns=config.drop_columns)
+
+    duplicates_removed = 0
+    if config.drop_duplicates:
+        before_dedupe = len(working)
+        working = working.drop_duplicates()
+        duplicates_removed = int(before_dedupe - len(working))
+
+    missing_rows_removed = 0
+    if config.missing_row_policy == "drop_any":
+        before_na = len(working)
+        working = working.dropna(axis=0, how="any")
+        missing_rows_removed = int(before_na - len(working))
+    elif config.missing_row_policy == "drop_target_only" and config.target_column is not None:
+        before_na = len(working)
+        working = working.dropna(axis=0, subset=[config.target_column])
+        missing_rows_removed = int(before_na - len(working))
+
+    return working.reset_index(drop=True), {
+        "rows_before": rows_before,
+        "rows_after_cleaning": int(len(working)),
+        "duplicates_removed": duplicates_removed,
+        "missing_rows_removed": missing_rows_removed,
+    }
+
+
+def resolve_feature_groups(
+    df: pd.DataFrame,
+    config: PreprocessingConfig,
+    schema_columns: list[dict[str, Any]] | None = None,
+) -> tuple[list[str], list[str], list[str]]:
+    """Split remaining features into `(numeric_features, categorical_features, warnings)`."""
+    inferred = infer_schema(df)
+    type_map: dict[str, str] = {
+        str(col["name"]): str(col["effective_type"]) for col in inferred["columns"]
+    }
+    if schema_columns:
+        for item in schema_columns:
+            if isinstance(item, dict) and "name" in item and "effective_type" in item:
+                col_name = str(item["name"])
+                if col_name in type_map:
+                    type_map[col_name] = str(item["effective_type"])
+
+    if config.selected_features is not None:
+        candidate_features = [
+            col
+            for col in config.selected_features
+            if col != config.target_column and col not in config.drop_columns and col in df.columns
+        ]
+    else:
+        candidate_features = [
+            str(col)
+            for col in df.columns
+            if str(col) != config.target_column and str(col) not in config.drop_columns
+        ]
+
+    numeric_features: list[str] = []
+    categorical_features: list[str] = []
+    warnings: list[str] = []
+    skipped_cols: list[str] = []
+
+    for col in candidate_features:
+        eff_type = type_map.get(col, "categorical")
+        if eff_type == "numeric":
+            numeric_features.append(col)
+        elif eff_type in ("categorical", "boolean"):
+            categorical_features.append(col)
+        else:
+            skipped_cols.append(f"{col} ({eff_type})")
+
+    if skipped_cols:
+        warnings.append(
+            "Skipped non-tabular datetime/text columns from ColumnTransformer: "
+            + ", ".join(skipped_cols[:8])
+            + ("..." if len(skipped_cols) > 8 else "")
+        )
+
+    if not numeric_features and not categorical_features:
+        raise PreprocessingValidationError(
+            "NO_FEATURES",
+            "At least one numeric or categorical feature column must remain after cleaning.",
+        )
+
+    return numeric_features, categorical_features, warnings
+
+
+def _prepare_feature_frame(
+    df: pd.DataFrame,
+    numeric_features: list[str],
+    categorical_features: list[str],
+) -> pd.DataFrame:
+    feature_cols = [*numeric_features, *categorical_features]
+    prepared = pd.DataFrame(index=df.index)
+    for col in numeric_features:
+        prepared[col] = pd.to_numeric(df[col], errors="coerce")
+    for col in categorical_features:
+        series = df[col]
+        prepared[col] = series.where(series.notna(), other=np.nan).map(
+            lambda val: np.nan if pd.isna(val) else str(val)
+        )
+    return prepared[feature_cols]
+
+
+def build_preprocessing_pipeline(
+    numeric_features: list[str],
+    categorical_features: list[str],
+    config: PreprocessingConfig,
+) -> Pipeline:
+    """Construct a reproducible scikit-learn `Pipeline` with `ColumnTransformer`."""
+    transformers: list[tuple[str, Any, list[str]]] = []
+
+    if numeric_features:
+        num_steps: list[tuple[str, Any]] = []
+        if config.numeric_imputation == "constant":
+            num_steps.append(
+                (
+                    "imputer",
+                    SimpleImputer(strategy="constant", fill_value=config.numeric_fill_value),
+                )
+            )
+        elif config.numeric_imputation in ("median", "mean"):
+            num_steps.append(("imputer", SimpleImputer(strategy=config.numeric_imputation)))
+
+        if config.outlier_method == "iqr_clip":
+            num_steps.append(("outlier_clip", IQRClipper(multiplier=config.outlier_iqr_multiplier)))
+
+        if config.numeric_scaling == "standard":
+            num_steps.append(("scaler", StandardScaler()))
+        elif config.numeric_scaling == "minmax":
+            num_steps.append(("scaler", MinMaxScaler()))
+        elif config.numeric_scaling == "robust":
+            num_steps.append(("scaler", RobustScaler()))
+
+        numeric_transformer: Any = Pipeline(steps=num_steps) if num_steps else "passthrough"
+        transformers.append(("numeric", numeric_transformer, numeric_features))
+
+    if categorical_features:
+        cat_steps: list[tuple[str, Any]] = []
+        if config.categorical_imputation == "constant":
+            cat_steps.append(
+                (
+                    "imputer",
+                    SimpleImputer(strategy="constant", fill_value=config.categorical_fill_value),
+                )
+            )
+        elif config.categorical_imputation == "most_frequent":
+            cat_steps.append(("imputer", SimpleImputer(strategy="most_frequent")))
+
+        if config.categorical_encoding == "onehot":
+            cat_steps.append(
+                (
+                    "encoder",
+                    OneHotEncoder(handle_unknown="ignore", sparse_output=False),
+                )
+            )
+        elif config.categorical_encoding == "ordinal":
+            cat_steps.append(
+                (
+                    "encoder",
+                    OrdinalEncoder(
+                        handle_unknown="use_encoded_value",
+                        unknown_value=-1,
+                        encoded_missing_value=-1,
+                    ),
+                )
+            )
+
+        cat_transformer: Any = Pipeline(steps=cat_steps) if cat_steps else "passthrough"
+        transformers.append(("categorical", cat_transformer, categorical_features))
+
+    column_transformer = ColumnTransformer(
+        transformers=transformers,
+        remainder="drop",
+        verbose_feature_names_out=False,
+    )
+
+    steps: list[tuple[str, Any]] = [("preprocessor", column_transformer)]
+    can_select_variance = (not categorical_features) or config.categorical_encoding != "none"
+    if config.variance_threshold is not None and can_select_variance:
+        steps.append(("feature_selector", VarianceThreshold(threshold=config.variance_threshold)))
+
+    return Pipeline(steps=steps)
+
+
+def _compute_train_iqr_bounds(
+    train_df: pd.DataFrame,
+    test_df: pd.DataFrame,
+    numeric_features: list[str],
+    multiplier: float,
+) -> tuple[list[dict[str, Any]], pd.Series]:
+    outlier_summary: list[dict[str, Any]] = []
+    train_keep_mask = pd.Series(True, index=train_df.index)
+
+    for col in numeric_features:
+        train_num = pd.to_numeric(train_df[col], errors="coerce").dropna()
+        test_num = pd.to_numeric(test_df[col], errors="coerce").dropna()
+        if train_num.empty:
+            continue
+        q1 = float(train_num.quantile(0.25))
+        q3 = float(train_num.quantile(0.75))
+        iqr = q3 - q1
+        lower = q1 - multiplier * iqr
+        upper = q3 + multiplier * iqr
+
+        train_col = pd.to_numeric(train_df[col], errors="coerce")
+        train_out_mask = train_col.notna() & ((train_col < lower) | (train_col > upper))
+        train_keep_mask = train_keep_mask & (~train_out_mask)
+
+        test_out_count = int(((test_num < lower) | (test_num > upper)).sum())
+        outlier_summary.append(
+            {
+                "column": col,
+                "lower_bound": _safe_float(lower),
+                "upper_bound": _safe_float(upper),
+                "train_outliers": int(train_out_mask.sum()),
+                "test_outliers": test_out_count,
+            }
+        )
+
+    return outlier_summary, train_keep_mask
+
+
+def _resolve_output_column_names(
+    pipeline: Pipeline,
+    numeric_features: list[str],
+    categorical_features: list[str],
+    transformed_width: int,
+) -> list[str]:
+    preprocessor = pipeline.named_steps["preprocessor"]
+    try:
+        base_names = [str(name) for name in preprocessor.get_feature_names_out()]
+    except Exception:
+        base_names = [*numeric_features, *categorical_features]
+
+    selector = pipeline.named_steps.get("feature_selector")
+    if selector is not None:
+        try:
+            selected = selector.get_feature_names_out(base_names)
+            return [str(name) for name in selected]
+        except Exception:
+            pass
+
+    if len(base_names) == transformed_width:
+        return base_names
+    return [f"feature_{idx}" for idx in range(transformed_width)]
+
+
+def _rows_to_records(
+    matrix: np.ndarray[Any, Any],
+    output_columns: list[str],
+    limit: int,
+) -> list[dict[str, Any]]:
+    records: list[dict[str, Any]] = []
+    capped = matrix[:limit]
+    for row in capped:
+        records.append(
+            {col_name: _serialize_cell(row[idx]) for idx, col_name in enumerate(output_columns)}
+        )
+    return records
+
+
+def preview_preprocessing_pipeline(
+    df: pd.DataFrame,
+    config: PreprocessingConfig,
+    *,
+    schema_columns: list[dict[str, Any]] | None = None,
+    preview_limit: int = 25,
+) -> dict[str, Any]:
+    """Fit a leak-free preprocessing pipeline on train rows only and return previews."""
+    cleaned_df, clean_stats = apply_stateless_row_cleaning(df, config)
+    if len(cleaned_df) < 5:
+        raise PreprocessingValidationError(
+            "INSUFFICIENT_ROWS",
+            (
+                "At least 5 rows must remain after cleaning to perform a train/test "
+                "preprocessing split."
+            ),
+        )
+
+    numeric_features, categorical_features, warnings = resolve_feature_groups(
+        cleaned_df,
+        config,
+        schema_columns=schema_columns,
+    )
+
+    if (
+        config.variance_threshold is not None
+        and categorical_features
+        and config.categorical_encoding == "none"
+    ):
+        warnings.append(
+            "VarianceThreshold feature selection skipped because categorical encoding is 'none'."
+        )
+
+    train_df, test_df = train_test_split(
+        cleaned_df,
+        test_size=config.test_size,
+        random_state=config.random_seed,
+    )
+
+    outlier_summary, train_keep_mask = _compute_train_iqr_bounds(
+        train_df,
+        test_df,
+        numeric_features,
+        config.outlier_iqr_multiplier,
+    )
+
+    train_outliers_removed = 0
+    if config.outlier_method == "iqr_drop_train":
+        filtered_train = train_df.loc[train_keep_mask].copy()
+        train_outliers_removed = int(len(train_df) - len(filtered_train))
+        if len(filtered_train) < 2:
+            raise PreprocessingValidationError(
+                "INSUFFICIENT_ROWS",
+                "Too few training rows remain after dropping training outliers.",
+            )
+        train_df = filtered_train
+
+    x_train = _prepare_feature_frame(train_df, numeric_features, categorical_features)
+    x_test = _prepare_feature_frame(test_df, numeric_features, categorical_features)
+
+    pipeline = build_preprocessing_pipeline(numeric_features, categorical_features, config)
+    x_train_tx = np.asarray(pipeline.fit_transform(x_train))
+    x_test_tx = np.asarray(pipeline.transform(x_test))
+
+    output_columns = _resolve_output_column_names(
+        pipeline,
+        numeric_features,
+        categorical_features,
+        int(x_train_tx.shape[1]),
+    )
+
+    pipeline_steps = [
+        f"Numeric ({len(numeric_features)} cols): impute={config.numeric_imputation}, "
+        f"outlier={config.outlier_method}, scale={config.numeric_scaling}",
+        f"Categorical ({len(categorical_features)} cols): impute={config.categorical_imputation}, "
+        f"encode={config.categorical_encoding}",
+    ]
+    if "feature_selector" in pipeline.named_steps:
+        pipeline_steps.append(
+            f"Feature selection: VarianceThreshold(threshold={config.variance_threshold})"
+        )
+
+    return {
+        "summary": {
+            **clean_stats,
+            "train_rows": int(len(x_train_tx)),
+            "test_rows": int(len(x_test_tx)),
+            "train_outliers_removed": train_outliers_removed,
+            "input_feature_count": len(numeric_features) + len(categorical_features),
+            "output_feature_count": len(output_columns),
+            "numeric_features": numeric_features,
+            "categorical_features": categorical_features,
+            "target_column": config.target_column,
+            "random_seed": config.random_seed,
+            "test_size": config.test_size,
+            "fitted_on_train_only": True,
+        },
+        "outlier_summary": outlier_summary,
+        "output_columns": output_columns,
+        "train_preview_rows": _rows_to_records(x_train_tx, output_columns, preview_limit),
+        "test_preview_rows": _rows_to_records(x_test_tx, output_columns, preview_limit),
+        "warnings": warnings,
+        "pipeline_steps": pipeline_steps,
+    }

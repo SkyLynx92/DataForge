@@ -1,0 +1,21 @@
+"""DataForge Milestone 4 cleaning & leak-free scikit-learn preprocessing module."""
+
+from ml.preprocessing.config import PreprocessingConfig
+from ml.preprocessing.pipeline import (
+    PreprocessingValidationError,
+    apply_stateless_row_cleaning,
+    build_preprocessing_pipeline,
+    preview_preprocessing_pipeline,
+    resolve_feature_groups,
+)
+from ml.preprocessing.transformers import IQRClipper
+
+__all__ = [
+    "IQRClipper",
+    "PreprocessingConfig",
+    "PreprocessingValidationError",
+    "apply_stateless_row_cleaning",
+    "build_preprocessing_pipeline",
+    "preview_preprocessing_pipeline",
+    "resolve_feature_groups",
+]
