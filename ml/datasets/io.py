@@ -150,6 +150,16 @@ def _decode_csv_text(raw_bytes: bytes) -> str:
     )
 
 
+def load_dataset_dataframe(
+    raw_bytes: bytes,
+    file_type: SupportedFileType,
+    *,
+    max_bytes: int = 50 * 1024 * 1024,
+) -> pd.DataFrame:
+    """Load an immutable CSV or XLSX payload into a DataFrame safely."""
+    return _load_dataframe(raw_bytes, file_type, max_bytes=max_bytes)
+
+
 def _load_dataframe(
     raw_bytes: bytes,
     file_type: SupportedFileType,

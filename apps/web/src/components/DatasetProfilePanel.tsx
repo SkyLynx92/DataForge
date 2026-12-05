@@ -1,0 +1,287 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+
+import {
+  ApiError,
+  getAnalysisJob,
+  getDatasetProfile,
+  startDatasetProfile,
+  type AnalysisJob,
+  type DatasetProfileResult,
+} from "@/lib/api";
+
+function formatNumber(val: number | null | undefined, digits = 2): string {
+  if (val === null || val === undefined) return "—";
+  return val.toLocaleString(undefined, { maximumFractionDigits: digits });
+}
+
+export function DatasetProfilePanel({
+  datasetId,
+  accessToken,
+}: {
+  datasetId: string;
+  accessToken: string;
+}) {
+  const [result, setResult] = useState<DatasetProfileResult | null>(null);
+  const [activeJob, setActiveJob] = useState<AnalysisJob | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
+  const loadLatestProfile = useCallback(
+    async (signal?: AbortSignal) => {
+      setLoading(true);
+      setErrorMessage(null);
+      try {
+        const res = await getDatasetProfile(accessToken, datasetId, signal);
+        setResult(res);
+      } catch (error) {
+        if (error instanceof DOMException && error.name === "AbortError") {
+          return;
+        }
+        if (error instanceof ApiError && error.status === 404) {
+          setResult(null);
+          return;
+        }
+        setErrorMessage(error instanceof Error ? error.message : "Failed to load profile.");
+      } finally {
+        setLoading(false);
+      }
+    },
+    [accessToken, datasetId],
+  );
+
+  useEffect(() => {
+    const controller = new AbortController();
+    void loadLatestProfile(controller.signal);
+    return () => controller.abort();
+  }, [loadLatestProfile]);
+
+  useEffect(() => {
+    if (!activeJob || (activeJob.status !== "queued" && activeJob.status !== "running")) {
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      void getAnalysisJob(accessToken, activeJob.id)
+        .then((updated) => {
+          setActiveJob(updated);
+          if (updated.status === "succeeded") {
+            void loadLatestProfile();
+          } else if (updated.status === "failed") {
+            setErrorMessage(updated.error_message_safe ?? "Profiling job failed.");
+          }
+        })
+        .catch((err) => {
+          setErrorMessage(err instanceof Error ? err.message : "Failed to poll job status.");
+        });
+    }, 300);
+    return () => window.clearTimeout(timer);
+  }, [accessToken, activeJob, loadLatestProfile]);
+
+  async function handleRunProfile() {
+    setErrorMessage(null);
+    try {
+      const job = await startDatasetProfile(accessToken, datasetId);
+      setActiveJob(job);
+      if (job.status === "succeeded") {
+        await loadLatestProfile();
+      } else if (job.status === "failed") {
+        setErrorMessage(job.error_message_safe ?? "Profiling job failed.");
+      }
+    } catch (error) {
+      setErrorMessage(error instanceof Error ? error.message : "Failed to start profiling.");
+    }
+  }
+
+  const isRunning = activeJob?.status === "queued" || activeJob?.status === "running";
+
+  return (
+    <section className="space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+        <div>
+          <h2 className="text-base font-semibold text-slate-900">Data Quality &amp; Profile</h2>
+          <p className="mt-1 text-xs text-slate-600">
+            Computed deterministically in Python (missingness, duplicates, quantiles, IQR outliers,
+            and cardinality).
+          </p>
+        </div>
+
+        <button
+          type="button"
+          disabled={isRunning}
+          onClick={() => void handleRunProfile()}
+          className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
+        >
+          {isRunning ? "Profiling…" : result ? "Rerun profile" : "Run profile"}
+        </button>
+      </div>
+
+      {isRunning && activeJob ? (
+        <div role="status" className="rounded-xl border border-indigo-200 bg-indigo-50 p-4 text-sm">
+          <div className="flex items-center justify-between font-medium text-indigo-950">
+            <span>Profiling job ({activeJob.status})</span>
+            <span>{activeJob.progress}%</span>
+          </div>
+          <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-indigo-200">
+            <div
+              className="h-full bg-indigo-600 transition-all"
+              style={{ width: `${activeJob.progress}%` }}
+            />
+          </div>
+        </div>
+      ) : null}
+
+      {errorMessage ? (
+        <div role="alert" className="rounded-lg border border-rose-200 bg-rose-50 p-4 text-sm text-rose-900">
+          {errorMessage}
+        </div>
+      ) : null}
+
+      {loading && !result ? (
+        <div className="rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-600">
+          Loading profiling summary…
+        </div>
+      ) : !result ? (
+        <div className="rounded-xl border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-600">
+          No profile computed yet. Click <strong>Run profile</strong> above to analyze missing
+          values, duplicates, distributions, and quality flags.
+        </div>
+      ) : (
+        <>
+          <dl className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+            <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+              <dt className="text-xs text-slate-500">Duplicate Rows</dt>
+              <dd className="mt-1 text-lg font-semibold text-slate-900">
+                {result.profile.summary.duplicate_row_count.toLocaleString()} (
+                {result.profile.summary.duplicate_row_pct}%)
+              </dd>
+            </div>
+            <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+              <dt className="text-xs text-slate-500">Missing Cells</dt>
+              <dd className="mt-1 text-lg font-semibold text-slate-900">
+                {result.profile.summary.total_missing_cells.toLocaleString()} (
+                {result.profile.summary.total_missing_pct}%)
+              </dd>
+            </div>
+            <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+              <dt className="text-xs text-slate-500">Constant Columns</dt>
+              <dd className="mt-1 text-lg font-semibold text-slate-900">
+                {result.profile.summary.constant_columns.length}
+              </dd>
+            </div>
+            <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+              <dt className="text-xs text-slate-500">Potential ID Columns</dt>
+              <dd className="mt-1 text-lg font-semibold text-slate-900">
+                {result.profile.summary.potential_id_columns.length}
+              </dd>
+            </div>
+          </dl>
+
+          {result.profile.summary.constant_columns.length > 0 ||
+          result.profile.summary.potential_id_columns.length > 0 ||
+          result.profile.summary.high_missing_columns.length > 0 ? (
+            <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-xs text-amber-950 space-y-1">
+              <p className="font-semibold">Quality flags</p>
+              {result.profile.summary.constant_columns.length > 0 ? (
+                <p>Constant columns: {result.profile.summary.constant_columns.join(", ")}</p>
+              ) : null}
+              {result.profile.summary.potential_id_columns.length > 0 ? (
+                <p>Potential ID columns: {result.profile.summary.potential_id_columns.join(", ")}</p>
+              ) : null}
+              {result.profile.summary.high_missing_columns.length > 0 ? (
+                <p>
+                  High missingness (&ge;50%):{" "}
+                  {result.profile.summary.high_missing_columns.join(", ")}
+                </p>
+              ) : null}
+            </div>
+          ) : null}
+
+          <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm">
+            <table className="min-w-full divide-y divide-slate-200 text-left text-xs">
+              <thead className="bg-slate-50 text-slate-700">
+                <tr>
+                  <th className="px-4 py-3">Column</th>
+                  <th className="px-4 py-3">Type</th>
+                  <th className="px-4 py-3">Missing</th>
+                  <th className="px-4 py-3">Unique</th>
+                  <th className="px-4 py-3">Summary Metrics</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {result.profile.columns.map((col) => (
+                  <tr key={col.name}>
+                    <td className="px-4 py-3 font-medium text-slate-900">
+                      <div>{col.name}</div>
+                      {col.is_constant ? (
+                        <span className="mt-1 inline-block rounded bg-amber-100 px-1.5 py-0.5 text-[10px] text-amber-900">
+                          constant
+                        </span>
+                      ) : null}
+                      {col.is_potential_id ? (
+                        <span className="mt-1 inline-block rounded bg-slate-100 px-1.5 py-0.5 text-[10px] text-slate-700">
+                          potential ID
+                        </span>
+                      ) : null}
+                    </td>
+                    <td className="px-4 py-3">
+                      <span className="rounded bg-indigo-50 px-2 py-0.5 font-medium text-indigo-800">
+                        {col.effective_type}
+                      </span>
+                    </td>
+                    <td className="px-4 py-3 text-slate-700">
+                      {col.missing_count} ({col.missing_pct}%)
+                    </td>
+                    <td className="px-4 py-3 text-slate-700">
+                      {col.unique_count} ({Math.round(col.cardinality_ratio * 100)}%)
+                    </td>
+                    <td className="px-4 py-3 text-slate-700">
+                      {col.numeric_stats ? (
+                        <div className="grid grid-cols-2 gap-x-4 gap-y-0.5 sm:grid-cols-3">
+                          <span>Mean: {formatNumber(col.numeric_stats.mean)}</span>
+                          <span>Median: {formatNumber(col.numeric_stats.median)}</span>
+                          <span>Std: {formatNumber(col.numeric_stats.std)}</span>
+                          <span>
+                            Range: {formatNumber(col.numeric_stats.min)} –{" "}
+                            {formatNumber(col.numeric_stats.max)}
+                          </span>
+                          <span>
+                            Q25/Q75: {formatNumber(col.numeric_stats.q25)} /{" "}
+                            {formatNumber(col.numeric_stats.q75)}
+                          </span>
+                          <span>
+                            IQR Outliers: {col.numeric_stats.outlier_count} (
+                            {col.numeric_stats.outlier_pct}%)
+                          </span>
+                        </div>
+                      ) : col.datetime_stats ? (
+                        <span>
+                          {col.datetime_stats.min_date ?? "—"} to{" "}
+                          {col.datetime_stats.max_date ?? "—"} (
+                          {formatNumber(col.datetime_stats.span_days)} days)
+                        </span>
+                      ) : col.categorical_stats && col.categorical_stats.top_values.length > 0 ? (
+                        <div className="flex flex-wrap gap-1.5">
+                          {col.categorical_stats.top_values.slice(0, 4).map((item) => (
+                            <span
+                              key={item.value}
+                              className="rounded bg-slate-100 px-2 py-0.5 text-[11px]"
+                            >
+                              {item.value}: {item.count} ({item.pct}%)
+                            </span>
+                          ))}
+                        </div>
+                      ) : (
+                        "—"
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
+      )}
+    </section>
+  );
+}

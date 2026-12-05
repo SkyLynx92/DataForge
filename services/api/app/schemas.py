@@ -196,3 +196,63 @@ class DatasetSchemaUpdateRequest(BaseModel):
         if not self.overrides:
             raise ValueError("Provide at least one column override.")
         return self
+
+
+JobType = Literal["profile", "eda", "train", "report"]
+JobStatus = Literal["queued", "running", "succeeded", "failed", "cancelled"]
+
+
+class ProfileJobRequest(BaseModel):
+    """Optional parameters when starting a dataset profiling job."""
+
+    iqr_multiplier: float = Field(default=1.5, gt=0.0, le=10.0)
+
+
+class EdaJobRequest(BaseModel):
+    """Optional parameters when generating EDA charts and summaries."""
+
+    selected_x: str | None = Field(default=None, max_length=200)
+    selected_y: str | None = Field(default=None, max_length=200)
+
+
+class AnalysisJobResponse(BaseModel):
+    """Status, progress, and safe error metadata for a background analysis job."""
+
+    id: UUID
+    dataset_id: UUID
+    owner_id: UUID
+    job_type: JobType
+    status: JobStatus
+    progress: int = Field(ge=0, le=100)
+    error_code: str | None = None
+    error_message_safe: str | None = None
+    created_at: datetime
+    started_at: datetime | None = None
+    finished_at: datetime | None = None
+
+
+class AnalysisJobListResponse(BaseModel):
+    """Paginated list of analysis jobs for a dataset."""
+
+    items: list[AnalysisJobResponse]
+    limit: int
+    offset: int
+    count: int
+
+
+class DatasetProfileResultResponse(BaseModel):
+    """Latest completed profiling output for a dataset."""
+
+    dataset_id: UUID
+    job_id: UUID
+    computed_at: datetime
+    profile: dict[str, Any]
+
+
+class DatasetEdaResultResponse(BaseModel):
+    """Latest completed EDA output for a dataset."""
+
+    dataset_id: UUID
+    job_id: UUID
+    computed_at: datetime
+    eda: dict[str, Any]

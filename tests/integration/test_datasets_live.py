@@ -9,13 +9,13 @@ import os
 from io import BytesIO
 from uuid import uuid4
 
-import httpx
 import pandas as pd
 import pytest
 from dotenv import load_dotenv
 from fastapi.testclient import TestClient
 
 from services.api.app.config import Settings
+from services.api.app.http_client import request_with_retry
 from services.api.app.main import create_app
 
 load_dotenv(override=False)
@@ -52,12 +52,14 @@ pytestmark = pytest.mark.skipif(
 
 
 def _sign_in(supabase_url: str, anon_key: str, email: str, password: str) -> tuple[str, str]:
-    resp = httpx.post(
+    resp = request_with_retry(
+        "POST",
         f"{supabase_url}/auth/v1/token",
         params={"grant_type": "password"},
         headers={"apikey": anon_key, "Content-Type": "application/json"},
         json={"email": email, "password": password},
         timeout=15.0,
+        retry_read=True,
     )
     assert resp.status_code == 200, f"Sign-in failed for {email}: HTTP {resp.status_code}"
     data = resp.json()
@@ -83,7 +85,8 @@ def test_live_dataset_upload_preview_override_and_rls_isolation() -> None:
         os.environ["TEST_USER_B_PASSWORD"],
     )
 
-    probe = httpx.get(
+    probe = request_with_retry(
+        "GET",
         f"{supabase_url}/rest/v1/datasets",
         headers={"apikey": anon_key, "Authorization": f"Bearer {token_a}"},
         params={"select": "id", "limit": "1"},
@@ -200,27 +203,31 @@ def test_live_dataset_upload_preview_override_and_rls_isolation() -> None:
         )
 
         # Direct PostgREST & Private Storage RLS checks
-        anon_rest = httpx.get(
+        anon_rest = request_with_retry(
+            "GET",
             f"{supabase_url}/rest/v1/datasets",
             headers={"apikey": anon_key},
             timeout=10.0,
         )
         assert anon_rest.status_code in (401, 403)
 
-        anon_public_storage = httpx.get(
+        anon_public_storage = request_with_retry(
+            "GET",
             f"{supabase_url}/storage/v1/object/public/{bucket}/{storage_path}",
             timeout=10.0,
         )
         assert anon_public_storage.status_code in (400, 401, 403, 404)
 
-        anon_auth_storage = httpx.get(
+        anon_auth_storage = request_with_retry(
+            "GET",
             f"{supabase_url}/storage/v1/object/{bucket}/{storage_path}",
             headers={"apikey": anon_key},
             timeout=10.0,
         )
         assert anon_auth_storage.status_code in (400, 401, 403, 404)
 
-        rest_b = httpx.get(
+        rest_b = request_with_retry(
+            "GET",
             f"{supabase_url}/rest/v1/datasets",
             headers={"apikey": anon_key, "Authorization": f"Bearer {token_b}"},
             params={"id": f"eq.{dataset_id}"},
@@ -229,7 +236,8 @@ def test_live_dataset_upload_preview_override_and_rls_isolation() -> None:
         assert rest_b.status_code == 200
         assert rest_b.json() == []
 
-        storage_b = httpx.get(
+        storage_b = request_with_retry(
+            "GET",
             f"{supabase_url}/storage/v1/object/{bucket}/{storage_path}",
             headers={"apikey": anon_key, "Authorization": f"Bearer {token_b}"},
             timeout=10.0,
@@ -238,7 +246,8 @@ def test_live_dataset_upload_preview_override_and_rls_isolation() -> None:
     finally:
         for ds_id in (dataset_id, xlsx_dataset_id):
             if ds_id:
-                httpx.delete(
+                request_with_retry(
+                    "DELETE",
                     f"{supabase_url}/rest/v1/datasets",
                     headers={"apikey": anon_key, "Authorization": f"Bearer {token_a}"},
                     params={"id": f"eq.{ds_id}"},
@@ -246,13 +255,15 @@ def test_live_dataset_upload_preview_override_and_rls_isolation() -> None:
                 )
         for obj_path in (storage_path, xlsx_storage_path):
             if obj_path:
-                httpx.delete(
+                request_with_retry(
+                    "DELETE",
                     f"{supabase_url}/storage/v1/object/{bucket}/{obj_path}",
                     headers={"apikey": anon_key, "Authorization": f"Bearer {token_a}"},
                     timeout=10.0,
                 )
         if project_id:
-            httpx.delete(
+            request_with_retry(
+                "DELETE",
                 f"{supabase_url}/rest/v1/projects",
                 headers={"apikey": anon_key, "Authorization": f"Bearer {token_a}"},
                 params={"id": f"eq.{project_id}"},

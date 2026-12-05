@@ -8,6 +8,7 @@ from fastapi import Depends, HTTPException, Request, status
 from pydantic import BaseModel
 
 from services.api.app.config import Settings, get_settings
+from services.api.app.http_client import request_with_retry
 
 
 class AuthenticatedUser(BaseModel):
@@ -52,11 +53,13 @@ class SupabaseTokenVerifier:
             "Authorization": f"Bearer {token}",
         }
         try:
-            if self._client is not None:
-                response = self._client.get(f"{supabase_url}/auth/v1/user", headers=headers)
-            else:
-                with httpx.Client(timeout=10.0) as client:
-                    response = client.get(f"{supabase_url}/auth/v1/user", headers=headers)
+            response = request_with_retry(
+                "GET",
+                f"{supabase_url}/auth/v1/user",
+                client=self._client,
+                headers=headers,
+                timeout=10.0,
+            )
         except httpx.HTTPError as exc:
             raise HTTPException(
                 status_code=status.HTTP_502_BAD_GATEWAY,

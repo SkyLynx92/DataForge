@@ -4,6 +4,8 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 
 import { useAuth } from "@/components/AuthProvider";
+import { DatasetEdaPanel } from "@/components/DatasetEdaPanel";
+import { DatasetProfilePanel } from "@/components/DatasetProfilePanel";
 import {
   getDataset,
   getDatasetPreview,
@@ -34,7 +36,7 @@ export function DatasetDetailWorkspace({ datasetId }: { datasetId: string }) {
   const [dataset, setDataset] = useState<Dataset | null>(null);
   const [preview, setPreview] = useState<DatasetPreviewResponse | null>(null);
   const [offset, setOffset] = useState(0);
-  const [activeTab, setActiveTab] = useState<"preview" | "schema">("preview");
+  const [activeTab, setActiveTab] = useState<"preview" | "schema" | "profile" | "eda">("preview");
   const [loading, setLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [savingCol, setSavingCol] = useState<string | null>(null);
@@ -219,6 +221,32 @@ export function DatasetDetailWorkspace({ datasetId }: { datasetId: string }) {
             >
               Schema &amp; Types ({columns.length})
             </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === "profile"}
+              onClick={() => setActiveTab("profile")}
+              className={`border-b-2 px-4 py-2 text-sm font-medium ${
+                activeTab === "profile"
+                  ? "border-slate-900 text-slate-900"
+                  : "border-transparent text-slate-500 hover:text-slate-700"
+              }`}
+            >
+              Data Profile
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === "eda"}
+              onClick={() => setActiveTab("eda")}
+              className={`border-b-2 px-4 py-2 text-sm font-medium ${
+                activeTab === "eda"
+                  ? "border-slate-900 text-slate-900"
+                  : "border-transparent text-slate-500 hover:text-slate-700"
+              }`}
+            >
+              EDA Workspace
+            </button>
           </div>
 
           {activeTab === "preview" ? (
@@ -286,7 +314,7 @@ export function DatasetDetailWorkspace({ datasetId }: { datasetId: string }) {
                 </table>
               </div>
             </section>
-          ) : (
+          ) : activeTab === "schema" ? (
             <section className="space-y-4">
               {schemaMessage ? (
                 <p role="status" className="rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-900">
@@ -344,6 +372,10 @@ export function DatasetDetailWorkspace({ datasetId }: { datasetId: string }) {
                 </table>
               </div>
             </section>
+          ) : activeTab === "profile" ? (
+            <DatasetProfilePanel datasetId={datasetId} accessToken={accessToken} />
+          ) : (
+            <DatasetEdaPanel datasetId={datasetId} accessToken={accessToken} />
           )}
         </>
       ) : null}

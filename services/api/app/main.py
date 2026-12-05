@@ -14,6 +14,7 @@ from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from services.api.app.config import Settings, get_settings
+from services.api.app.routes.analysis import router as analysis_router
 from services.api.app.routes.auth import router as auth_router
 from services.api.app.routes.datasets import router as datasets_router
 from services.api.app.routes.health import router as health_router
@@ -158,6 +159,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     application.include_router(auth_router)
     application.include_router(projects_router)
     application.include_router(datasets_router)
+    application.include_router(analysis_router)
     return application
 
 

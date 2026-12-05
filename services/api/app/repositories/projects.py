@@ -9,6 +9,7 @@ from fastapi import Depends, HTTPException, Request, status
 
 from services.api.app.auth import AuthenticatedUser
 from services.api.app.config import Settings, get_settings
+from services.api.app.http_client import request_with_retry
 from services.api.app.schemas import (
     ProjectCreateRequest,
     ProjectResponse,
@@ -80,15 +81,15 @@ class SupabaseProjectRepository:
         json: dict[str, Any] | None = None,
     ) -> httpx.Response:
         try:
-            if self._client is not None:
-                response = self._client.request(
-                    method, url, headers=headers, params=params, json=json
-                )
-            else:
-                with httpx.Client(timeout=10.0) as client:
-                    response = client.request(
-                        method, url, headers=headers, params=params, json=json
-                    )
+            response = request_with_retry(
+                method,
+                url,
+                client=self._client,
+                headers=headers,
+                params=params,
+                json=json,
+                timeout=10.0,
+            )
         except httpx.HTTPError as exc:
             raise HTTPException(
                 status_code=status.HTTP_502_BAD_GATEWAY,

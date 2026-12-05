@@ -1,13 +1,13 @@
-# DataForge Architecture (Milestones 0–2)
+# DataForge Architecture (Milestones 0–3)
 
 ## Overview
 DataForge is a web-first data science and baseline AutoML workspace built as a monorepo with clear boundaries between the UI, API orchestration, background compute, and data storage.
 
 ## Monorepo Layout
-- `apps/web/` — Next.js + TypeScript frontend (`/` overview, `/auth` sign-in/sign-up, `/projects` & `/projects/[projectId]` project workspace, `/datasets` & `/datasets/[datasetId]` dataset preview & schema inspection).
-- `services/api/` — FastAPI service, request/response schemas, JWT auth verifier, PostgREST repositories, private Supabase Storage client, middleware, and tests.
-- `services/worker/` — Placeholder package for asynchronous profiling, EDA, and ML training jobs (introduced in Milestone 3).
-- `ml/` — Deterministic Python CSV/XLSX validation, schema inference, preview slicing (`ml/datasets/`), plus upcoming profiling, preprocessing, training, and evaluation modules (Milestones 3–5).
+- `apps/web/` — Next.js + TypeScript frontend (`/` overview, `/auth` sign-in/sign-up, `/projects` & `/projects/[projectId]` project workspace, `/datasets` & `/datasets/[datasetId]` preview, schema overrides, profiling dashboard, and Recharts EDA workspace).
+- `services/api/` — FastAPI service, request/response schemas, JWT auth verifier, PostgREST repositories (`projects`, `datasets`, `analysis_jobs`), private Supabase Storage client, middleware, and tests.
+- `services/worker/` — Asynchronous `ThreadPoolExecutor` worker (`services/worker/jobs.py`) executing profiling and EDA computations off the API request thread.
+- `ml/` — Deterministic Python CSV/XLSX validation and schema inference (`ml/datasets/`), data profiling (`ml/profiling/`), and EDA chart aggregations (`ml/eda/`), plus upcoming preprocessing/training/evaluation (Milestones 4–5).
 - `supabase/` — Supabase local config (`config.toml`), versioned SQL schema/RLS migrations (`migrations/`), and seed notes (`seed.sql`).
 - `docs/` — Product specification (`DATAFORGE_DESIGN.md`) and architecture notes.
 
@@ -19,7 +19,7 @@ DataForge is a web-first data science and baseline AutoML workspace built as a m
 5. **Immutable Original Datasets (Milestone 2):** Uploaded CSV/XLSX files are validated (`ml/datasets/io.py`), stored privately in the `'datasets'` Supabase Storage bucket with `x-upsert: false` and owner-folder RLS (`(storage.foldername(name))[1] = auth.uid()::text`), and never mutated during preview or schema overrides.
 
 ## API Conventions
-- **Versioning:** MVP endpoints live under `/api/v1` (`/api/v1/health`, `/api/v1/auth/me`, `/api/v1/projects`, `/api/v1/projects/{id}`, `/api/v1/projects/{id}/datasets`, `/api/v1/datasets`, `/api/v1/datasets/{id}`, `/api/v1/datasets/{id}/preview`, `/api/v1/datasets/{id}/schema`). Root `GET /health` is also exposed for infrastructure health probes.
+- **Versioning:** MVP endpoints live under `/api/v1` (`/api/v1/health`, `/api/v1/auth/me`, `/api/v1/projects`, `/api/v1/projects/{id}`, `/api/v1/projects/{id}/datasets`, `/api/v1/datasets`, `/api/v1/datasets/{id}`, `/api/v1/datasets/{id}/preview`, `/api/v1/datasets/{id}/schema`, `/api/v1/datasets/{id}/profile`, `/api/v1/datasets/{id}/eda`, `/api/v1/datasets/{id}/jobs`, `/api/v1/jobs/{id}`). Root `GET /health` is also exposed for infrastructure health probes.
 - **Request Correlation:** Every request accepts or generates a sanitized `X-Request-ID` header, echoed on the response and included in error payloads.
 - **Error Envelope:** All HTTP, validation, and unhandled errors return a consistent JSON structure:
   ```json

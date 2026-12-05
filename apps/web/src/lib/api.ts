@@ -404,3 +404,261 @@ export async function updateDatasetSchema(
 
   return (await response.json()) as Dataset;
 }
+
+export type JobType = "profile" | "eda" | "train" | "report";
+export type JobStatus = "queued" | "running" | "succeeded" | "failed" | "cancelled";
+
+export interface AnalysisJob {
+  id: string;
+  dataset_id: string;
+  owner_id: string;
+  job_type: JobType;
+  status: JobStatus;
+  progress: number;
+  error_code: string | null;
+  error_message_safe: string | null;
+  created_at: string;
+  started_at: string | null;
+  finished_at: string | null;
+}
+
+export interface ProfileNumericStats {
+  mean: number | null;
+  median: number | null;
+  std: number | null;
+  min: number | null;
+  max: number | null;
+  q25: number | null;
+  q50: number | null;
+  q75: number | null;
+  iqr: number | null;
+  outlier_count: number;
+  outlier_pct: number;
+  skewness: number | null;
+}
+
+export interface ProfileCategoricalValue {
+  value: string;
+  count: number;
+  pct: number;
+}
+
+export interface ProfileColumnItem {
+  name: string;
+  safe_name: string;
+  effective_type: SemanticDataType;
+  non_null_count: number;
+  missing_count: number;
+  missing_pct: number;
+  unique_count: number;
+  cardinality_ratio: number;
+  is_constant: boolean;
+  is_potential_id: boolean;
+  numeric_stats: ProfileNumericStats | null;
+  categorical_stats: { top_values: ProfileCategoricalValue[]; other_count: number } | null;
+  datetime_stats: { min_date: string | null; max_date: string | null; span_days: number | null } | null;
+}
+
+export interface DatasetProfilePayload {
+  summary: {
+    row_count: number;
+    column_count: number;
+    duplicate_row_count: number;
+    duplicate_row_pct: number;
+    total_missing_cells: number;
+    total_missing_pct: number;
+    memory_estimate_bytes: number;
+    iqr_multiplier: number;
+    constant_columns: string[];
+    potential_id_columns: string[];
+    high_missing_columns: string[];
+  };
+  columns: ProfileColumnItem[];
+}
+
+export interface DatasetProfileResult {
+  dataset_id: string;
+  job_id: string;
+  computed_at: string;
+  profile: DatasetProfilePayload;
+}
+
+export interface EdaHistogramChart {
+  column: string;
+  bins: { label: string; bin_start: number; bin_end: number; count: number }[];
+}
+
+export interface EdaBoxPlot {
+  column: string;
+  min: number | null;
+  whisker_low: number | null;
+  q25: number | null;
+  median: number | null;
+  q75: number | null;
+  whisker_high: number | null;
+  max: number | null;
+  outlier_count: number;
+}
+
+export interface EdaCategoricalChart {
+  column: string;
+  unique_count: number;
+  bars: { category: string; count: number; pct: number }[];
+}
+
+export interface EdaCorrelationMatrix {
+  columns: string[];
+  matrix: (number | null)[][];
+  top_pairs: { x: string; y: string; correlation: number }[];
+  note: string;
+}
+
+export interface EdaScatterPlot {
+  x_column: string;
+  y_column: string;
+  total_valid_points: number;
+  sampled_points: number;
+  points: { x: number | null; y: number | null }[];
+}
+
+export interface EdaTimeTrend {
+  datetime_column: string;
+  value_column: string | null;
+  granularity: string;
+  points: { period: string; count: number; mean_value: number | null }[];
+}
+
+export interface DatasetEdaPayload {
+  total_row_count: number;
+  analyzed_row_count: number;
+  sampled: boolean;
+  numeric_columns: string[];
+  categorical_columns: string[];
+  datetime_columns: string[];
+  histograms: EdaHistogramChart[];
+  box_plots: EdaBoxPlot[];
+  categorical_bars: EdaCategoricalChart[];
+  correlation_matrix: EdaCorrelationMatrix | null;
+  scatter_plots: EdaScatterPlot[];
+  time_trends: EdaTimeTrend[];
+}
+
+export interface DatasetEdaResult {
+  dataset_id: string;
+  job_id: string;
+  computed_at: string;
+  eda: DatasetEdaPayload;
+}
+
+export async function startDatasetProfile(
+  accessToken: string,
+  datasetId: string,
+  iqrMultiplier = 1.5,
+): Promise<AnalysisJob> {
+  const response = await fetch(`${getApiBaseUrl()}/api/v1/datasets/${datasetId}/profile`, {
+    method: "POST",
+    headers: {
+      Accept: "application/json",
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${accessToken}`,
+    },
+    body: JSON.stringify({ iqr_multiplier: iqrMultiplier }),
+  });
+
+  if (!response.ok) {
+    throw await parseError(response, `Failed to start profiling (HTTP ${response.status}).`);
+  }
+
+  return (await response.json()) as AnalysisJob;
+}
+
+export async function getDatasetProfile(
+  accessToken: string,
+  datasetId: string,
+  signal?: AbortSignal,
+): Promise<DatasetProfileResult> {
+  const response = await fetch(`${getApiBaseUrl()}/api/v1/datasets/${datasetId}/profile`, {
+    method: "GET",
+    headers: {
+      Accept: "application/json",
+      Authorization: `Bearer ${accessToken}`,
+    },
+    cache: "no-store",
+    signal,
+  });
+
+  if (!response.ok) {
+    throw await parseError(response, `Failed to load profile (HTTP ${response.status}).`);
+  }
+
+  return (await response.json()) as DatasetProfileResult;
+}
+
+export async function startDatasetEda(
+  accessToken: string,
+  datasetId: string,
+  options?: { selectedX?: string; selectedY?: string },
+): Promise<AnalysisJob> {
+  const response = await fetch(`${getApiBaseUrl()}/api/v1/datasets/${datasetId}/eda`, {
+    method: "POST",
+    headers: {
+      Accept: "application/json",
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${accessToken}`,
+    },
+    body: JSON.stringify({
+      selected_x: options?.selectedX ?? null,
+      selected_y: options?.selectedY ?? null,
+    }),
+  });
+
+  if (!response.ok) {
+    throw await parseError(response, `Failed to start EDA (HTTP ${response.status}).`);
+  }
+
+  return (await response.json()) as AnalysisJob;
+}
+
+export async function getDatasetEda(
+  accessToken: string,
+  datasetId: string,
+  signal?: AbortSignal,
+): Promise<DatasetEdaResult> {
+  const response = await fetch(`${getApiBaseUrl()}/api/v1/datasets/${datasetId}/eda`, {
+    method: "GET",
+    headers: {
+      Accept: "application/json",
+      Authorization: `Bearer ${accessToken}`,
+    },
+    cache: "no-store",
+    signal,
+  });
+
+  if (!response.ok) {
+    throw await parseError(response, `Failed to load EDA results (HTTP ${response.status}).`);
+  }
+
+  return (await response.json()) as DatasetEdaResult;
+}
+
+export async function getAnalysisJob(
+  accessToken: string,
+  jobId: string,
+  signal?: AbortSignal,
+): Promise<AnalysisJob> {
+  const response = await fetch(`${getApiBaseUrl()}/api/v1/jobs/${jobId}`, {
+    method: "GET",
+    headers: {
+      Accept: "application/json",
+      Authorization: `Bearer ${accessToken}`,
+    },
+    cache: "no-store",
+    signal,
+  });
+
+  if (!response.ok) {
+    throw await parseError(response, `Failed to fetch job status (HTTP ${response.status}).`);
+  }
+
+  return (await response.json()) as AnalysisJob;
+}

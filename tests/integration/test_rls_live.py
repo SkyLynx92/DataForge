@@ -13,12 +13,12 @@ It intentionally never requires `SUPABASE_SERVICE_ROLE_KEY` or database password
 import os
 from uuid import uuid4
 
-import httpx
 import pytest
 from dotenv import load_dotenv
 from fastapi.testclient import TestClient
 
 from services.api.app.config import Settings
+from services.api.app.http_client import request_with_retry
 from services.api.app.main import create_app
 
 load_dotenv(override=False)
@@ -60,12 +60,14 @@ def _sign_in_password(
     email: str,
     password: str,
 ) -> tuple[str, str]:
-    response = httpx.post(
+    response = request_with_retry(
+        "POST",
         f"{supabase_url}/auth/v1/token",
         params={"grant_type": "password"},
         headers={"apikey": anon_key, "Content-Type": "application/json"},
         json={"email": email, "password": password},
         timeout=15.0,
+        retry_read=True,
     )
     assert response.status_code == 200, (
         f"Supabase sign-in failed for {email}: HTTP {response.status_code}"
@@ -185,7 +187,7 @@ def test_live_supabase_rls_and_api_isolation() -> None:
 
         # 4. Direct PostgREST checks proving PostgreSQL RLS independently of FastAPI
         rest_url = f"{supabase_url}/rest/v1/projects"
-        anon_get = httpx.get(rest_url, headers={"apikey": anon_key}, timeout=10.0)
+        anon_get = request_with_retry("GET", rest_url, headers={"apikey": anon_key}, timeout=10.0)
         assert anon_get.status_code in (401, 403)
 
         rls_headers_b = {
@@ -194,7 +196,8 @@ def test_live_supabase_rls_and_api_isolation() -> None:
             "Content-Type": "application/json",
             "Prefer": "return=representation",
         }
-        b_get = httpx.get(
+        b_get = request_with_retry(
+            "GET",
             rest_url,
             headers=rls_headers_b,
             params={"id": f"eq.{project_a_id}"},
@@ -203,7 +206,8 @@ def test_live_supabase_rls_and_api_isolation() -> None:
         assert b_get.status_code == 200
         assert b_get.json() == []
 
-        b_patch = httpx.patch(
+        b_patch = request_with_retry(
+            "PATCH",
             rest_url,
             headers=rls_headers_b,
             params={"id": f"eq.{project_a_id}"},
@@ -213,7 +217,8 @@ def test_live_supabase_rls_and_api_isolation() -> None:
         assert b_patch.status_code == 200
         assert b_patch.json() == []
 
-        b_delete = httpx.delete(
+        b_delete = request_with_retry(
+            "DELETE",
             rest_url,
             headers=rls_headers_b,
             params={"id": f"eq.{project_a_id}"},
@@ -222,7 +227,8 @@ def test_live_supabase_rls_and_api_isolation() -> None:
         assert b_delete.status_code == 200
         assert b_delete.json() == []
 
-        b_forged_insert = httpx.post(
+        b_forged_insert = request_with_retry(
+            "POST",
             rest_url,
             headers=rls_headers_b,
             json={"owner_id": user_a_id, "name": "Forged RLS Insert"},
@@ -238,7 +244,8 @@ def test_live_supabase_rls_and_api_isolation() -> None:
             "Prefer": "return=representation",
         }
         assert (
-            httpx.get(
+            request_with_retry(
+                "GET",
                 rest_url,
                 headers=rls_headers_a,
                 params={"id": f"eq.{project_b_id}"},
@@ -247,7 +254,8 @@ def test_live_supabase_rls_and_api_isolation() -> None:
             == []
         )
         assert (
-            httpx.patch(
+            request_with_retry(
+                "PATCH",
                 rest_url,
                 headers=rls_headers_a,
                 params={"id": f"eq.{project_b_id}"},
@@ -257,7 +265,8 @@ def test_live_supabase_rls_and_api_isolation() -> None:
             == []
         )
         assert (
-            httpx.delete(
+            request_with_retry(
+                "DELETE",
                 rest_url,
                 headers=rls_headers_a,
                 params={"id": f"eq.{project_b_id}"},
@@ -272,14 +281,16 @@ def test_live_supabase_rls_and_api_isolation() -> None:
         assert verify_a.json()["name"] == f"{unique_name} Renamed"
     finally:
         for pid in created_ids_a:
-            httpx.delete(
+            request_with_retry(
+                "DELETE",
                 f"{supabase_url}/rest/v1/projects",
                 headers={"apikey": anon_key, "Authorization": f"Bearer {token_a}"},
                 params={"id": f"eq.{pid}"},
                 timeout=10.0,
             )
         for pid in created_ids_b:
-            httpx.delete(
+            request_with_retry(
+                "DELETE",
                 f"{supabase_url}/rest/v1/projects",
                 headers={"apikey": anon_key, "Authorization": f"Bearer {token_b}"},
                 params={"id": f"eq.{pid}"},

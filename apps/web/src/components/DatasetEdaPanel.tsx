@@ -1,0 +1,411 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import {
+  Bar,
+  BarChart,
+  CartesianGrid,
+  ResponsiveContainer,
+  Scatter,
+  ScatterChart,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from "recharts";
+
+import {
+  ApiError,
+  getAnalysisJob,
+  getDatasetEda,
+  startDatasetEda,
+  type AnalysisJob,
+  type DatasetEdaResult,
+} from "@/lib/api";
+
+function correlationCellClass(value: number | null): string {
+  if (value === null) return "bg-slate-50 text-slate-400";
+  const absVal = Math.abs(value);
+  if (absVal >= 0.7) {
+    return value >= 0 ? "bg-indigo-600 text-white" : "bg-rose-600 text-white";
+  }
+  if (absVal >= 0.35) {
+    return value >= 0 ? "bg-indigo-100 text-indigo-950" : "bg-rose-100 text-rose-950";
+  }
+  return "bg-slate-50 text-slate-700";
+}
+
+export function DatasetEdaPanel({
+  datasetId,
+  accessToken,
+}: {
+  datasetId: string;
+  accessToken: string;
+}) {
+  const [result, setResult] = useState<DatasetEdaResult | null>(null);
+  const [activeJob, setActiveJob] = useState<AnalysisJob | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
+  const [selectedHistCol, setSelectedHistCol] = useState<string>("");
+  const [selectedCatCol, setSelectedCatCol] = useState<string>("");
+  const [scatterX, setScatterX] = useState<string>("");
+  const [scatterY, setScatterY] = useState<string>("");
+
+  const loadLatestEda = useCallback(
+    async (signal?: AbortSignal) => {
+      setLoading(true);
+      setErrorMessage(null);
+      try {
+        const res = await getDatasetEda(accessToken, datasetId, signal);
+        setResult(res);
+        if (res.eda.histograms.length > 0) {
+          setSelectedHistCol((prev) => prev || res.eda.histograms[0].column);
+        }
+        if (res.eda.categorical_bars.length > 0) {
+          setSelectedCatCol((prev) => prev || res.eda.categorical_bars[0].column);
+        }
+        if (res.eda.scatter_plots.length > 0) {
+          setScatterX((prev) => prev || res.eda.scatter_plots[0].x_column);
+          setScatterY((prev) => prev || res.eda.scatter_plots[0].y_column);
+        }
+      } catch (error) {
+        if (error instanceof DOMException && error.name === "AbortError") {
+          return;
+        }
+        if (error instanceof ApiError && error.status === 404) {
+          setResult(null);
+          return;
+        }
+        setErrorMessage(error instanceof Error ? error.message : "Failed to load EDA results.");
+      } finally {
+        setLoading(false);
+      }
+    },
+    [accessToken, datasetId],
+  );
+
+  useEffect(() => {
+    const controller = new AbortController();
+    void loadLatestEda(controller.signal);
+    return () => controller.abort();
+  }, [loadLatestEda]);
+
+  useEffect(() => {
+    if (!activeJob || (activeJob.status !== "queued" && activeJob.status !== "running")) {
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      void getAnalysisJob(accessToken, activeJob.id)
+        .then((updated) => {
+          setActiveJob(updated);
+          if (updated.status === "succeeded") {
+            void loadLatestEda();
+          } else if (updated.status === "failed") {
+            setErrorMessage(updated.error_message_safe ?? "EDA job failed.");
+          }
+        })
+        .catch((err) => {
+          setErrorMessage(err instanceof Error ? err.message : "Failed to poll EDA job.");
+        });
+    }, 300);
+    return () => window.clearTimeout(timer);
+  }, [accessToken, activeJob, loadLatestEda]);
+
+  async function handleRunEda(customX?: string, customY?: string) {
+    setErrorMessage(null);
+    try {
+      const job = await startDatasetEda(accessToken, datasetId, {
+        selectedX: customX || undefined,
+        selectedY: customY || undefined,
+      });
+      setActiveJob(job);
+      if (job.status === "succeeded") {
+        await loadLatestEda();
+      } else if (job.status === "failed") {
+        setErrorMessage(job.error_message_safe ?? "EDA job failed.");
+      }
+    } catch (error) {
+      setErrorMessage(error instanceof Error ? error.message : "Failed to start EDA job.");
+    }
+  }
+
+  const isRunning = activeJob?.status === "queued" || activeJob?.status === "running";
+  const activeHist =
+    result?.eda.histograms.find((h) => h.column === selectedHistCol) ?? result?.eda.histograms[0];
+  const activeCat =
+    result?.eda.categorical_bars.find((c) => c.column === selectedCatCol) ??
+    result?.eda.categorical_bars[0];
+  const activeScatter = result?.eda.scatter_plots[0] ?? null;
+
+  return (
+    <section className="space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+        <div>
+          <h2 className="text-base font-semibold text-slate-900">Exploratory Data Analysis</h2>
+          <p className="mt-1 text-xs text-slate-600">
+            Histograms, box plot summaries, categorical frequencies, correlation heatmaps, and
+            scatter plots generated by backend Python services.
+          </p>
+        </div>
+
+        <button
+          type="button"
+          disabled={isRunning}
+          onClick={() => void handleRunEda(scatterX, scatterY)}
+          className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
+        >
+          {isRunning ? "Generating EDA…" : result ? "Regenerate EDA" : "Generate EDA"}
+        </button>
+      </div>
+
+      {isRunning && activeJob ? (
+        <div role="status" className="rounded-xl border border-indigo-200 bg-indigo-50 p-4 text-sm">
+          <div className="flex items-center justify-between font-medium text-indigo-950">
+            <span>EDA job ({activeJob.status})</span>
+            <span>{activeJob.progress}%</span>
+          </div>
+          <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-indigo-200">
+            <div
+              className="h-full bg-indigo-600 transition-all"
+              style={{ width: `${activeJob.progress}%` }}
+            />
+          </div>
+        </div>
+      ) : null}
+
+      {errorMessage ? (
+        <div role="alert" className="rounded-lg border border-rose-200 bg-rose-50 p-4 text-sm text-rose-900">
+          {errorMessage}
+        </div>
+      ) : null}
+
+      {loading && !result ? (
+        <div className="rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-600">
+          Loading EDA visualizations…
+        </div>
+      ) : !result ? (
+        <div className="rounded-xl border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-600">
+          No EDA visualizations generated yet. Click <strong>Generate EDA</strong> above to compute
+          chart summaries.
+        </div>
+      ) : (
+        <div className="space-y-6">
+          {result.eda.sampled ? (
+            <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-xs text-amber-950">
+              Showing deterministic sample of{" "}
+              <strong>{result.eda.analyzed_row_count.toLocaleString()}</strong> rows out of{" "}
+              <strong>{result.eda.total_row_count.toLocaleString()}</strong> total rows for fast
+              interactive EDA.
+            </div>
+          ) : null}
+
+          <div className="grid gap-6 lg:grid-cols-2">
+            {activeHist ? (
+              <article className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+                <div className="mb-4 flex items-center justify-between gap-2">
+                  <h3 className="text-sm font-semibold text-slate-900">Numeric Histogram</h3>
+                  <select
+                    aria-label="Histogram column"
+                    value={activeHist.column}
+                    onChange={(e) => setSelectedHistCol(e.target.value)}
+                    className="rounded-md border border-slate-300 bg-white px-2 py-1 text-xs"
+                  >
+                    {result.eda.histograms.map((h) => (
+                      <option key={h.column} value={h.column}>
+                        {h.column}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div className="h-64 w-full">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart data={activeHist.bins}>
+                      <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
+                      <XAxis dataKey="label" tick={{ fontSize: 10 }} />
+                      <YAxis tick={{ fontSize: 11 }} />
+                      <Tooltip />
+                      <Bar dataKey="count" fill="#4f46e5" radius={[4, 4, 0, 0]} />
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
+              </article>
+            ) : null}
+
+            {activeCat ? (
+              <article className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+                <div className="mb-4 flex items-center justify-between gap-2">
+                  <h3 className="text-sm font-semibold text-slate-900">
+                    Top Categories ({activeCat.unique_count} unique)
+                  </h3>
+                  <select
+                    aria-label="Categorical column"
+                    value={activeCat.column}
+                    onChange={(e) => setSelectedCatCol(e.target.value)}
+                    className="rounded-md border border-slate-300 bg-white px-2 py-1 text-xs"
+                  >
+                    {result.eda.categorical_bars.map((c) => (
+                      <option key={c.column} value={c.column}>
+                        {c.column}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div className="h-64 w-full">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart data={activeCat.bars}>
+                      <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
+                      <XAxis dataKey="category" tick={{ fontSize: 11 }} />
+                      <YAxis tick={{ fontSize: 11 }} />
+                      <Tooltip />
+                      <Bar dataKey="count" fill="#0f172a" radius={[4, 4, 0, 0]} />
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
+              </article>
+            ) : null}
+          </div>
+
+          {result.eda.box_plots.length > 0 ? (
+            <article className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+              <h3 className="mb-3 text-sm font-semibold text-slate-900">
+                Box Plot Quartiles &amp; Whiskers
+              </h3>
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                {result.eda.box_plots.map((bp) => (
+                  <div key={bp.column} className="rounded-lg border border-slate-200 p-3 text-xs">
+                    <div className="flex items-center justify-between font-semibold text-slate-900">
+                      <span>{bp.column}</span>
+                      <span className="text-slate-500">{bp.outlier_count} outliers</span>
+                    </div>
+                    <dl className="mt-2 grid grid-cols-2 gap-1 text-slate-600">
+                      <div>Min: {bp.min ?? "—"}</div>
+                      <div>Max: {bp.max ?? "—"}</div>
+                      <div>Q25: {bp.q25 ?? "—"}</div>
+                      <div>Q75: {bp.q75 ?? "—"}</div>
+                      <div>Median: {bp.median ?? "—"}</div>
+                      <div>
+                        Whiskers: {bp.whisker_low ?? "—"} – {bp.whisker_high ?? "—"}
+                      </div>
+                    </dl>
+                  </div>
+                ))}
+              </div>
+            </article>
+          ) : null}
+
+          {result.eda.correlation_matrix ? (
+            <article className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm space-y-3">
+              <div>
+                <h3 className="text-sm font-semibold text-slate-900">
+                  Numeric Correlation Heatmap (Pearson)
+                </h3>
+                <p className="mt-0.5 text-xs text-slate-500">
+                  {result.eda.correlation_matrix.note}
+                </p>
+              </div>
+              <div className="overflow-x-auto">
+                <table className="border-collapse text-xs">
+                  <thead>
+                    <tr>
+                      <th className="p-2 text-left text-slate-600">Column</th>
+                      {result.eda.correlation_matrix.columns.map((col) => (
+                        <th key={col} className="p-2 text-center font-medium text-slate-700">
+                          {col}
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {result.eda.correlation_matrix.columns.map((rowCol, rIdx) => (
+                      <tr key={rowCol}>
+                        <td className="p-2 font-medium text-slate-800">{rowCol}</td>
+                        {result.eda.correlation_matrix!.matrix[rIdx].map((cellVal, cIdx) => (
+                          <td
+                            key={`${rowCol}-${cIdx}`}
+                            className={`border border-white p-2 text-center font-mono ${correlationCellClass(
+                              cellVal,
+                            )}`}
+                          >
+                            {cellVal === null ? "—" : cellVal.toFixed(2)}
+                          </td>
+                        ))}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </article>
+          ) : null}
+
+          {activeScatter ? (
+            <article className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+              <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h3 className="text-sm font-semibold text-slate-900">
+                    Scatter Plot ({activeScatter.x_column} vs {activeScatter.y_column})
+                  </h3>
+                  <p className="text-xs text-slate-500">
+                    Showing {activeScatter.sampled_points} of {activeScatter.total_valid_points}{" "}
+                    valid points
+                  </p>
+                </div>
+                {result.eda.numeric_columns.length >= 2 ? (
+                  <div className="flex flex-wrap items-center gap-2 text-xs">
+                    <select
+                      aria-label="Scatter X column"
+                      value={scatterX || activeScatter.x_column}
+                      onChange={(e) => setScatterX(e.target.value)}
+                      className="rounded-md border border-slate-300 bg-white px-2 py-1"
+                    >
+                      {result.eda.numeric_columns.map((c) => (
+                        <option key={c} value={c}>
+                          X: {c}
+                        </option>
+                      ))}
+                    </select>
+                    <select
+                      aria-label="Scatter Y column"
+                      value={scatterY || activeScatter.y_column}
+                      onChange={(e) => setScatterY(e.target.value)}
+                      className="rounded-md border border-slate-300 bg-white px-2 py-1"
+                    >
+                      {result.eda.numeric_columns.map((c) => (
+                        <option key={c} value={c}>
+                          Y: {c}
+                        </option>
+                      ))}
+                    </select>
+                    <button
+                      type="button"
+                      disabled={isRunning}
+                      onClick={() =>
+                        void handleRunEda(
+                          scatterX || activeScatter.x_column,
+                          scatterY || activeScatter.y_column,
+                        )
+                      }
+                      className="rounded-md border border-slate-300 bg-white px-2.5 py-1 font-medium text-slate-700 hover:bg-slate-50"
+                    >
+                      Update pair
+                    </button>
+                  </div>
+                ) : null}
+              </div>
+              <div className="h-64 w-full">
+                <ResponsiveContainer width="100%" height="100%">
+                  <ScatterChart>
+                    <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
+                    <XAxis type="number" dataKey="x" name={activeScatter.x_column} />
+                    <YAxis type="number" dataKey="y" name={activeScatter.y_column} />
+                    <Tooltip cursor={{ strokeDasharray: "3 3" }} />
+                    <Scatter data={activeScatter.points} fill="#4f46e5" />
+                  </ScatterChart>
+                </ResponsiveContainer>
+              </div>
+            </article>
+          ) : null}
+        </div>
+      )}
+    </section>
+  );
+}

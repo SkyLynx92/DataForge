@@ -73,6 +73,7 @@ dataforge/
    - Apply the SQL migrations in order via Supabase CLI (`supabase db push` / `supabase migration up`) or your Supabase project SQL editor:
      1. [`supabase/migrations/20261204000001_create_profiles_and_projects.sql`](supabase/migrations/20261204000001_create_profiles_and_projects.sql) — `public.profiles`, `public.projects`, indexes, triggers, column-scoped grants, and owner RLS.
      2. [`supabase/migrations/20261204000002_create_datasets_and_storage.sql`](supabase/migrations/20261204000002_create_datasets_and_storage.sql) — `public.datasets` metadata table, column-scoped grants, owner + project-ownership RLS, and private `'datasets'` Storage bucket + RLS.
+     3. [`supabase/migrations/20261204000003_create_analysis_jobs_and_profiles.sql`](supabase/migrations/20261204000003_create_analysis_jobs_and_profiles.sql) — `public.analysis_jobs` table, indexes, column-scoped grants, and owner + dataset-ownership RLS.
 
 ## Running Locally
 
@@ -88,6 +89,8 @@ Start the backend API and the frontend web app in separate terminals from the re
    - `http://localhost:8000/api/v1/auth/me` (requires Bearer token)
    - `http://localhost:8000/api/v1/projects` (requires Bearer token)
    - `http://localhost:8000/api/v1/datasets` (requires Bearer token)
+   - `http://localhost:8000/api/v1/datasets/{id}/profile` (`POST` 202 / `GET` 200, requires Bearer token)
+   - `http://localhost:8000/api/v1/datasets/{id}/eda` (`POST` 202 / `GET` 200, requires Bearer token)
 
 2. **Start the Next.js frontend** (listens on `http://localhost:3000`, with `/`, `/auth`, `/projects`, and `/datasets`):
    ```bash
@@ -105,7 +108,7 @@ uv run mypy services ml tests
 uv run pytest -v
 ```
 
-To also run the live Supabase integration tests in [`tests/integration/test_rls_live.py`](tests/integration/test_rls_live.py) and [`tests/integration/test_datasets_live.py`](tests/integration/test_datasets_live.py) (both skip safely when unconfigured or when migrations are not yet applied), set `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `TEST_USER_A_EMAIL`, `TEST_USER_A_PASSWORD`, `TEST_USER_B_EMAIL`, and `TEST_USER_B_PASSWORD` in your environment or root `.env` before running `uv run pytest -v`.
+To also run the live Supabase integration tests in [`tests/integration/test_rls_live.py`](tests/integration/test_rls_live.py), [`tests/integration/test_datasets_live.py`](tests/integration/test_datasets_live.py), and [`tests/integration/test_analysis_live.py`](tests/integration/test_analysis_live.py) (each skips safely when unconfigured or when its migration is not yet applied), set `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `TEST_USER_A_EMAIL`, `TEST_USER_A_PASSWORD`, `TEST_USER_B_EMAIL`, and `TEST_USER_B_PASSWORD` in your environment or root `.env` before running `uv run pytest -v`.
 
 ### Frontend (`apps/web/`)
 ```bash
@@ -123,7 +126,7 @@ npm --prefix apps/web run build
 | Milestone 0 | Repository and engineering foundation | Complete |
 | Milestone 1 | Authentication, projects, and database | Complete |
 | Milestone 2 | Dataset upload and inspection | Complete |
-| Milestone 3 | Profiling and EDA | Planned |
+| Milestone 3 | Profiling and EDA | Complete |
 | Milestone 4 | Cleaning and preprocessing | Planned |
 | Milestone 5 | Model training and evaluation | Planned |
 | Milestone 6 | Gemini explanations and reporting | Planned |
