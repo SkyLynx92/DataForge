@@ -199,7 +199,7 @@ def test_deterministic_report_and_pdf_render_exact_stored_results() -> None:
         executive_summary={
             "is_ai_assisted": True,
             "label": "AI-Assisted Explanation",
-            "model_name": "gemini-4-hydrogen",
+            "model_name": "openai/gpt-oss-20b",
             "prompt_version": "v1.0.0",
             "narrative": "Logistic Regression reached 0.8712 weighted F1 vs 0.4500 baseline.",
             "key_points": ["Age and monthly_spend show r=0.6123 linear correlation."],
@@ -217,7 +217,7 @@ def test_deterministic_report_and_pdf_render_exact_stored_results() -> None:
     assert pdf_bytes.rstrip().endswith(b"%%EOF")
     decoded = pdf_bytes.decode("latin-1")
     assert "AI-Assisted Executive Summary" in decoded
-    assert "gemini-4-hydrogen" in decoded
+    assert "openai/gpt-oss-20b" in decoded
     assert "0.8712" in decoded
     assert "random_seed=42" in decoded
     assert "11111111-1111-1111-1111-111111111111" in decoded

@@ -29,11 +29,21 @@ class Settings(BaseSettings):
     dataset_bucket: str = "datasets"
     artifact_bucket: str = "dataforge-artifacts"
 
+    rate_limit_enabled: bool = True
+    rate_limit_window_seconds: int = Field(default=60, ge=1, le=3600)
+    rate_limit_upload_per_minute: int = Field(default=15, ge=1, le=1000)
+    rate_limit_compute_per_minute: int = Field(default=20, ge=1, le=1000)
+    rate_limit_explain_per_minute: int = Field(default=20, ge=1, le=1000)
+    rate_limit_report_per_minute: int = Field(default=15, ge=1, le=1000)
+    rate_limit_public_per_minute: int = Field(default=120, ge=1, le=5000)
+
     supabase_url: str = ""
     supabase_anon_key: str = ""
     supabase_service_role_key: SecretStr = SecretStr("")
-    gemini_api_key: SecretStr = SecretStr("")
-    gemini_model: str = "gemini-4-hydrogen"
+    ai_provider: str = "groq"
+    groq_api_key: SecretStr = SecretStr("")
+    groq_model: str = "openai/gpt-oss-20b"
+    groq_base_url: str = "https://api.groq.com/openai/v1"
     database_url: SecretStr = SecretStr("")
 
     @property

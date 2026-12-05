@@ -31,7 +31,7 @@ jobs:
         run: uv run ruff format --check .
 
       - name: Typecheck with mypy
-        run: uv run mypy services ml
+        run: uv run mypy services ml tests
 
       - name: Run pytest
         run: uv run pytest -v

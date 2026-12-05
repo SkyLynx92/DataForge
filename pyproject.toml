@@ -48,5 +48,5 @@ module = ["pandas", "pandas.*", "openpyxl", "openpyxl.*", "sklearn", "sklearn.*"
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]
-testpaths = ["services/api/tests", "ml/tests", "tests/integration"]
+testpaths = ["services/api/tests", "ml/tests", "tests/integration", "tests/e2e"]
 addopts = "-q"

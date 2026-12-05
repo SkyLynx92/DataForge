@@ -62,7 +62,7 @@ describe("Milestone 6 explanations, reports, and model export security", () => {
           experiment_id: null,
           is_ai_assisted: true,
           label: "AI-Assisted Explanation (Grounded in Computed Results)",
-          model_name: "gemini-4-hydrogen",
+          model_name: "openai/gpt-oss-20b",
           prompt_version: "v1.0.0",
           narrative: "Dataset has 200 rows and 0.5% missingness.",
           key_points: ["No constant columns detected."],
@@ -93,14 +93,14 @@ describe("Milestone 6 explanations, reports, and model export security", () => {
     await waitFor(() => {
       expect(screen.getByText("AI-Assisted")).toBeInTheDocument();
     });
-    expect(screen.getByText(/model: gemini-4-hydrogen/i)).toBeInTheDocument();
+    expect(screen.getByText(/model: openai\/gpt-oss-20b/i)).toBeInTheDocument();
     expect(screen.getByText(/prompt: v1.0.0/i)).toBeInTheDocument();
     expect(screen.getByText(/Dataset has 200 rows and 0.5% missingness/i)).toBeInTheDocument();
     expect(screen.getByText(/No constant columns detected/i)).toBeInTheDocument();
     expect(screen.getByText(/"raw_rows_included": false/i)).toBeInTheDocument();
   });
 
-  it("renders deterministic fallback cleanly when Gemini is unavailable", async () => {
+  it("renders deterministic fallback cleanly when Groq AI is unavailable", async () => {
     vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
       new Response(
         JSON.stringify({
@@ -115,7 +115,7 @@ describe("Milestone 6 explanations, reports, and model export security", () => {
           key_points: ["Strongest linear correlation: age vs spend (r=0.61)."],
           caveats: ["Correlations do not establish causal relationships."],
           fallback_used: true,
-          fallback_reason: "Gemini API key is not configured on the server.",
+          fallback_reason: "Groq API key is not configured on the server.",
           grounded_summary: { raw_rows_included: false },
           generated_at: "2026-12-05T10:00:00Z",
         }),
@@ -137,7 +137,7 @@ describe("Milestone 6 explanations, reports, and model export security", () => {
     await waitFor(() => {
       expect(screen.getByText("Deterministic Fallback")).toBeInTheDocument();
     });
-    expect(screen.getByText(/Gemini API key is not configured/i)).toBeInTheDocument();
+    expect(screen.getByText(/Groq API key is not configured/i)).toBeInTheDocument();
     expect(screen.getByText(/Deterministic summary for churn\.csv/i)).toBeInTheDocument();
   });
 
@@ -166,7 +166,7 @@ describe("Milestone 6 explanations, reports, and model export security", () => {
       content_type: "application/pdf",
       file_size_bytes: 2048,
       include_ai_summary: true,
-      ai_model: "gemini-4-hydrogen",
+      ai_model: "openai/gpt-oss-20b",
       prompt_version: "v1.0.0",
       created_at: "2026-12-05T10:00:00Z",
     };
@@ -291,7 +291,7 @@ describe("Milestone 6 explanations, reports, and model export security", () => {
     await waitFor(() => {
       expect(screen.getByText("Churn Evaluation PDF")).toBeInTheDocument();
     });
-    expect(screen.getByText(/AI-Assisted \(gemini-4-hydrogen\)/i)).toBeInTheDocument();
+    expect(screen.getByText(/AI-Assisted \(openai\/gpt-oss-20b\)/i)).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Download PDF" }));
     await waitFor(() => {

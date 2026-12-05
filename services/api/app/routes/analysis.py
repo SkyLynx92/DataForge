@@ -7,6 +7,7 @@ from fastapi import APIRouter, Body, HTTPException, Query, Request, status
 
 from services.api.app.auth import CurrentUser
 from services.api.app.config import Settings, get_settings
+from services.api.app.rate_limit import enforce_user_rate_limit
 from services.api.app.repositories.datasets import DatasetRepo
 from services.api.app.repositories.jobs import AnalysisJobRepo
 from services.api.app.schemas import (
@@ -39,6 +40,7 @@ def start_dataset_profile(
     payload: Annotated[ProfileJobRequest | None, Body()] = None,
 ) -> AnalysisJobResponse:
     """Enqueue an asynchronous dataset profiling job."""
+    enforce_user_rate_limit(request, user, bucket="compute")
     dataset = dataset_repo.get_for_user(user, dataset_id)
     if dataset is None:
         raise HTTPException(
@@ -106,6 +108,7 @@ def start_dataset_eda(
     payload: Annotated[EdaJobRequest | None, Body()] = None,
 ) -> AnalysisJobResponse:
     """Enqueue an asynchronous EDA computation job."""
+    enforce_user_rate_limit(request, user, bucket="compute")
     dataset = dataset_repo.get_for_user(user, dataset_id)
     if dataset is None:
         raise HTTPException(

@@ -14,6 +14,7 @@ from ml.datasets.io import (
 )
 from services.api.app.auth import CurrentUser
 from services.api.app.config import Settings, get_settings
+from services.api.app.rate_limit import enforce_user_rate_limit
 from services.api.app.repositories.datasets import DatasetRepo
 from services.api.app.repositories.projects import ProjectRepo
 from services.api.app.schemas import (
@@ -66,6 +67,7 @@ async def upload_dataset(
     file: Annotated[UploadFile, File(...)],
 ) -> DatasetResponse:
     """Validate, privately store, and register a CSV or XLSX dataset under a project."""
+    enforce_user_rate_limit(request, user, bucket="upload")
     project = project_repo.get_for_user(user, project_id)
     if project is None:
         raise HTTPException(

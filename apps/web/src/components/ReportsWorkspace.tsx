@@ -237,7 +237,7 @@ export function ReportsWorkspace({
           </h1>
           <p className="mt-1 text-sm text-slate-600">
             Compile deterministic profiling, EDA, and experiment results into reproducible PDF
-            reports with optional grounded Gemini executive summaries.
+            reports with optional grounded Groq AI executive summaries.
           </p>
         </header>
       ) : null}
@@ -416,7 +416,7 @@ export function ReportsWorkspace({
                         }`}
                       >
                         {report.sections_json.ai_assisted_used
-                          ? `AI-Assisted (${report.ai_model ?? "Gemini"})`
+                          ? `AI-Assisted (${report.ai_model ?? "Groq AI"})`
                           : "Deterministic Fallback"}
                       </span>
                     ) : null}

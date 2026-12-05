@@ -1,130 +1,154 @@
-# DataForge
+# DataForge — AI Data Analysis & Baseline AutoML Platform
 
-DataForge is a web-first AI data analysis and baseline AutoML workspace that turns uploaded tabular datasets into reproducible, inspectable analysis and machine-learning experiments.
+DataForge is a web-first data science and baseline AutoML workspace that turns uploaded tabular datasets (`.csv` and `.xlsx`) into reproducible, inspectable data profiling, exploratory data analysis (EDA), leak-free scikit-learn preprocessing, baseline model comparison, grounded Groq AI explanations, and deterministic PDF/CSV/JSON/model exports.
 
-- **Specification:** [`docs/DATAFORGE_DESIGN.md`](docs/DATAFORGE_DESIGN.md)
+- **Specification:** [`docs/DATAFORGE_DESIGN.md`](docs/DATAFORGE_DESIGN.md) *(historical baseline spec originally written for Gemini; Milestone 7 migrated server-side AI explanations to Groq with a provider abstraction)*
 - **Architecture Notes:** [`docs/architecture.md`](docs/architecture.md)
+- **Deployment Guide:** [`docs/deployment.md`](docs/deployment.md)
 
 ## Core Principles
 
-- **Python is the source of truth:** Statistics, profiling, preprocessing, and model metrics are computed deterministically by backend Python code (`services/` and `ml/`).
-- **Grounded AI assistance:** Gemini explanations (Milestone 6) run strictly server-side over compact computed summaries—never directly from the browser or on raw uploaded datasets by default.
-- **Reproducibility & privacy:** Original uploaded files remain immutable, preprocessing fits only on training data, and secrets stay out of source control.
+- **Python is the source of truth:** Statistics, profiling, EDA aggregations, preprocessing, and evaluation metrics are computed deterministically by backend Python code (`services/` and `ml/`).
+- **Grounded AI assistance:** AI explanations run strictly server-side via the provider-abstracted `ExplanationService` (`AI_PROVIDER=groq`, OpenAI-compatible `https://api.groq.com/openai/v1`, model `openai/gpt-oss-20b`) over compact computed summaries (`raw_rows_included: false`)—never directly from the browser and never on raw dataset rows by default—with automatic deterministic fallback if the provider key is missing, rate-limited, or unreachable.
+- **Reproducibility & privacy:** Original uploaded files remain immutable in private Supabase Storage, preprocessing fits strictly on training splits inside `scikit-learn` `Pipeline`/`ColumnTransformer`, random seeds and package versions are persisted, and secrets stay out of source control.
+
+## High-Level Architecture
+
+```text
+[Next.js Web UI (Vercel)]
+          |  HTTPS (Bearer JWT, public NEXT_PUBLIC_* env only)
+          v
+[FastAPI API + Worker (Render / Docker)]
+   |-- Auth & ACL (Supabase JWT + RLS forwarding)
+   |-- Pluggable Rate Limiter (single-instance in-memory / Redis RateLimitBackend)
+   |-- Deterministic ML Pipeline (ml/: IO, Profiling, EDA, Preprocessing, Training, PDF/CSV)
+   |-- Server-Side AI Explanations (ai_explanations.py -> Groq API + deterministic fallback)
+          |
+          +--> [Supabase PostgreSQL (RLS) + Private Storage ('datasets', 'dataforge-artifacts')]
+```
+
+## Technology Stack
+
+| Layer | Technology | Purpose |
+|---|---|---|
+| Frontend | Next.js 15, React 19, TypeScript, Tailwind CSS, Recharts | Workspace UI, interactive charts, reports & exports |
+| Backend API | FastAPI, Pydantic v2, httpx, Uvicorn | Auth, validation, rate limiting, orchestration, AI explanation client |
+| Data & ML | Pandas, NumPy, scikit-learn, openpyxl, joblib | Validation, profiling, EDA, ColumnTransformer pipelines, training |
+| Reporting | Pure-Python PDF 1.4 renderer (`ml/reporting/pdf.py`) | Deterministic multi-page PDF reports & CSV/JSON exports |
+| Auth, DB & Storage | Supabase (PostgreSQL + RLS + Auth + Storage) | Owner-scoped persistence and private file/artifact buckets |
+| AI Explanations | Groq OpenAI-compatible API (`openai/gpt-oss-20b`) | Server-side grounded explanations via `ExplanationService` with non-AI fallback |
+| Quality & CI | Ruff, mypy (strict), Pytest, ESLint, TypeScript, Vitest | Linting, typing, unit/API/live-RLS/E2E testing |
+
+## Implemented Features
+
+- **Projects & Auth:** Supabase Auth sign-in/sign-up, project create/list/rename/archive, and strict per-user PostgreSQL Row Level Security.
+- **Dataset Ingestion & Schema Inspection:** Bounded `.csv`/`.xlsx` validation (extension, binary/ZIP checks, macro `vbaProject.bin` rejection, row/column limits), immutable private storage, paginated preview, and semantic type overrides.
+- **Profiling & Guided EDA:** Background jobs (`queued`/`running`/`succeeded`/`failed`) computing missingness, duplicates, quantiles, IQR outliers, histograms, box plots, categorical bars, Pearson correlation matrices, scatter plots, and time trends.
+- **Cleaning & Preprocessing:** Reproducible `ColumnTransformer` pipelines fitted strictly on training data (drop columns/duplicates, numeric/categorical imputation, scaling, one-hot encoding, IQR outlier handling) with train/test preview and versioned config persistence.
+- **Model Lab & Comparison:** Target suitability and leakage inspection, stratified classification & regression training (`Dummy`, `LogisticRegression`/`Ridge`, `RandomForest`, `HistGradientBoosting`), held-out metrics, confusion matrix/residual plots, experiment history, and side-by-side comparison.
+- **Groq AI Insights, Reports & Exports:** Server-side grounded explanations via `AI_PROVIDER=groq` labeled `AI-Assisted` (or `Deterministic Fallback`), deterministic PDF report builder stored in private Storage, CSV/JSON exports, and `.joblib` model export gated by explicit security acknowledgement.
+- **Hardening & Release:** Configurable per-user and public IP rate limiting, security headers (`nosniff`, `DENY`, `Referrer-Policy`, `Permissions-Policy`, `Cache-Control: no-store`), production `/docs` disabling, restricted CORS, and a downloadable demo dataset (`customer_churn_demo.csv`).
 
 ## Repository Structure
 
 ```text
-dataforge/
-├── apps/
-│   └── web/                      # Next.js + TypeScript frontend shell
+DataForge/
+├── apps/web/                     # Next.js + TypeScript frontend, vercel.json, .env.example
 ├── services/
-│   ├── api/                      # FastAPI service, schemas, and tests
-│   └── worker/                   # Background job worker package (Milestone 3+)
-├── ml/                           # Deterministic profiling, EDA, preprocessing, and ML
-├── supabase/
-│   ├── config.toml               # Local Supabase project settings
-│   ├── seed.sql                  # Seed instructions (no hardcoded secrets)
-│   └── migrations/               # Versioned SQL schema and RLS migrations
-├── docs/
-│   ├── DATAFORGE_DESIGN.md       # Product & technical specification
-│   └── architecture.md           # High-level architecture overview
+│   ├── api/                      # FastAPI routes, repositories, rate limiter, AI service, tests
+│   └── worker/                   # Background job runner
+├── ml/                           # Deterministic IO, profiling, EDA, preprocessing, training, reporting
+├── supabase/migrations/          # 6 versioned SQL schema, Storage, and RLS migrations
+├── tests/
+│   ├── integration/              # Live Supabase RLS & storage integration tests
+│   └── e2e/                      # Hermetic & live end-to-end Milestone 0–6 workflow tests
+├── docs/                         # DATAFORGE_DESIGN.md, architecture.md, deployment.md
+├── Dockerfile & render.yaml      # Production backend container & Render Blueprint
 ├── .github/workflows/ci.yml      # Backend and frontend CI checks
-├── .env.example                  # Environment variable template (no real secrets)
-├── pyproject.toml                # Python dependencies and Ruff/mypy/pytest config
-└── README.md
+├── .env.example                  # Root environment variable template (no secrets)
+└── pyproject.toml                # Python dependencies, Ruff, mypy, and Pytest config
 ```
 
 ## Prerequisites
 
-- **Python:** 3.12+ (tested locally with Python 3.15.2)
+- **Python:** 3.12+
 - **uv:** 0.13+
-- **Node.js & npm:** Node.js 20+ / 22+ LTS (tested locally with Node.js v26.14.0 and npm 11.21.3)
+- **Node.js & npm:** Node.js 20+ / 22+ LTS
 
 ## Local Setup
 
-1. **Create a local environment file** from `.env.example` (do not commit `.env`):
-
-   **Windows PowerShell:**
+1. **Create environment files** from templates (never commit `.env` or `apps/web/.env.local`):
    ```powershell
    Copy-Item .env.example .env
+   Copy-Item apps/web/.env.example apps/web/.env.local
    ```
+   - Root `.env`: set `SUPABASE_URL`, `SUPABASE_ANON_KEY`, and optionally `AI_PROVIDER=groq`, `GROQ_API_KEY`, `GROQ_MODEL=openai/gpt-oss-20b`, `GROQ_BASE_URL=https://api.groq.com/openai/v1`.
+   - `apps/web/.env.local`: set `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, and `NEXT_PUBLIC_API_BASE_URL=http://localhost:8000`.
+   - **Never add `SUPABASE_SERVICE_ROLE_KEY`, `GROQ_API_KEY`, or `DATABASE_URL` to `apps/web/.env.local` or any `NEXT_PUBLIC_*` variable.**
 
-   **macOS / Linux:**
-   ```bash
-   cp .env.example .env
-   ```
-
-2. **Install Python dependencies:**
+2. **Install dependencies:**
    ```bash
    uv sync
-   ```
-
-3. **Install frontend dependencies:**
-   ```bash
    npm --prefix apps/web install
    ```
-   *(On Windows PowerShell with `Restricted` script execution policy, use `npm.cmd --prefix apps/web install`.)*
 
-4. **Configure Supabase & apply SQL migrations (Milestone 1):**
-   - **Backend environment (`.env` at repository root):** FastAPI reads `.env` from the repository root. Set `SUPABASE_URL` and `SUPABASE_ANON_KEY` (either the newer `sb_publishable_...` key or legacy `anon` key works).
-   - **Frontend environment (`apps/web/.env.local`):** Next.js only reads environment files inside `apps/web/`, **not** the repository root `.env`. Create `apps/web/.env.local` with `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, and `NEXT_PUBLIC_API_BASE_URL=http://localhost:8000`.
-   - **Never add server secrets (`SUPABASE_SERVICE_ROLE_KEY`, `GEMINI_API_KEY`, `DATABASE_URL`) to `apps/web/.env.local` or any `NEXT_PUBLIC_*` variable.**
-   - **Restart/rebuild note:** `NEXT_PUBLIC_*` variables are embedded by Next.js at startup/build time. Whenever you edit `apps/web/.env.local`, restart `npm --prefix apps/web run dev` (or re-run `npm --prefix apps/web run build` for `next start`), and restart `uvicorn` if you edit root `.env`.
-   - Apply the SQL migrations in order via Supabase CLI (`supabase db push` / `supabase migration up`) or your Supabase project SQL editor:
-     1. [`supabase/migrations/20261204000001_create_profiles_and_projects.sql`](supabase/migrations/20261204000001_create_profiles_and_projects.sql) — `public.profiles`, `public.projects`, indexes, triggers, column-scoped grants, and owner RLS.
-     2. [`supabase/migrations/20261204000002_create_datasets_and_storage.sql`](supabase/migrations/20261204000002_create_datasets_and_storage.sql) — `public.datasets` metadata table, column-scoped grants, owner + project-ownership RLS, and private `'datasets'` Storage bucket + RLS.
-     3. [`supabase/migrations/20261204000003_create_analysis_jobs_and_profiles.sql`](supabase/migrations/20261204000003_create_analysis_jobs_and_profiles.sql) — `public.analysis_jobs` table, indexes, column-scoped grants, and owner + dataset-ownership RLS.
-     4. [`supabase/migrations/20261204000004_create_preprocessing_configs.sql`](supabase/migrations/20261204000004_create_preprocessing_configs.sql) — `public.preprocessing_configs` table, indexes, column-scoped grants, and owner + dataset-ownership RLS.
-     5. [`supabase/migrations/20261204000005_create_experiments_and_artifacts.sql`](supabase/migrations/20261204000005_create_experiments_and_artifacts.sql) — `public.experiments` table, indexes, column-scoped grants, owner + project/dataset-ownership RLS, and private `'dataforge-artifacts'` Storage bucket + RLS.
-     6. [`supabase/migrations/20261204000006_create_reports.sql`](supabase/migrations/20261204000006_create_reports.sql) — `public.reports` table, indexes, least-privilege grants, and owner + project/dataset/experiment-ownership RLS.
+3. **Apply Supabase SQL migrations in order:**
+   1. [`supabase/migrations/20261204000001_create_profiles_and_projects.sql`](supabase/migrations/20261204000001_create_profiles_and_projects.sql)
+   2. [`supabase/migrations/20261204000002_create_datasets_and_storage.sql`](supabase/migrations/20261204000002_create_datasets_and_storage.sql)
+   3. [`supabase/migrations/20261204000003_create_analysis_jobs_and_profiles.sql`](supabase/migrations/20261204000003_create_analysis_jobs_and_profiles.sql)
+   4. [`supabase/migrations/20261204000004_create_preprocessing_configs.sql`](supabase/migrations/20261204000004_create_preprocessing_configs.sql)
+   5. [`supabase/migrations/20261204000005_create_experiments_and_artifacts.sql`](supabase/migrations/20261204000005_create_experiments_and_artifacts.sql)
+   6. [`supabase/migrations/20261204000006_create_reports.sql`](supabase/migrations/20261204000006_create_reports.sql)
 
-## Running Locally
+## Running Locally & Walkthrough
 
-Start the backend API and the frontend web app in separate terminals from the repository root:
-
-1. **Start the FastAPI backend** (listens on `http://localhost:8000`):
+1. **Start the FastAPI backend** (`http://localhost:8000`):
    ```bash
    uv run uvicorn services.api.app.main:app --reload --port 8000
    ```
-   Verify the health and Milestone 1–2 routes:
-   - `http://localhost:8000/health`
-   - `http://localhost:8000/api/v1/health`
-   - `http://localhost:8000/api/v1/auth/me` (requires Bearer token)
-   - `http://localhost:8000/api/v1/projects` (requires Bearer token)
-   - `http://localhost:8000/api/v1/datasets` (requires Bearer token)
-   - `http://localhost:8000/api/v1/datasets/{id}/profile` (`POST` 202 / `GET` 200, requires Bearer token)
-   - `http://localhost:8000/api/v1/datasets/{id}/eda` (`POST` 202 / `GET` 200, requires Bearer token)
-   - `http://localhost:8000/api/v1/datasets/{id}/explanations` (`POST` 200, server-side grounded Gemini/fallback explanation, requires Bearer token)
-   - `http://localhost:8000/api/v1/projects/{id}/reports` (`POST` 201 / `GET` 200, requires Bearer token)
-   - `http://localhost:8000/api/v1/reports` & `http://localhost:8000/api/v1/reports/{id}/download` (requires Bearer token)
-   - `http://localhost:8000/api/v1/datasets/{id}/exports/analysis`, `/api/v1/experiments/{id}/exports/metrics`, `/api/v1/experiments/{id}/exports/model` (requires Bearer token)
-
-2. **Start the Next.js frontend** (listens on `http://localhost:3000`, with `/`, `/auth`, `/projects`, `/datasets`, and `/reports`):
+2. **Start the Next.js frontend** (`http://localhost:3000`):
    ```bash
    npm --prefix apps/web run dev
    ```
-   *(Or `npm.cmd --prefix apps/web run dev` in Windows PowerShell.)*
+3. **Sample walkthrough:** Open `http://localhost:3000/`, download [`customer_churn_demo.csv`](apps/web/public/sample-datasets/customer_churn_demo.csv), sign in at `/auth`, create a project, upload the CSV, and run **Data Profile → EDA Workspace → Cleaning & Preprocessing → Model Lab → AI Insights → Reports**.
 
 ## Lint, Typecheck, and Tests
 
-### Backend (`services/`, `ml/`, and `tests/`)
 ```bash
+# Backend & ML lint, typecheck, unit/API/E2E tests
 uv run ruff check .
 uv run ruff format --check .
 uv run mypy services ml tests
-uv run pytest -v
-```
+uv run pytest -v services/api/tests ml/tests tests/e2e/test_happy_path_e2e.py
 
-To also run the live Supabase integration tests in [`tests/integration/test_rls_live.py`](tests/integration/test_rls_live.py), [`tests/integration/test_datasets_live.py`](tests/integration/test_datasets_live.py), [`tests/integration/test_analysis_live.py`](tests/integration/test_analysis_live.py), [`tests/integration/test_preprocessing_live.py`](tests/integration/test_preprocessing_live.py), [`tests/integration/test_experiments_live.py`](tests/integration/test_experiments_live.py), and [`tests/integration/test_reports_live.py`](tests/integration/test_reports_live.py) (each skips safely when unconfigured or when its migration is not yet applied), set `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `TEST_USER_A_EMAIL`, `TEST_USER_A_PASSWORD`, `TEST_USER_B_EMAIL`, and `TEST_USER_B_PASSWORD` in your environment or root `.env` before running `uv run pytest -v`.
-
-### Frontend (`apps/web/`)
-```bash
+# Frontend lint, typecheck, tests, and production build
 npm --prefix apps/web run lint
 npm --prefix apps/web run typecheck
 npm --prefix apps/web test
 npm --prefix apps/web run build
 ```
-*(In Windows PowerShell with restricted script policy, substitute `npm.cmd` for `npm`.)*
+
+To also run the live Supabase integration & E2E tests (`tests/integration/test_*_live.py`, `tests/e2e/test_live_supabase_e2e.py`), set `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `TEST_USER_A_EMAIL`, `TEST_USER_A_PASSWORD`, `TEST_USER_B_EMAIL`, and `TEST_USER_B_PASSWORD` in `.env` and run `uv run pytest -v`.
+
+## Deployment
+
+See [`docs/deployment.md`](docs/deployment.md) for step-by-step instructions covering:
+- **Backend on Render:** [`Dockerfile`](Dockerfile) + [`render.yaml`](render.yaml) (`APP_ENV=production`, `/health` probe, explicit `CORS_ORIGINS`, single-instance vs. Redis `RateLimitBackend` guidance).
+- **Frontend on Vercel:** [`apps/web/vercel.json`](apps/web/vercel.json) + [`apps/web/.env.example`](apps/web/.env.example).
+
+## Screenshots (Portfolio Placeholders)
+
+Add captured UI screenshots under `docs/screenshots/` before final portfolio publication:
+- `docs/screenshots/overview-dashboard.png` — DataForge Overview & quick-start walkthrough
+- `docs/screenshots/eda-workspace.png` — Profiling & Recharts EDA charts
+- `docs/screenshots/model-lab.png` — Baseline comparison, confusion matrix & AI interpretation
+- `docs/screenshots/reports-export.png` — Deterministic PDF report builder & export controls
+
+## Known Limitations & Resource Limits
+
+- **Single-instance rate limiting & worker:** Default `InMemorySlidingWindowRateLimiter` and `ThreadPoolExecutor` worker run in-process; scale horizontally by plugging a Redis-backed `RateLimitBackend` and an external job queue.
+- **Scale bounds:** Default `50 MB` upload cap, `500,000` max rows / `1,000` max columns, and `200,000`-row deterministic sampling for interactive EDA.
+- **PDF visualization scope:** Pure-Python PDF reports embed exact computed metrics, correlation summaries, and AI/fallback narrative without external C libraries; chart image rasterization is deferred.
 
 ## Milestone Status
 
@@ -136,5 +160,5 @@ npm --prefix apps/web run build
 | Milestone 3 | Profiling and EDA | Complete |
 | Milestone 4 | Cleaning and preprocessing | Complete |
 | Milestone 5 | Model training and evaluation | Complete |
-| Milestone 6 | Gemini explanations and reporting | Complete |
-| Milestone 7 | Hardening, deployment, and portfolio release | Planned |
+| Milestone 6 | AI explanations and reporting | Complete |
+| Milestone 7 | Hardening, deployment, and portfolio release | Complete |

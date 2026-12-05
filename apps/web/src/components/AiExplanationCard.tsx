@@ -56,7 +56,7 @@ export function AiExplanationCard({
           <h3 className="text-sm font-semibold text-slate-900">{title}</h3>
           <p className="mt-1 text-xs text-slate-600">
             Explanations run strictly server-side using compact computed summaries only—raw dataset
-            rows are never uploaded to Gemini.
+            rows are never uploaded to external AI providers.
           </p>
         </div>
         {result ? (

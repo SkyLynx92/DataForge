@@ -1,0 +1,65 @@
+# DataForge Deployment & Operations Guide
+
+DataForge uses a three-part production topology:
+
+1. **Supabase** — PostgreSQL with Row Level Security (RLS), Supabase Auth, and private Storage buckets (`datasets`, `dataforge-artifacts`).
+2. **Render (or any Docker host)** — FastAPI backend + in-process background worker (`Dockerfile`, `render.yaml`).
+3. **Vercel** — Next.js TypeScript frontend (`apps/web/`, `apps/web/vercel.json`).
+
+> **Security Principle:** Never place `SUPABASE_SERVICE_ROLE_KEY`, `GROQ_API_KEY`, or `DATABASE_URL` in `apps/web/.env*` or Vercel `NEXT_PUBLIC_*` environment variables.
+
+---
+
+## 1. Supabase Setup & SQL Migrations
+
+Apply all 6 versioned SQL migrations in order via `supabase db push` or the Supabase SQL Editor:
+
+1. `supabase/migrations/20261204000001_create_profiles_and_projects.sql`
+2. `supabase/migrations/20261204000002_create_datasets_and_storage.sql`
+3. `supabase/migrations/20261204000003_create_analysis_jobs_and_profiles.sql`
+4. `supabase/migrations/20261204000004_create_preprocessing_configs.sql`
+5. `supabase/migrations/20261204000005_create_experiments_and_artifacts.sql`
+6. `supabase/migrations/20261204000006_create_reports.sql`
+
+Verify in Supabase Authentication settings that your production Vercel frontend URL is added to **Site URL** and **Redirect URLs**.
+
+---
+
+## 2. Backend Deployment (Render via `Dockerfile` & `render.yaml`)
+
+1. Connect the repository in Render using [`render.yaml`](../render.yaml) (or create a Web Service pointing at [`Dockerfile`](../Dockerfile)).
+2. Configure the environment variables marked `sync: false` in Render:
+   - `APP_ENV=production` (disables `/docs`, `/redoc`, and `/openapi.json` automatically)
+   - `CORS_ORIGINS=https://your-vercel-domain.vercel.app` (comma-separated exact origins, no trailing slashes)
+   - `SUPABASE_URL`
+   - `SUPABASE_ANON_KEY`
+   - `SUPABASE_SERVICE_ROLE_KEY` (server-side only)
+   - `AI_PROVIDER=groq` (set `disabled` to force deterministic fallback without external API calls)
+   - `GROQ_API_KEY` (optional; deterministic fallback activates if omitted or rate-limited)
+   - `GROQ_MODEL=openai/gpt-oss-20b`
+   - `GROQ_BASE_URL=https://api.groq.com/openai/v1`
+3. Render probes `GET /health` automatically.
+4. **Single-instance vs. multi-instance rate limiting:**
+   - The built-in `InMemorySlidingWindowRateLimiter` tracks quotas in process memory and is intended **only for single-instance deployments**.
+   - If you horizontally scale the backend across multiple replicas/workers, implement `RateLimitBackend` (`services/api/app/rate_limit.py`) backed by Redis or another shared store and assign it to `app.state.rate_limiter`.
+
+---
+
+## 3. Frontend Deployment (Vercel)
+
+1. Import the repository in Vercel and set **Root Directory** to `apps/web`.
+2. Vercel reads [`apps/web/vercel.json`](../apps/web/vercel.json) (`framework: "nextjs"`).
+3. Configure **only** these public environment variables in Vercel:
+   - `NEXT_PUBLIC_SUPABASE_URL`
+   - `NEXT_PUBLIC_SUPABASE_ANON_KEY`
+   - `NEXT_PUBLIC_API_BASE_URL=https://your-render-api.onrender.com`
+4. Deploy and verify [`apps/web/next.config.mjs`](../apps/web/next.config.mjs) security headers (`X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`) are present.
+
+---
+
+## 4. Resource Limits & Data Retention Policy
+
+- **Upload bounds:** `MAX_UPLOAD_MB=50`, `MAX_DATASET_ROWS=500000`, `MAX_DATASET_COLUMNS=1000`, ZIP uncompressed cap for `.xlsx`, macro (`vbaProject.bin`) rejection, and binary signature checks on `.csv`.
+- **Interactive EDA scale:** `MAX_ROWS_FOR_INTERACTIVE_EDA=200000` (deterministic sampling above threshold).
+- **Rate limits (configurable per minute):** `15` uploads, `20` compute jobs (profile/EDA/train), `20` AI explanations, `15` PDF reports per authenticated user; `120` public requests per client IP.
+- **Privacy & retention:** Original datasets, model `.joblib` artifacts, and PDF reports live in private Supabase Storage buckets under `{owner_id}/...` RLS folders. Deleting an experiment or report removes its metadata row and best-effort deletes the stored artifact. Groq API calls receive compact computed summaries only (`raw_rows_included: false`), never raw dataset rows.

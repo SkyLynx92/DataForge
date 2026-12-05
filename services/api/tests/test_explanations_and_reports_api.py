@@ -1,4 +1,4 @@
-"""API tests for Milestone 6 Gemini explanations, deterministic fallback, reports, and exports."""
+"""API tests for Groq explanations, deterministic fallback, reports, and exports."""
 
 import csv
 import io
@@ -10,9 +10,9 @@ from uuid import UUID
 import httpx
 from fastapi.testclient import TestClient
 
+from services.api.app.ai_explanations import GroqExplanationService
 from services.api.app.auth import AuthenticatedUser
 from services.api.app.config import Settings
-from services.api.app.gemini import GeminiExplanationService
 from services.api.app.main import create_app
 from services.api.app.schemas import ReportResponse, ReportType
 from services.api.tests.test_analysis_api import InMemoryAnalysisJobRepository
@@ -120,15 +120,18 @@ def _sample_csv_bytes() -> bytes:
 
 def _build_client(
     *,
-    gemini_api_key: str = "",
-    gemini_transport: httpx.BaseTransport | None = None,
+    ai_provider: str = "groq",
+    groq_api_key: str = "",
+    groq_transport: httpx.BaseTransport | None = None,
 ) -> tuple[TestClient, dict[str, str], dict[str, str]]:
     settings = Settings(
         _env_file=None,
         supabase_url="https://example.supabase.co",
         supabase_anon_key="anon",
-        gemini_api_key=gemini_api_key,
-        gemini_model="gemini-4-hydrogen",
+        ai_provider=ai_provider,
+        groq_api_key=groq_api_key,
+        groq_model="openai/gpt-oss-20b",
+        groq_base_url="https://api.groq.com/openai/v1",
     )
     app = create_app(settings)
     app.state.token_verifier = StubTokenVerifier()
@@ -141,10 +144,10 @@ def _build_client(
     app.state.experiment_repository = InMemoryExperimentRepository()
     app.state.report_repository = InMemoryReportRepository()
     app.state.job_runner = InlineJobRunner()
-    if gemini_transport is not None:
-        app.state.explanation_service = GeminiExplanationService(
+    if groq_transport is not None:
+        app.state.explanation_service = GroqExplanationService(
             settings=settings,
-            client=httpx.Client(transport=gemini_transport),
+            client=httpx.Client(transport=groq_transport),
         )
     return (
         TestClient(app),
@@ -183,35 +186,45 @@ def _setup_analyzed_dataset(client: TestClient, headers: dict[str, str]) -> tupl
     return project_id, dataset_id, experiment_id
 
 
-def test_gemini_explanation_uses_grounded_summary_only_and_never_raw_rows() -> None:
-    """Server-side Gemini call receives compact computed summaries, not raw dataset rows."""
+def test_groq_explanation_uses_grounded_summary_only_and_never_raw_rows() -> None:
+    """Server-side Groq call receives compact computed summaries, not raw dataset rows."""
     captured_requests: list[dict[str, Any]] = []
 
     def handler(request: httpx.Request) -> httpx.Response:
-        assert request.headers.get("x-goog-api-key") == "test-secret-key"
+        assert str(request.url) == "https://api.groq.com/openai/v1/chat/completions"
+        assert request.headers.get("authorization") == "Bearer test-secret-groq-key"
         body = json.loads(request.content.decode("utf-8"))
+        assert body["model"] == "openai/gpt-oss-20b"
         captured_requests.append(body)
         return httpx.Response(
             200,
             json={
-                "output_text": json.dumps(
+                "choices": [
                     {
-                        "narrative": (
-                            "Logistic Regression outperformed the dummy baseline on weighted F1."
-                        ),
-                        "key_points": [
-                            "40 rows and 4 columns were analyzed.",
-                            "Income and age show a deterministic positive linear association.",
-                        ],
-                        "caveats": ["Small 40-row fixture limits generalization."],
+                        "message": {
+                            "role": "assistant",
+                            "content": json.dumps(
+                                {
+                                    "narrative": (
+                                        "Logistic Regression outperformed the dummy baseline "
+                                        "on weighted F1."
+                                    ),
+                                    "key_points": [
+                                        "40 rows and 4 columns were analyzed.",
+                                        "Income and age show a positive linear association.",
+                                    ],
+                                    "caveats": ["Small 40-row fixture limits generalization."],
+                                }
+                            ),
+                        }
                     }
-                )
+                ]
             },
         )
 
     client, headers_a, _ = _build_client(
-        gemini_api_key="test-secret-key",
-        gemini_transport=httpx.MockTransport(handler),
+        groq_api_key="test-secret-groq-key",
+        groq_transport=httpx.MockTransport(handler),
     )
     _, dataset_id, experiment_id = _setup_analyzed_dataset(client, headers_a)
 
@@ -228,19 +241,19 @@ def test_gemini_explanation_uses_grounded_summary_only_and_never_raw_rows() -> N
     data = resp.json()
     assert data["is_ai_assisted"] is True
     assert data["fallback_used"] is False
-    assert data["model_name"] == "gemini-4-hydrogen"
+    assert data["model_name"] == "openai/gpt-oss-20b"
     assert data["prompt_version"] == "v1.0.0"
     assert "AI-Assisted" in data["label"]
     assert data["grounded_summary"]["raw_rows_included"] is False
     assert len(captured_requests) == 1
     sent_payload = json.dumps(captured_requests[0])
     assert "secret_raw_row_token" not in sent_payload
-    assert "test-secret-key" not in json.dumps(data)
+    assert "test-secret-groq-key" not in json.dumps(data)
 
 
-def test_explanation_falls_back_gracefully_when_gemini_unavailable() -> None:
-    """Missing key or upstream Gemini errors fall back cleanly to deterministic summary."""
-    client_no_key, headers_a, _ = _build_client(gemini_api_key="")
+def test_explanation_falls_back_gracefully_when_groq_unavailable_or_rate_limited() -> None:
+    """Missing key, rate limit (429), upstream errors, or disabled provider fall back cleanly."""
+    client_no_key, headers_a, _ = _build_client(groq_api_key="")
     _, dataset_id, _ = _setup_analyzed_dataset(client_no_key, headers_a)
 
     resp = client_no_key.post(
@@ -256,12 +269,30 @@ def test_explanation_falls_back_gracefully_when_gemini_unavailable() -> None:
     assert "Deterministic" in data["label"]
     assert "missing cells" in data["narrative"].lower()
 
+    def rate_limit_handler(_request: httpx.Request) -> httpx.Response:
+        return httpx.Response(429, json={"error": {"message": "rate_limit_exceeded"}})
+
+    client_429, headers_a_429, _ = _build_client(
+        groq_api_key="test-key",
+        groq_transport=httpx.MockTransport(rate_limit_handler),
+    )
+    _, dataset_id_429, _ = _setup_analyzed_dataset(client_429, headers_a_429)
+    resp_429 = client_429.post(
+        f"/api/v1/datasets/{dataset_id_429}/explanations",
+        headers=headers_a_429,
+        json={"scope": "eda"},
+    )
+    assert resp_429.status_code == 200
+    data_429 = resp_429.json()
+    assert data_429["fallback_used"] is True
+    assert "rate limit" in (data_429["fallback_reason"] or "").lower()
+
     def failing_handler(_request: httpx.Request) -> httpx.Response:
         return httpx.Response(503, json={"error": "unavailable"})
 
     client_err, headers_a2, _ = _build_client(
-        gemini_api_key="test-key",
-        gemini_transport=httpx.MockTransport(failing_handler),
+        groq_api_key="test-key",
+        groq_transport=httpx.MockTransport(failing_handler),
     )
     _, dataset_id_2, _ = _setup_analyzed_dataset(client_err, headers_a2)
     resp_err = client_err.post(
@@ -274,6 +305,20 @@ def test_explanation_falls_back_gracefully_when_gemini_unavailable() -> None:
     assert err_data["fallback_used"] is True
     assert err_data["is_ai_assisted"] is False
     assert "HTTP 503" in (err_data["fallback_reason"] or "")
+
+    client_disabled, headers_disabled, _ = _build_client(
+        ai_provider="disabled",
+        groq_api_key="test-key",
+    )
+    _, dataset_id_3, _ = _setup_analyzed_dataset(client_disabled, headers_disabled)
+    resp_disabled = client_disabled.post(
+        f"/api/v1/datasets/{dataset_id_3}/explanations",
+        headers=headers_disabled,
+        json={"scope": "profile"},
+    )
+    assert resp_disabled.status_code == 200
+    assert resp_disabled.json()["fallback_used"] is True
+    assert "disabled" in (resp_disabled.json()["fallback_reason"] or "").lower()
 
 
 def test_explanation_requires_completed_prerequisite_step() -> None:
@@ -323,19 +368,26 @@ def test_reports_exports_security_warning_and_cross_user_isolation() -> None:
         return httpx.Response(
             200,
             json={
-                "output_text": json.dumps(
+                "choices": [
                     {
-                        "narrative": "Summary grounded in computed metrics.",
-                        "key_points": ["Weighted F1 exceeded baseline."],
-                        "caveats": ["No causal claims."],
+                        "message": {
+                            "role": "assistant",
+                            "content": json.dumps(
+                                {
+                                    "narrative": "Summary grounded in computed metrics.",
+                                    "key_points": ["Weighted F1 exceeded baseline."],
+                                    "caveats": ["No causal claims."],
+                                }
+                            ),
+                        }
                     }
-                )
+                ]
             },
         )
 
     client, headers_a, headers_b = _build_client(
-        gemini_api_key="test-key",
-        gemini_transport=httpx.MockTransport(ok_handler),
+        groq_api_key="test-key",
+        groq_transport=httpx.MockTransport(ok_handler),
     )
     project_id, dataset_id, experiment_id = _setup_analyzed_dataset(client, headers_a)
 
@@ -357,7 +409,7 @@ def test_reports_exports_security_warning_and_cross_user_isolation() -> None:
     assert create_resp.status_code == 201
     report = create_resp.json()
     report_id = report["id"]
-    assert report["ai_model"] == "gemini-4-hydrogen"
+    assert report["ai_model"] == "openai/gpt-oss-20b"
     assert report["sections_json"]["ai_assisted_used"] is True
     assert report["file_size_bytes"] > 200
 

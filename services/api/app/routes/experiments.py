@@ -12,6 +12,7 @@ from ml.training.config import TrainingConfig
 from ml.training.trainer import TrainingValidationError, inspect_target_column
 from services.api.app.auth import CurrentUser
 from services.api.app.config import Settings, get_settings
+from services.api.app.rate_limit import enforce_user_rate_limit
 from services.api.app.repositories.datasets import DatasetRepo
 from services.api.app.repositories.experiments import ExperimentRepo
 from services.api.app.repositories.jobs import AnalysisJobRepo
@@ -90,6 +91,7 @@ def start_experiment_training(
     runner: JobRunnerDep,
 ) -> ExperimentResponse:
     """Enqueue an asynchronous ML training and evaluation experiment."""
+    enforce_user_rate_limit(request, user, bucket="compute")
     dataset = dataset_repo.get_for_user(user, dataset_id)
     if dataset is None:
         raise HTTPException(

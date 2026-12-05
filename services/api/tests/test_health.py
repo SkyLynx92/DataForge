@@ -80,8 +80,8 @@ def test_secret_fields_redacted() -> None:
     """Secret credentials must not appear in Settings string representations."""
     settings = Settings(
         supabase_service_role_key="super-secret-service-key",
-        gemini_api_key="super-secret-gemini-key",
+        groq_api_key="super-secret-groq-key",
     )
     rendered = repr(settings)
     assert "super-secret-service-key" not in rendered
-    assert "super-secret-gemini-key" not in rendered
+    assert "super-secret-groq-key" not in rendered

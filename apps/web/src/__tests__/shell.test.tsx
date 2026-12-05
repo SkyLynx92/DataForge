@@ -1,6 +1,7 @@
 import { render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import HomePage from "@/app/page";
 import { ApiStatusCard } from "@/components/ApiStatusCard";
 import { AppShell } from "@/components/AppShell";
 import { AuthProvider } from "@/components/AuthProvider";
@@ -61,5 +62,41 @@ describe("DataForge shell", () => {
       expect(screen.getByText("Backend unreachable")).toBeInTheDocument();
     });
     expect(screen.getByText("Connection refused")).toBeInTheDocument();
+  });
+
+  it("renders overview quick-start links and downloadable sample CSV", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          status: "ok",
+          service: "DataForge API",
+          version: "0.1.0",
+          environment: "test",
+          timestamp: "2026-12-05T10:00:00Z",
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      ),
+    );
+
+    render(
+      <AuthProvider>
+        <HomePage />
+      </AuthProvider>,
+    );
+
+    expect(screen.getByText("DataForge Workspace")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Download Sample CSV/i })).toHaveAttribute(
+      "href",
+      "/sample-datasets/customer_churn_demo.csv",
+    );
+    expect(screen.getByRole("link", { name: "Open Projects" })).toHaveAttribute("href", "/projects");
+    expect(screen.getByRole("link", { name: "Open Reports & Exports" })).toHaveAttribute(
+      "href",
+      "/reports",
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText("Connected")).toBeInTheDocument();
+    });
   });
 });

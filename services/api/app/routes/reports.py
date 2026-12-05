@@ -7,7 +7,7 @@ from datetime import UTC, datetime
 from typing import Any, Literal
 from uuid import UUID, uuid4
 
-from fastapi import APIRouter, HTTPException, Query, Response, status
+from fastapi import APIRouter, HTTPException, Query, Request, Response, status
 
 from ml.reporting.builder import (
     build_deterministic_report_payload,
@@ -17,8 +17,9 @@ from ml.reporting.builder import (
     export_experiment_metrics_to_csv,
 )
 from ml.reporting.pdf import render_report_pdf
+from services.api.app.ai_explanations import ExplanationServiceDep
 from services.api.app.auth import CurrentUser
-from services.api.app.gemini import ExplanationServiceDep
+from services.api.app.rate_limit import enforce_user_rate_limit
 from services.api.app.repositories.datasets import DatasetRepo
 from services.api.app.repositories.experiments import ExperimentRepo
 from services.api.app.repositories.jobs import AnalysisJobRepo
@@ -52,6 +53,7 @@ def _safe_filename(raw: str, fallback: str) -> str:
 def create_project_report(
     project_id: UUID,
     payload: ReportCreateRequest,
+    request: Request,
     user: CurrentUser,
     project_repo: ProjectRepo,
     dataset_repo: DatasetRepo,
@@ -62,6 +64,7 @@ def create_project_report(
     explanation_service: ExplanationServiceDep,
 ) -> ReportResponse:
     """Build a deterministic PDF report from stored results and persist it privately."""
+    enforce_user_rate_limit(request, user, bucket="report")
     project = project_repo.get_for_user(user, project_id)
     if project is None:
         raise HTTPException(

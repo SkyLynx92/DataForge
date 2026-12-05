@@ -1,4 +1,4 @@
-"""Server-side Gemini explanation service with grounded prompting and non-AI fallback."""
+"""Provider-abstracted server-side AI explanation service (Groq + deterministic fallback)."""
 
 import json
 import logging
@@ -12,11 +12,14 @@ from fastapi import Depends, Request
 from services.api.app.config import Settings, get_settings
 from services.api.app.http_client import request_with_retry
 
-logger = logging.getLogger("dataforge.gemini")
+logger = logging.getLogger("dataforge.ai")
 
 PROMPT_VERSION = "v1.0.0"
-DEFAULT_GEMINI_MODEL = "gemini-4-hydrogen"
-_GEMINI_INTERACTIONS_URL = "https://generativelanguage.googleapis.com/v1/interactions"
+DEFAULT_AI_PROVIDER = "groq"
+DEFAULT_GROQ_MODEL = "openai/gpt-oss-20b"
+DEFAULT_GROQ_BASE_URL = "https://api.groq.com/openai/v1"
+
+_THINK_BLOCK_RE = re.compile(r"<think>.*?</think>", flags=re.DOTALL | re.IGNORECASE)
 
 _DEFAULT_CAVEATS = [
     "Correlations and feature associations do not establish causal relationships.",
@@ -46,7 +49,7 @@ _SYSTEM_PROMPT = (
 
 @dataclass(frozen=True)
 class ExplanationOutput:
-    """Normalized explanation result returned by Gemini or the deterministic fallback."""
+    """Normalized explanation result returned by an AI provider or deterministic fallback."""
 
     is_ai_assisted: bool
     label: str
@@ -60,7 +63,7 @@ class ExplanationOutput:
 
 
 class ExplanationService(Protocol):
-    """Contract for generating grounded dataset/experiment explanations."""
+    """Provider-agnostic contract for generating grounded dataset/experiment explanations."""
 
     def explain(
         self,
@@ -79,7 +82,7 @@ def build_deterministic_fallback_explanation(
     fallback_reason: str,
     question: str | None = None,
 ) -> ExplanationOutput:
-    """Produce an accurate, non-AI deterministic summary when Gemini is unavailable."""
+    """Produce an accurate, non-AI deterministic summary when the AI provider is unavailable."""
     dataset = grounded_summary.get("dataset") or {}
     ds_name = str(dataset.get("name") or "dataset")
     row_count = dataset.get("row_count")
@@ -162,7 +165,7 @@ def build_deterministic_fallback_explanation(
 
     if question:
         caveats.append(
-            "Live Gemini Q&A was unavailable; this deterministic summary covers stored metrics "
+            "Live AI Q&A was unavailable; this deterministic summary covers stored metrics "
             f"only and may not directly answer: '{question.strip()[:120]}'."
         )
 
@@ -185,40 +188,29 @@ def build_deterministic_fallback_explanation(
     )
 
 
-def _extract_interaction_text(payload: dict[str, Any]) -> str:
-    """Extract generated text from Gemini Interactions API JSON response."""
-    direct = payload.get("output_text")
-    if isinstance(direct, str) and direct.strip():
-        return direct.strip()
-
-    outputs = payload.get("outputs")
-    if isinstance(outputs, list):
-        parts: list[str] = []
-        for item in outputs:
-            if isinstance(item, dict) and isinstance(item.get("text"), str):
-                parts.append(item["text"])
-        joined = "\n".join(parts).strip()
-        if joined:
-            return joined
-
-    steps = payload.get("steps")
-    if isinstance(steps, list):
-        for step in reversed(steps):
-            if not isinstance(step, dict):
-                continue
-            if step.get("type") == "model_output" or "content" in step or "parts" in step:
-                content = step.get("content") or step.get("parts")
-                if isinstance(content, list):
-                    texts = [
-                        part["text"]
-                        for part in content
-                        if isinstance(part, dict) and isinstance(part.get("text"), str)
-                    ]
-                    if texts:
-                        return "\n".join(texts).strip()
-                if isinstance(step.get("text"), str) and step["text"].strip():
-                    return str(step["text"]).strip()
-
+def _extract_chat_completion_text(payload: dict[str, Any]) -> str:
+    """Extract assistant content from an OpenAI-compatible chat/completions response."""
+    choices = payload.get("choices")
+    if not isinstance(choices, list) or not choices:
+        return ""
+    first = choices[0]
+    if not isinstance(first, dict):
+        return ""
+    message = first.get("message")
+    if not isinstance(message, dict):
+        return ""
+    content = message.get("content")
+    if isinstance(content, str):
+        cleaned = _THINK_BLOCK_RE.sub("", content).strip()
+        return cleaned
+    if isinstance(content, list):
+        parts = [
+            str(part.get("text", ""))
+            for part in content
+            if isinstance(part, dict) and isinstance(part.get("text"), str)
+        ]
+        cleaned = _THINK_BLOCK_RE.sub("", "\n".join(parts)).strip()
+        return cleaned
     return ""
 
 
@@ -259,8 +251,30 @@ def _parse_structured_explanation(raw_text: str) -> tuple[str, list[str], list[s
     return narrative, key_points, caveats
 
 
-class GeminiExplanationService:
-    """Server-side Gemini Interactions API client with strict grounding and fallback."""
+class DisabledExplanationService:
+    """Fallback-only ExplanationService when AI explanations are disabled or unconfigured."""
+
+    def __init__(self, reason: str = "AI explanations are disabled on the server.") -> None:
+        self._reason = reason
+
+    def explain(
+        self,
+        *,
+        scope: str,
+        grounded_summary: dict[str, Any],
+        question: str | None = None,
+    ) -> ExplanationOutput:
+        """Return deterministic summary directly without calling an external provider."""
+        return build_deterministic_fallback_explanation(
+            scope=scope,
+            grounded_summary=grounded_summary,
+            fallback_reason=self._reason,
+            question=question,
+        )
+
+
+class GroqExplanationService:
+    """Server-side Groq OpenAI-compatible API client with strict grounding and fallback."""
 
     def __init__(
         self,
@@ -277,15 +291,16 @@ class GeminiExplanationService:
         grounded_summary: dict[str, Any],
         question: str | None = None,
     ) -> ExplanationOutput:
-        """Call Gemini server-side using compact computed summaries only, with safe fallback."""
-        api_key = self._settings.gemini_api_key.get_secret_value().strip()
-        model_name = self._settings.gemini_model.strip() or DEFAULT_GEMINI_MODEL
+        """Call Groq server-side using compact computed summaries only, with safe fallback."""
+        api_key = self._settings.groq_api_key.get_secret_value().strip()
+        model_name = self._settings.groq_model.strip() or DEFAULT_GROQ_MODEL
+        base_url = (self._settings.groq_base_url.strip() or DEFAULT_GROQ_BASE_URL).rstrip("/")
 
         if not api_key:
             return build_deterministic_fallback_explanation(
                 scope=scope,
                 grounded_summary=grounded_summary,
-                fallback_reason="Gemini API key is not configured on the server.",
+                fallback_reason="Groq API key is not configured on the server.",
                 question=question,
             )
 
@@ -299,19 +314,21 @@ class GeminiExplanationService:
 
         request_body = {
             "model": model_name,
-            "system_instruction": _SYSTEM_PROMPT,
-            "input": user_prompt,
-            "store": False,
+            "temperature": 0.2,
+            "messages": [
+                {"role": "system", "content": _SYSTEM_PROMPT},
+                {"role": "user", "content": user_prompt},
+            ],
         }
         headers = {
-            "x-goog-api-key": api_key,
+            "Authorization": f"Bearer {api_key}",
             "Content-Type": "application/json",
         }
 
         try:
             response = request_with_retry(
                 "POST",
-                _GEMINI_INTERACTIONS_URL,
+                f"{base_url}/chat/completions",
                 client=self._client,
                 headers=headers,
                 json=request_body,
@@ -319,26 +336,35 @@ class GeminiExplanationService:
             )
         except httpx.HTTPError as exc:
             logger.warning(
-                "Gemini API request failed due to network/HTTP error: %s", type(exc).__name__
+                "Groq API request failed due to network/HTTP error: %s", type(exc).__name__
             )
             return build_deterministic_fallback_explanation(
                 scope=scope,
                 grounded_summary=grounded_summary,
                 fallback_reason=(
-                    "Gemini service is temporarily unreachable; showing deterministic summary."
+                    "Groq AI service is temporarily unreachable; showing deterministic summary."
                 ),
+                question=question,
+            )
+
+        if response.status_code == 429:
+            logger.warning("Groq API rate limit reached model=%s", model_name)
+            return build_deterministic_fallback_explanation(
+                scope=scope,
+                grounded_summary=grounded_summary,
+                fallback_reason=("Groq AI API rate limit reached; showing deterministic summary."),
                 question=question,
             )
 
         if response.status_code != 200:
             logger.warning(
-                "Gemini API returned non-200 status=%s model=%s", response.status_code, model_name
+                "Groq API returned non-200 status=%s model=%s", response.status_code, model_name
             )
             return build_deterministic_fallback_explanation(
                 scope=scope,
                 grounded_summary=grounded_summary,
                 fallback_reason=(
-                    f"Gemini service returned HTTP {response.status_code}; "
+                    f"Groq AI service returned HTTP {response.status_code}; "
                     "showing deterministic summary."
                 ),
                 question=question,
@@ -347,23 +373,25 @@ class GeminiExplanationService:
         try:
             payload = response.json()
         except ValueError:
-            logger.warning("Gemini API returned invalid JSON payload")
+            logger.warning("Groq API returned invalid JSON payload")
             return build_deterministic_fallback_explanation(
                 scope=scope,
                 grounded_summary=grounded_summary,
                 fallback_reason=(
-                    "Gemini returned an unreadable response; showing deterministic summary."
+                    "Groq AI returned an unreadable response; showing deterministic summary."
                 ),
                 question=question,
             )
 
-        raw_text = _extract_interaction_text(payload if isinstance(payload, dict) else {})
+        raw_text = _extract_chat_completion_text(payload if isinstance(payload, dict) else {})
         if not raw_text:
-            logger.warning("Gemini API response contained no text output")
+            logger.warning("Groq API response contained no text output")
             return build_deterministic_fallback_explanation(
                 scope=scope,
                 grounded_summary=grounded_summary,
-                fallback_reason="Gemini returned an empty response; showing deterministic summary.",
+                fallback_reason=(
+                    "Groq AI returned an empty response; showing deterministic summary."
+                ),
                 question=question,
             )
 
@@ -381,13 +409,29 @@ class GeminiExplanationService:
         )
 
 
+def create_explanation_service(
+    settings: Settings,
+    client: httpx.Client | None = None,
+) -> ExplanationService:
+    """Instantiate the configured ExplanationService provider."""
+    provider = settings.ai_provider.strip().lower() or DEFAULT_AI_PROVIDER
+    if provider == "groq":
+        return GroqExplanationService(settings=settings, client=client)
+    if provider in ("disabled", "none", "off"):
+        return DisabledExplanationService("AI explanations are disabled via AI_PROVIDER.")
+    logger.warning("Unsupported AI_PROVIDER configured: %s", provider)
+    return DisabledExplanationService(
+        f"Configured AI_PROVIDER '{provider}' is unsupported; showing deterministic summary."
+    )
+
+
 def get_explanation_service(request: Request) -> ExplanationService:
     """Resolve the active ExplanationService from app state or runtime settings."""
-    custom = getattr(request.app.state, "explanation_service", None)
+    custom: ExplanationService | None = getattr(request.app.state, "explanation_service", None)
     if custom is not None:
-        return custom  # type: ignore[no-any-return]
+        return custom
     settings: Settings = getattr(request.app.state, "settings", None) or get_settings()
-    return GeminiExplanationService(settings=settings)
+    return create_explanation_service(settings=settings)
 
 
 ExplanationServiceDep = Annotated[ExplanationService, Depends(get_explanation_service)]

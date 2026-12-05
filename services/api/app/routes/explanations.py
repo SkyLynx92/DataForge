@@ -1,13 +1,14 @@
-"""Protected API route for grounded Gemini/fallback dataset and experiment explanations."""
+"""Protected API route for grounded AI/fallback dataset and experiment explanations."""
 
 from datetime import UTC, datetime
 from uuid import UUID
 
-from fastapi import APIRouter, HTTPException, status
+from fastapi import APIRouter, HTTPException, Request, status
 
 from ml.reporting.builder import build_grounded_summary
+from services.api.app.ai_explanations import ExplanationServiceDep
 from services.api.app.auth import CurrentUser
-from services.api.app.gemini import ExplanationServiceDep
+from services.api.app.rate_limit import enforce_user_rate_limit
 from services.api.app.repositories.datasets import DatasetRepo
 from services.api.app.repositories.experiments import ExperimentRepo
 from services.api.app.repositories.jobs import AnalysisJobRepo
@@ -23,6 +24,7 @@ router = APIRouter(prefix="/api/v1", tags=["explanations"])
 def explain_dataset_results(
     dataset_id: UUID,
     payload: ExplanationRequest,
+    request: Request,
     user: CurrentUser,
     dataset_repo: DatasetRepo,
     job_repo: AnalysisJobRepo,
@@ -30,6 +32,7 @@ def explain_dataset_results(
     explanation_service: ExplanationServiceDep,
 ) -> ExplanationResponse:
     """Generate a grounded explanation from stored computed summaries (never raw rows)."""
+    enforce_user_rate_limit(request, user, bucket="explain")
     dataset = dataset_repo.get_for_user(user, dataset_id)
     if dataset is None:
         raise HTTPException(

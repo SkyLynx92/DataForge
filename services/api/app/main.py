@@ -14,6 +14,7 @@ from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from services.api.app.config import Settings, get_settings
+from services.api.app.rate_limit import InMemorySlidingWindowRateLimiter, check_public_rate_limit
 from services.api.app.routes.analysis import router as analysis_router
 from services.api.app.routes.auth import router as auth_router
 from services.api.app.routes.datasets import router as datasets_router
@@ -63,23 +64,41 @@ def _error_response(
     return response
 
 
+def _apply_security_headers(response: Response, path: str) -> None:
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("X-Frame-Options", "DENY")
+    response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+    response.headers.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
+    if path.startswith("/api/"):
+        response.headers.setdefault("Cache-Control", "no-store")
+
+
 def create_app(settings: Settings | None = None) -> FastAPI:
     """Create and configure the FastAPI application instance."""
     resolved_settings = settings or get_settings()
+    is_production = resolved_settings.app_env == "production"
     application = FastAPI(
         title=resolved_settings.app_name,
         version=resolved_settings.app_version,
-        docs_url="/docs",
-        redoc_url="/redoc",
+        docs_url=None if is_production else "/docs",
+        redoc_url=None if is_production else "/redoc",
+        openapi_url=None if is_production else "/openapi.json",
     )
     application.state.settings = resolved_settings
+    application.state.rate_limiter = InMemorySlidingWindowRateLimiter()
 
     application.add_middleware(
         CORSMiddleware,
         allow_origins=resolved_settings.cors_origin_list,
         allow_credentials=True,
-        allow_methods=["*"],
-        allow_headers=["*"],
+        allow_methods=["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
+        allow_headers=["Authorization", "Content-Type", "X-Request-ID", "Accept"],
+        expose_headers=[
+            "X-Request-ID",
+            "Content-Disposition",
+            "X-DataForge-Security-Warning",
+            "Retry-After",
+        ],
     )
 
     @application.middleware("http")
@@ -90,9 +109,28 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         request_id = _resolve_request_id(request)
         request.state.request_id = request_id
         started = time.perf_counter()
+
+        has_auth = bool(request.headers.get("Authorization", "").strip())
+        if request.method != "OPTIONS" and not has_auth:
+            decision = check_public_rate_limit(request)
+            if decision is not None and not decision.allowed:
+                response: Response = _error_response(
+                    status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                    code="HTTP_429",
+                    message=(
+                        "Too many requests from this client. "
+                        f"Try again in {decision.retry_after_seconds} seconds."
+                    ),
+                    request_id=request_id,
+                    headers={"Retry-After": str(decision.retry_after_seconds)},
+                )
+                _apply_security_headers(response, request.url.path)
+                return response
+
         response = await call_next(request)
         duration_ms = round((time.perf_counter() - started) * 1000, 2)
         response.headers["X-Request-ID"] = request_id
+        _apply_security_headers(response, request.url.path)
         logger.info(
             "method=%s path=%s status=%s duration_ms=%s request_id=%s",
             request.method,
