@@ -235,6 +235,7 @@ def _execute_training_job(
             df,
             training_config,
             schema_columns=schema_cols,
+            max_training_rows=settings.max_training_rows,
         )
         job_repo.update_job(user, job_id, progress=80)
 

@@ -12,7 +12,10 @@ import {
   type Project,
 } from "@/lib/api";
 
-const MAX_CLIENT_UPLOAD_BYTES = 50 * 1024 * 1024;
+const parsedClientUploadMb = Number(process.env.NEXT_PUBLIC_MAX_UPLOAD_MB);
+const MAX_CLIENT_UPLOAD_MB =
+  Number.isFinite(parsedClientUploadMb) && parsedClientUploadMb > 0 ? parsedClientUploadMb : 10;
+const MAX_CLIENT_UPLOAD_BYTES = MAX_CLIENT_UPLOAD_MB * 1024 * 1024;
 
 function formatBytes(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
@@ -93,7 +96,7 @@ export function ProjectDetailWorkspace({ projectId }: { projectId: string }) {
     }
 
     if (selectedFile.size > MAX_CLIENT_UPLOAD_BYTES) {
-      setUploadError("Uploaded file exceeds the 50 MB limit.");
+      setUploadError(`Uploaded file exceeds the ${MAX_CLIENT_UPLOAD_MB} MB limit.`);
       return;
     }
 

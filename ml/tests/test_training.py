@@ -132,3 +132,22 @@ def test_target_inspection_leakage_warnings_and_invalid_targets() -> None:
     with pytest.raises(TrainingValidationError) as exc_missing:
         inspect_target_column(df, "missing_col")
     assert exc_missing.value.code == "TARGET_NOT_FOUND"
+
+
+def test_training_deterministically_caps_rows_when_exceeding_max_training_rows() -> None:
+    """Deterministic seed sampling bounds training rows without mutating input DataFrame."""
+    df = _regression_df()
+    cfg = TrainingConfig(
+        task_type="regression",
+        target_column="price",
+        models=["ridge_regression"],
+        test_size=0.2,
+        random_seed=42,
+    )
+    metrics_1, _ = train_and_evaluate(df, cfg, max_training_rows=20)
+    metrics_2, _ = train_and_evaluate(df, cfg, max_training_rows=20)
+
+    assert metrics_1 == metrics_2
+    assert metrics_1["split"]["training_sampled"] is True
+    assert metrics_1["split"]["train_rows"] + metrics_1["split"]["test_rows"] == 20
+    assert any("Deterministically sampled 20 of 30 rows" in w for w in metrics_1["warnings"])

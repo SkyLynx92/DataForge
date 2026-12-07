@@ -4,7 +4,7 @@ services:
     runtime: docker
     dockerfilePath: ./Dockerfile
     healthCheckPath: /health
-    plan: starter
+    plan: free
     envVars:
       - key: APP_ENV
         value: production
@@ -25,9 +25,15 @@ services:
       - key: GROQ_BASE_URL
         value: https://api.groq.com/openai/v1
       - key: MAX_UPLOAD_MB
-        value: "50"
+        value: "10"
+      - key: MAX_DATASET_ROWS
+        value: "100000"
+      - key: MAX_DATASET_COLUMNS
+        value: "200"
       - key: MAX_ROWS_FOR_INTERACTIVE_EDA
-        value: "200000"
+        value: "50000"
+      - key: MAX_TRAINING_ROWS
+        value: "50000"
       - key: RANDOM_SEED
         value: "42"
       - key: DATASET_BUCKET

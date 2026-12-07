@@ -71,9 +71,20 @@ def test_not_found_uses_error_envelope() -> None:
 
 
 def test_settings_validation_rejects_invalid_limits() -> None:
-    """Settings validates numeric bounds for upload limits."""
+    """Settings exposes Free-tier defaults and validates numeric bounds."""
+    defaults = Settings(_env_file=None)
+    assert defaults.max_upload_mb == 10
+    assert defaults.max_dataset_rows == 100_000
+    assert defaults.max_dataset_columns == 200
+    assert defaults.max_rows_for_interactive_eda == 50_000
+    assert defaults.max_training_rows == 50_000
+
     with pytest.raises(ValidationError):
-        Settings(max_upload_mb=0)
+        Settings(_env_file=None, max_upload_mb=0)
+    with pytest.raises(ValidationError):
+        Settings(_env_file=None, max_dataset_columns=0)
+    with pytest.raises(ValidationError):
+        Settings(_env_file=None, max_training_rows=5)
 
 
 def test_secret_fields_redacted() -> None:

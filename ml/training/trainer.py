@@ -263,6 +263,7 @@ def train_and_evaluate(
     config: TrainingConfig,
     *,
     schema_columns: list[dict[str, Any]] | None = None,
+    max_training_rows: int | None = None,
 ) -> tuple[dict[str, Any], bytes]:
     """Train baseline and selected models using Milestone 4 preprocessing and held-out split."""
     working = df.copy(deep=True)
@@ -290,6 +291,19 @@ def train_and_evaluate(
             "At least 10 rows with non-null targets must remain after cleaning to train models.",
         )
 
+    training_sampled = False
+    sampling_warning: str | None = None
+    if max_training_rows is not None and len(cleaned_df) > max_training_rows:
+        original_rows = int(len(cleaned_df))
+        cleaned_df = cleaned_df.sample(
+            n=max_training_rows, random_state=config.random_seed
+        ).reset_index(drop=True)
+        training_sampled = True
+        sampling_warning = (
+            f"Deterministically sampled {max_training_rows:,} of {original_rows:,} rows "
+            f"(seed={config.random_seed}) to keep training within memory limits."
+        )
+
     try:
         numeric_features, categorical_features, warnings = resolve_feature_groups(
             cleaned_df,
@@ -298,6 +312,9 @@ def train_and_evaluate(
         )
     except PreprocessingValidationError as exc:
         raise TrainingValidationError(exc.code, exc.message) from exc
+
+    if sampling_warning is not None:
+        warnings.append(sampling_warning)
 
     if target_nulls_dropped > 0:
         warnings.append(
@@ -486,6 +503,7 @@ def train_and_evaluate(
             "random_seed": config.random_seed,
             "stratified": stratify_series is not None,
             "fitted_on_train_only": True,
+            "training_sampled": training_sampled,
         },
         "class_distribution": class_distribution,
         "outlier_summary": outlier_summary,

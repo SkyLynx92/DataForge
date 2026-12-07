@@ -147,7 +147,7 @@ Add captured UI screenshots under `docs/screenshots/` before final portfolio pub
 ## Known Limitations & Resource Limits
 
 - **Single-instance rate limiting & worker:** Default `InMemorySlidingWindowRateLimiter` and `ThreadPoolExecutor` worker run in-process; scale horizontally by plugging a Redis-backed `RateLimitBackend` and an external job queue.
-- **Scale bounds:** Default `50 MB` upload cap, `500,000` max rows / `1,000` max columns, and `200,000`-row deterministic sampling for interactive EDA.
+- **Scale bounds:** Default `10 MB` upload cap (`MAX_UPLOAD_MB`), `100,000` max rows (`MAX_DATASET_ROWS`) / `200` max columns (`MAX_DATASET_COLUMNS`), and `50,000`-row deterministic sampling (`RANDOM_SEED`) for interactive EDA (`MAX_ROWS_FOR_INTERACTIVE_EDA`) and ML training (`MAX_TRAINING_ROWS`) so single-instance Free-tier deployments stay within memory limits.
 - **PDF visualization scope:** Pure-Python PDF reports embed exact computed metrics, correlation summaries, and AI/fallback narrative without external C libraries; chart image rasterization is deferred.
 
 ## Milestone Status

@@ -279,8 +279,8 @@ def parse_and_validate_dataset(
     filename: str,
     raw_bytes: bytes,
     max_bytes: int,
-    max_rows: int = 500_000,
-    max_columns: int = 1_000,
+    max_rows: int = 100_000,
+    max_columns: int = 200,
 ) -> ParsedDataset:
     """Validate file type, size, signature, and dimensions, then infer schema."""
     clean_name, file_type = sanitize_dataset_name(filename)

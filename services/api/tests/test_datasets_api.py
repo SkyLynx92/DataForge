@@ -226,13 +226,17 @@ class InMemoryDatasetRepository:
 
 def _make_client(
     *,
-    max_upload_mb: int = 50,
+    max_upload_mb: int = 10,
+    max_dataset_rows: int = 100_000,
+    max_dataset_columns: int = 200,
     fail_on_create: bool = False,
 ) -> tuple[TestClient, InMemoryDatasetStorage]:
     settings = Settings(
         _env_file=None,
         app_env="test",
         max_upload_mb=max_upload_mb,
+        max_dataset_rows=max_dataset_rows,
+        max_dataset_columns=max_dataset_columns,
     )
     app = create_app(settings)
     storage = InMemoryDatasetStorage()
@@ -384,6 +388,54 @@ def test_upload_validation_rejects_empty_oversized_unsupported_and_malformed() -
         files={"file": ("huge.csv", oversized_bytes, "text/csv")},
     )
     assert oversized_resp.status_code == 413
+    assert "1 MB" in oversized_resp.json()["message"]
+    assert len(storage.objects) == 0
+
+
+def test_upload_enforces_configurable_row_and_column_limits() -> None:
+    """Backend rejects datasets exceeding configured row or column caps before storing."""
+    client, storage = _make_client(max_dataset_rows=10, max_dataset_columns=4)
+    headers = {"Authorization": "Bearer token-user-a"}
+    project_id = client.post(
+        "/api/v1/projects",
+        headers=headers,
+        json={"name": "Dimension Limit Project"},
+    ).json()["id"]
+
+    too_many_rows_csv = ("a,b\n" + "".join(f"{i},{i * 2}\n" for i in range(11))).encode("utf-8")
+    row_resp = client.post(
+        f"/api/v1/projects/{project_id}/datasets",
+        headers=headers,
+        files={"file": ("many_rows.csv", too_many_rows_csv, "text/csv")},
+    )
+    assert row_resp.status_code == 422
+    assert "exceed safe limits" in row_resp.json()["message"]
+    assert "10 rows x 4 columns" in row_resp.json()["message"]
+
+    too_many_cols_csv = b"c1,c2,c3,c4,c5\n1,2,3,4,5\n6,7,8,9,10\n"
+    col_resp = client.post(
+        f"/api/v1/projects/{project_id}/datasets",
+        headers=headers,
+        files={"file": ("wide.csv", too_many_cols_csv, "text/csv")},
+    )
+    assert col_resp.status_code == 422
+    assert "10 rows x 4 columns" in col_resp.json()["message"]
+
+    # Also verify XLSX dimension limits (e.g., > max_dataset_columns)
+    wide_xlsx = _make_xlsx_bytes(pd.DataFrame({f"c{i}": [1, 2] for i in range(5)}))
+    xlsx_resp = client.post(
+        f"/api/v1/projects/{project_id}/datasets",
+        headers=headers,
+        files={
+            "file": (
+                "wide.xlsx",
+                wide_xlsx,
+                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            )
+        },
+    )
+    assert xlsx_resp.status_code == 422
+    assert "10 rows x 4 columns" in xlsx_resp.json()["message"]
     assert len(storage.objects) == 0
 
 

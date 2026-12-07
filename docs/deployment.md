@@ -42,6 +42,10 @@ Verify in Supabase Authentication settings that your production Vercel frontend 
 4. **Single-instance vs. multi-instance rate limiting:**
    - The built-in `InMemorySlidingWindowRateLimiter` tracks quotas in process memory and is intended **only for single-instance deployments**.
    - If you horizontally scale the backend across multiple replicas/workers, implement `RateLimitBackend` (`services/api/app/rate_limit.py`) backed by Redis or another shared store and assign it to `app.state.rate_limiter`.
+5. **Render Free Tier Notes & Resource Limits (`plan: free`):**
+   - [`render.yaml`](../render.yaml) defaults to `plan: free` (**512 MB RAM / 0.1 CPU**, single Uvicorn worker, no persistent disk—all uploaded datasets, `.joblib` models, and PDF reports persist externally in Supabase Storage).
+   - **Cold starts & idle spin-down:** Render Free instances spin down after ~15 minutes of inactivity (causing ~30–60s cold starts on the next request) and reset in-memory rate-limit counters or any in-flight `ThreadPoolExecutor` background job if spun down/restarted mid-job.
+   - **Memory budget for pandas / scikit-learn:** [`render.yaml`](../render.yaml) configures `MAX_UPLOAD_MB=10`, `MAX_DATASET_ROWS=100000`, `MAX_DATASET_COLUMNS=200`, `MAX_ROWS_FOR_INTERACTIVE_EDA=50000`, and `MAX_TRAINING_ROWS=50000` to keep pandas/scikit-learn workloads within the 512 MB Free-tier memory budget. On Free tier, keep uploaded datasets modest (recommended `<= 10 MB` and `<= 50,000` rows for multi-model `RandomForest` / `HistGradientBoosting` runs); larger datasets are deterministically sampled at `50,000` rows using the configured `RANDOM_SEED`.
 
 ---
 
@@ -59,7 +63,7 @@ Verify in Supabase Authentication settings that your production Vercel frontend 
 
 ## 4. Resource Limits & Data Retention Policy
 
-- **Upload bounds:** `MAX_UPLOAD_MB=50`, `MAX_DATASET_ROWS=500000`, `MAX_DATASET_COLUMNS=1000`, ZIP uncompressed cap for `.xlsx`, macro (`vbaProject.bin`) rejection, and binary signature checks on `.csv`.
-- **Interactive EDA scale:** `MAX_ROWS_FOR_INTERACTIVE_EDA=200000` (deterministic sampling above threshold).
+- **Upload bounds:** `MAX_UPLOAD_MB=10`, `MAX_DATASET_ROWS=100000`, `MAX_DATASET_COLUMNS=200`, ZIP uncompressed cap for `.xlsx`, macro (`vbaProject.bin`) rejection, and binary signature checks on `.csv`.
+- **Interactive EDA & training scale:** `MAX_ROWS_FOR_INTERACTIVE_EDA=50000` and `MAX_TRAINING_ROWS=50000` (deterministic sampling with `RANDOM_SEED` above threshold).
 - **Rate limits (configurable per minute):** `15` uploads, `20` compute jobs (profile/EDA/train), `20` AI explanations, `15` PDF reports per authenticated user; `120` public requests per client IP.
 - **Privacy & retention:** Original datasets, model `.joblib` artifacts, and PDF reports live in private Supabase Storage buckets under `{owner_id}/...` RLS folders. Deleting an experiment or report removes its metadata row and best-effort deletes the stored artifact. Groq API calls receive compact computed summaries only (`raw_rows_included: false`), never raw dataset rows.

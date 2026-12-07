@@ -21,10 +21,11 @@ class Settings(BaseSettings):
     app_env: Literal["development", "test", "production"] = "development"
     cors_origins: str = "http://localhost:3000"
 
-    max_upload_mb: int = Field(default=50, ge=1, le=500)
-    max_dataset_rows: int = Field(default=500_000, ge=10)
-    max_dataset_columns: int = Field(default=1_000, ge=1)
-    max_rows_for_interactive_eda: int = Field(default=200_000, ge=100)
+    max_upload_mb: int = Field(default=10, ge=1, le=500)
+    max_dataset_rows: int = Field(default=100_000, ge=10)
+    max_dataset_columns: int = Field(default=200, ge=1, le=5_000)
+    max_rows_for_interactive_eda: int = Field(default=50_000, ge=100)
+    max_training_rows: int = Field(default=50_000, ge=100)
     random_seed: int = 42
     dataset_bucket: str = "datasets"
     artifact_bucket: str = "dataforge-artifacts"
