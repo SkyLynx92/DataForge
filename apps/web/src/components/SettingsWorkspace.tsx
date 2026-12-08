@@ -5,12 +5,10 @@ import Link from "next/link";
 import { useAuth } from "@/components/AuthProvider";
 import { useTheme } from "@/components/ThemeProvider";
 import { ThemeSegmentedControl } from "@/components/ThemeSegmentedControl";
-import { getApiBaseUrl } from "@/lib/api";
 
 export function SettingsWorkspace() {
   const { user, loading, configured, signOut } = useAuth();
   const { theme, resolvedTheme } = useTheme();
-  const apiBaseUrl = getApiBaseUrl();
 
   return (
     <div className="space-y-6">
@@ -74,7 +72,7 @@ export function SettingsWorkspace() {
           Account &amp; Connection
         </h2>
 
-        <dl className="mt-4 grid gap-4 sm:grid-cols-2">
+        <dl className="mt-4">
           <div className="rounded-lg border border-slate-200 bg-slate-50 p-4 dark:border-slate-800 dark:bg-slate-800/60">
             <dt className="text-xs font-medium text-slate-500 dark:text-slate-400">
               Authentication
@@ -106,18 +104,6 @@ export function SettingsWorkspace() {
                 </Link>
               )}
             </div>
-          </div>
-
-          <div className="rounded-lg border border-slate-200 bg-slate-50 p-4 dark:border-slate-800 dark:bg-slate-800/60">
-            <dt className="text-xs font-medium text-slate-500 dark:text-slate-400">
-              Configured API Base URL
-            </dt>
-            <dd className="mt-1 break-all font-mono text-xs text-slate-800 dark:text-slate-200">
-              {apiBaseUrl}
-            </dd>
-            <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">
-              Theme preference is saved locally in your browser and persists across sessions.
-            </p>
           </div>
         </dl>
       </section>

@@ -1,11 +1,13 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import type { User } from "@supabase/supabase-js";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import AuthPage from "@/app/auth/page";
 import SettingsPage from "@/app/settings/page";
-import { AuthProvider } from "@/components/AuthProvider";
+import { AuthContext, AuthProvider } from "@/components/AuthProvider";
 import { ThemeProvider } from "@/components/ThemeProvider";
+import { getApiBaseUrl } from "@/lib/api";
 import {
   DARK_MEDIA_QUERY,
   THEME_INIT_SCRIPT,
@@ -344,5 +346,45 @@ describe("DataForge Theme System (Light / Dark / System)", () => {
       fireEvent.click(screen.getByRole("radio", { name: "Light" }));
     }).not.toThrow();
     expect(document.documentElement.classList.contains("dark")).toBe(false);
+  });
+
+  it("displays Authentication card without Configured API Base URL card on Settings", () => {
+    installMatchMediaMock(false);
+    const signOut = vi.fn().mockResolvedValue(undefined);
+    const mockUser = {
+      id: "11111111-1111-1111-1111-111111111111",
+      email: "alice@example.com",
+    } as User;
+
+    render(
+      <ThemeProvider>
+        <AuthContext.Provider
+          value={{
+            user: mockUser,
+            accessToken: "jwt-alice",
+            loading: false,
+            configured: true,
+            signIn: vi.fn().mockResolvedValue({ error: null }),
+            signUp: vi.fn().mockResolvedValue({ error: null }),
+            signOut,
+          }}
+        >
+          <SettingsPage />
+        </AuthContext.Provider>
+      </ThemeProvider>,
+    );
+
+    expect(screen.queryByText(/Configured API Base URL/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/http:\/\/localhost:8000/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(getApiBaseUrl())).not.toBeInTheDocument();
+
+    const accountSection = screen.getByRole("region", { name: "Account & Connection" });
+    expect(within(accountSection).getByText("Authentication")).toBeInTheDocument();
+    expect(within(accountSection).getByText("alice@example.com")).toBeInTheDocument();
+
+    const signOutButton = within(accountSection).getByRole("button", { name: "Sign out" });
+    expect(signOutButton).toBeVisible();
+    fireEvent.click(signOutButton);
+    expect(signOut).toHaveBeenCalledTimes(1);
   });
 });
