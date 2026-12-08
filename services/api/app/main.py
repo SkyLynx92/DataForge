@@ -87,20 +87,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     application.state.settings = resolved_settings
     application.state.rate_limiter = InMemorySlidingWindowRateLimiter()
 
-    application.add_middleware(
-        CORSMiddleware,
-        allow_origins=resolved_settings.cors_origin_list,
-        allow_credentials=True,
-        allow_methods=["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
-        allow_headers=["Authorization", "Content-Type", "X-Request-ID", "Accept"],
-        expose_headers=[
-            "X-Request-ID",
-            "Content-Disposition",
-            "X-DataForge-Security-Warning",
-            "Retry-After",
-        ],
-    )
-
     @application.middleware("http")
     async def request_context_middleware(
         request: Request,
@@ -140,6 +126,22 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             request_id,
         )
         return response
+
+    # Register CORSMiddleware last so it runs outermost (handles OPTIONS preflight
+    # and attaches CORS headers to early middleware responses such as 429).
+    application.add_middleware(
+        CORSMiddleware,
+        allow_origins=resolved_settings.cors_origin_list,
+        allow_credentials=True,
+        allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+        allow_headers=["Authorization", "Content-Type", "X-Request-ID", "Accept"],
+        expose_headers=[
+            "X-Request-ID",
+            "Content-Disposition",
+            "X-DataForge-Security-Warning",
+            "Retry-After",
+        ],
+    )
 
     @application.exception_handler(StarletteHTTPException)
     async def http_exception_handler(

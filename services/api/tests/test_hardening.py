@@ -2,7 +2,7 @@
 
 from fastapi.testclient import TestClient
 
-from services.api.app.config import Settings
+from services.api.app.config import DEFAULT_CORS_ORIGINS, Settings
 from services.api.app.main import create_app
 from services.api.app.rate_limit import RateLimitDecision
 from services.api.tests.test_datasets_api import (
@@ -64,35 +64,101 @@ def test_security_headers_and_production_docs_disabled() -> None:
     assert health.headers["Cache-Control"] == "no-store"
 
 
-def test_cors_restricts_origins_and_methods() -> None:
-    """Verify configured origin is allowed while arbitrary external origins are not."""
+def test_cors_allows_default_origins_and_preflight_on_health_and_api() -> None:
+    """Verify default Zelphi Vercel/local origins receive CORS headers on GET and OPTIONS."""
+    client = TestClient(create_app(Settings(_env_file=None, app_env="production")))
+
+    for origin in DEFAULT_CORS_ORIGINS:
+        for path in ("/health", "/api/v1/health"):
+            response = client.get(path, headers={"Origin": origin})
+            assert response.status_code == 200
+            assert response.headers.get("access-control-allow-origin") == origin
+            assert response.headers.get("access-control-allow-credentials") == "true"
+
+    for path in ("/health", "/api/v1/health", "/api/v1/projects"):
+        for method in ("GET", "POST", "PATCH", "DELETE"):
+            preflight = client.options(
+                path,
+                headers={
+                    "Origin": "https://zelphi-workspace.vercel.app",
+                    "Access-Control-Request-Method": method,
+                    "Access-Control-Request-Headers": "Authorization, Content-Type",
+                },
+            )
+            assert preflight.status_code == 200
+            assert (
+                preflight.headers.get("access-control-allow-origin")
+                == "https://zelphi-workspace.vercel.app"
+            )
+            assert preflight.headers.get("access-control-allow-credentials") == "true"
+            allowed_methods = preflight.headers.get("access-control-allow-methods", "")
+            assert method in allowed_methods
+            allowed_headers = preflight.headers.get("access-control-allow-headers", "").lower()
+            assert "authorization" in allowed_headers
+            assert "content-type" in allowed_headers
+
+
+def test_cors_blocks_disallowed_origins_and_normalizes_settings() -> None:
+    """Verify disallowed origins are rejected, wildcards ignored, and trailing slashes stripped."""
+    settings = Settings(
+        _env_file=None,
+        app_env="production",
+        cors_origins="*, https://custom-preview.vercel.app/ , https://zelphi-workspace.vercel.app/",
+    )
+    assert "*" not in settings.cors_origin_list
+    assert "https://custom-preview.vercel.app" in settings.cors_origin_list
+    assert settings.cors_origin_list.count("https://zelphi-workspace.vercel.app") == 1
+
+    client = TestClient(create_app(settings))
+    custom_get = client.get(
+        "/api/v1/health",
+        headers={"Origin": "https://custom-preview.vercel.app"},
+    )
+    assert custom_get.status_code == 200
+    assert (
+        custom_get.headers.get("access-control-allow-origin") == "https://custom-preview.vercel.app"
+    )
+
+    for disallowed_origin in ("https://evil.example.com", "https://other-app.vercel.app"):
+        blocked_get = client.get(
+            "/api/v1/health",
+            headers={"Origin": disallowed_origin},
+        )
+        assert blocked_get.status_code == 200
+        assert blocked_get.headers.get("access-control-allow-origin") is None
+
+        blocked_options = client.options(
+            "/api/v1/projects",
+            headers={
+                "Origin": disallowed_origin,
+                "Access-Control-Request-Method": "POST",
+            },
+        )
+        assert blocked_options.headers.get("access-control-allow-origin") is None
+
+
+def test_cors_headers_preserved_on_rate_limit_response() -> None:
+    """Verify CORSMiddleware is outermost and attaches headers even on early 429 responses."""
     client = TestClient(
         create_app(
             Settings(
                 _env_file=None,
                 app_env="production",
-                cors_origins="https://dataforge.vercel.app",
+                rate_limit_enabled=True,
+                rate_limit_window_seconds=60,
+                rate_limit_public_per_minute=1,
             )
         )
     )
-    allowed = client.options(
-        "/api/v1/projects",
-        headers={
-            "Origin": "https://dataforge.vercel.app",
-            "Access-Control-Request-Method": "POST",
-        },
-    )
-    assert allowed.status_code == 200
-    assert allowed.headers.get("access-control-allow-origin") == "https://dataforge.vercel.app"
+    origin = "https://zelphi-23aldnx9i-sklylnx92s-projects.vercel.app"
+    first = client.get("/api/v1/health", headers={"Origin": origin})
+    assert first.status_code == 200
+    assert first.headers.get("access-control-allow-origin") == origin
 
-    blocked = client.options(
-        "/api/v1/projects",
-        headers={
-            "Origin": "https://evil.example.com",
-            "Access-Control-Request-Method": "POST",
-        },
-    )
-    assert blocked.headers.get("access-control-allow-origin") is None
+    limited = client.get("/api/v1/health", headers={"Origin": origin})
+    assert limited.status_code == 429
+    assert limited.headers.get("access-control-allow-origin") == origin
+    assert limited.headers.get("access-control-allow-credentials") == "true"
 
 
 def test_per_user_and_public_rate_limiting_and_custom_backend() -> None:

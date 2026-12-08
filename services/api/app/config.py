@@ -6,6 +6,13 @@ from typing import Literal
 from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+DEFAULT_CORS_ORIGINS: tuple[str, ...] = (
+    "https://zelphi-workspace.vercel.app",
+    "https://zelphi-23aldnx9i-sklylnx92s-projects.vercel.app",
+    "http://localhost:3000",
+    "http://127.0.0.1:3000",
+)
+
 
 class Settings(BaseSettings):
     """Runtime settings for the Zelphi API service."""
@@ -19,7 +26,7 @@ class Settings(BaseSettings):
     app_name: str = "Zelphi API"
     app_version: str = "0.1.0"
     app_env: Literal["development", "test", "production"] = "development"
-    cors_origins: str = "http://localhost:3000"
+    cors_origins: str = ",".join(DEFAULT_CORS_ORIGINS)
 
     max_upload_mb: int = Field(default=10, ge=1, le=500)
     max_dataset_rows: int = Field(default=100_000, ge=10)
@@ -49,8 +56,16 @@ class Settings(BaseSettings):
 
     @property
     def cors_origin_list(self) -> list[str]:
-        """Return non-empty trimmed CORS origins."""
-        return [origin.strip() for origin in self.cors_origins.split(",") if origin.strip()]
+        """Return deduplicated, normalized CORS origins (excluding wildcards)."""
+        seen: set[str] = set()
+        origins: list[str] = []
+        for raw in (*DEFAULT_CORS_ORIGINS, *self.cors_origins.split(",")):
+            normalized = raw.strip().rstrip("/")
+            if not normalized or normalized == "*" or normalized in seen:
+                continue
+            seen.add(normalized)
+            origins.append(normalized)
+        return origins
 
 
 @lru_cache
