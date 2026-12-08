@@ -146,6 +146,12 @@ describe("DataForge shell", () => {
     );
 
     expect(screen.getByText("DataForge Workspace")).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "Turn raw data into meaningful insights. Explore datasets, uncover patterns, prepare your data, and build machine learning models through one unified workspace.",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/Reproducible tabular data analysis/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/Release Ready/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/v0\.1\.0 · Release Ready/i)).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: /Download Sample CSV/i })).toHaveAttribute(
@@ -181,6 +187,15 @@ describe("DataForge shell", () => {
       "Milestones 6–7",
     ]) {
       expect(screen.queryByText(removedLabel)).not.toBeInTheDocument();
+    }
+
+    expect(screen.getByText(/secure dataset storage/i)).toBeInTheDocument();
+    expect(
+      screen.getByText(/automated preprocessing and machine learning pipelines/i),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/AI-assisted insights and automated reporting/i)).toBeInTheDocument();
+    for (const internalTerm of [/Supabase/i, /scikit-learn/i, /ColumnTransformer/i, /Groq/i]) {
+      expect(screen.queryByText(internalTerm)).not.toBeInTheDocument();
     }
 
     await waitFor(() => {

@@ -8,7 +8,7 @@ const WORKFLOW_STAGES = [
   {
     step: "1. Ingest & Validate",
     summary:
-      "Upload CSV/XLSX files into private Supabase Storage, preserve immutable originals, and inspect or override inferred schemas.",
+      "Upload CSV/XLSX files into secure dataset storage, preserve immutable originals, and inspect or override inferred schemas.",
   },
   {
     step: "2. Profile & EDA",
@@ -18,12 +18,12 @@ const WORKFLOW_STAGES = [
   {
     step: "3. Preprocess & Train",
     summary:
-      "Save leak-free scikit-learn ColumnTransformer pipelines, inspect target leakage risks, and benchmark baseline + ML models.",
+      "Save leak-free automated preprocessing and machine learning pipelines, inspect target leakage risks, and benchmark baseline + ML models.",
   },
   {
     step: "4. Explain & Report",
     summary:
-      "Request server-side Groq AI explanations grounded strictly in computed summaries, export CSV/JSON/models, and compile PDF reports.",
+      "Request AI-assisted insights and automated reporting grounded strictly in computed summaries, export CSV/JSON/models, and compile PDF reports.",
   },
 ];
 
@@ -40,9 +40,8 @@ export default function HomePage() {
               DataForge Workspace
             </h1>
             <p className="mt-2 max-w-3xl text-sm text-slate-600 dark:text-slate-400">
-              Reproducible tabular data analysis and baseline machine learning. All dataset
-              statistics and model metrics are computed deterministically in Python; Groq AI
-              explanations remain strictly grounded in computed summaries.
+              Turn raw data into meaningful insights. Explore datasets, uncover patterns, prepare
+              your data, and build machine learning models through one unified workspace.
             </p>
           </div>
         </header>
