@@ -47,7 +47,7 @@ export function ApiStatusCard() {
       const reportedError = timedOut
         ? new Error(`API health check timed out after ${HEALTH_TIMEOUT_MS}ms.`)
         : error;
-      console.error("[DataForge] API health check failed:", reportedError);
+      console.error("[Zelphi] API health check failed:", reportedError);
       setState({ status: "error" });
     } finally {
       window.clearTimeout(timeoutId);
@@ -63,8 +63,8 @@ export function ApiStatusCard() {
 
   const unavailableMessage =
     process.env.NODE_ENV === "production"
-      ? "DataForge is temporarily unavailable. Please try again shortly."
-      : "We're having trouble connecting to the DataForge service right now. Please try again in a moment.";
+      ? "Zelphi is temporarily unavailable. Please try again shortly."
+      : "We're having trouble connecting to the Zelphi service right now. Please try again in a moment.";
 
   return (
     <section
@@ -80,7 +80,7 @@ export function ApiStatusCard() {
             Backend API Health
           </h2>
           <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
-            Live connection status for the DataForge analysis service.
+            Live connection status for the Zelphi analysis service.
           </p>
         </div>
 
@@ -138,7 +138,7 @@ export function ApiStatusCard() {
           >
             <div className="flex flex-wrap items-start justify-between gap-4">
               <div>
-                <p className="font-semibold">Unable to connect to DataForge</p>
+                <p className="font-semibold">Unable to connect to Zelphi</p>
                 <p className="mt-1 text-amber-900 dark:text-amber-200">{unavailableMessage}</p>
               </div>
               <button

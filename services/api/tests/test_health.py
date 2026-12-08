@@ -24,7 +24,7 @@ def test_root_health_returns_ok() -> None:
     assert response.status_code == 200
     payload = response.json()
     assert payload["status"] == "ok"
-    assert payload["service"] == "DataForge API"
+    assert payload["service"] == "Zelphi API"
     assert payload["version"] == "0.1.0"
     assert payload["environment"] == "test"
     datetime.fromisoformat(payload["timestamp"])
@@ -39,7 +39,7 @@ def test_v1_health_returns_ok() -> None:
     assert response.status_code == 200
     payload = response.json()
     assert payload["status"] == "ok"
-    assert payload["service"] == "DataForge API"
+    assert payload["service"] == "Zelphi API"
     assert payload["version"] == "0.1.0"
     assert payload["environment"] == "test"
 

@@ -83,9 +83,24 @@ export function AuthForm() {
     return (
       <section className="mx-auto max-w-md rounded-xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900">
         <div className="border-b border-slate-200 pb-4 dark:border-slate-800">
+          <div className="mb-3 flex items-center gap-2.5">
+            <img
+              src="/brand/zelphi-logo.png"
+              alt="Zelphi logo"
+              width={36}
+              height={36}
+              className="h-9 w-9 shrink-0 rounded-lg bg-slate-950 object-contain ring-1 ring-slate-200 dark:ring-blue-500/40"
+            />
+            <div>
+              <p className="text-sm font-semibold text-slate-900 dark:text-slate-50">Zelphi</p>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                Beyond Data. Into Intelligence.
+              </p>
+            </div>
+          </div>
           <h1 className="text-xl font-semibold text-slate-900 dark:text-slate-50">Account</h1>
           <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
-            Your DataForge session is active.
+            Your Zelphi session is active.
           </p>
         </div>
 
@@ -116,15 +131,28 @@ export function AuthForm() {
 
   return (
     <section className="mx-auto max-w-md rounded-xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-      <div className="flex items-center justify-between gap-2 border-b border-slate-200 pb-4 dark:border-slate-800">
-        <div>
-          <h1 className="text-xl font-semibold text-slate-900 dark:text-slate-50">
-            {mode === "signin" ? "Sign in to DataForge" : "Create your DataForge account"}
-          </h1>
-          <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
-            Access your private projects and analyses.
-          </p>
+      <div className="border-b border-slate-200 pb-4 dark:border-slate-800">
+        <div className="mb-3 flex items-center gap-2.5">
+          <img
+            src="/brand/zelphi-logo.png"
+            alt="Zelphi logo"
+            width={36}
+            height={36}
+            className="h-9 w-9 shrink-0 rounded-lg bg-slate-950 object-contain ring-1 ring-slate-200 dark:ring-blue-500/40"
+          />
+          <div>
+            <p className="text-sm font-semibold text-slate-900 dark:text-slate-50">Zelphi</p>
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              Beyond Data. Into Intelligence.
+            </p>
+          </div>
         </div>
+        <h1 className="text-xl font-semibold text-slate-900 dark:text-slate-50">
+          {mode === "signin" ? "Sign in to Zelphi" : "Create your Zelphi account"}
+        </h1>
+        <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
+          Access your private projects and analyses.
+        </p>
       </div>
 
       {!configured ? (

@@ -33,11 +33,11 @@ export default function HomePage() {
       <div className="space-y-8">
         <header className="border-b border-slate-200 pb-6 dark:border-slate-800">
           <div>
-            <p className="text-xs font-semibold uppercase tracking-wider text-indigo-700 dark:text-indigo-400">
-              AI Data Analysis &amp; Baseline AutoML
+            <p className="text-xs font-semibold uppercase tracking-wider text-blue-700 dark:text-blue-400">
+              Beyond Data. Into Intelligence.
             </p>
             <h1 className="mt-1 text-2xl font-semibold tracking-tight text-slate-900 dark:text-slate-50">
-              DataForge Workspace
+              Zelphi Workspace
             </h1>
             <p className="mt-2 max-w-3xl text-sm text-slate-600 dark:text-slate-400">
               Turn raw data into meaningful insights. Explore datasets, uncover patterns, prepare
@@ -61,7 +61,7 @@ export default function HomePage() {
                 Quick-Start &amp; Sample Dataset
               </h2>
               <p className="mt-1 max-w-2xl text-sm text-slate-600 dark:text-slate-400">
-                New to DataForge? Download the 40-row synthetic customer churn CSV below, create a
+                New to Zelphi? Download the 40-row synthetic customer churn CSV below, create a
                 project, and follow the guided pipeline from profiling through PDF reporting.
               </p>
             </div>

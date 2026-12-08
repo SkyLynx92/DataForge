@@ -2,6 +2,7 @@
 
 import csv
 import io
+import re
 
 from ml.reporting.builder import (
     build_deterministic_report_payload,
@@ -186,6 +187,7 @@ def test_deterministic_report_and_pdf_render_exact_stored_results() -> None:
     """Deterministic report payload and PDF include dataset ID, seed, and exact metrics."""
     versions = collect_package_versions()
     assert "python" in versions and "scikit-learn" in versions
+    assert "zelphi" in versions and "dataforge" not in versions
 
     payload = build_deterministic_report_payload(
         report_id="33333333-3333-3333-3333-333333333333",
@@ -216,11 +218,26 @@ def test_deterministic_report_and_pdf_render_exact_stored_results() -> None:
     assert pdf_bytes.startswith(b"%PDF-1.4")
     assert pdf_bytes.rstrip().endswith(b"%%EOF")
     decoded = pdf_bytes.decode("latin-1")
-    assert "AI-Assisted Executive Summary" in decoded
-    assert "openai/gpt-oss-20b" in decoded
-    assert "0.8712" in decoded
-    assert "random_seed=42" in decoded
-    assert "11111111-1111-1111-1111-111111111111" in decoded
+    extracted = "\n".join(
+        m.replace(r"\(", "(").replace(r"\)", ")").replace(r"\\", "\\")
+        for m in re.findall(r"\(((?:\\.|[^\\()])*)\) Tj", decoded)
+    )
+    assert "AI-Assisted Executive Summary" in extracted
+    assert "AI-Assisted Explanation (Grounded in Computed Results)" in extracted
+    assert "Zelphi Report" in extracted
+    assert "zelphi=" in extracted
+    assert "age vs monthly_spend: r = 0.6123" in extracted
+    assert "DataForge" not in decoded
+    assert "dataforge" not in decoded.lower()
+    assert "openai/gpt-oss-20b" not in decoded
+    assert "| Model:" not in decoded
+    assert "Source Label:" not in decoded
+    assert "Prompt Version:" not in decoded
+    assert "groq" not in decoded.lower()
+    assert "None vs None" not in extracted
+    assert "0.8712" in extracted
+    assert "random_seed=42" in extracted
+    assert "11111111-1111-1111-1111-111111111111" in extracted
 
 
 def test_csv_exporters_emit_parseable_rows_and_neutralize_formulas() -> None:
@@ -255,3 +272,62 @@ def test_csv_exporters_emit_parseable_rows_and_neutralize_formulas() -> None:
     assert len(exp_rows) == 3
     assert exp_rows[1][5] == "42"
     assert exp_rows[1][7] == "logistic_regression"
+
+
+def test_pdf_and_csv_resolve_eda_xy_correlation_keys_and_handle_missing_features() -> None:
+    """Real EDA x/y pairs render with feature names; missing pairs never render 'None vs None'."""
+    eda_xy = {
+        "total_row_count": 100,
+        "analyzed_row_count": 100,
+        "sampled": False,
+        "correlation_matrix": {
+            "top_pairs": [
+                {"x": "age", "y": "tenure_months", "correlation": 0.7245},
+                {"x": "balance", "y": None, "correlation": 0.31},
+                {"x": None, "y": None, "correlation": 0.1},
+            ],
+            "note": "Correlation measures linear association only.",
+        },
+        "box_plots": [],
+        "categorical_bars": [],
+        "scatter_plots": [],
+        "time_trends": [],
+    }
+    payload = build_deterministic_report_payload(
+        report_id="55555555-5555-5555-5555-555555555555",
+        title="",
+        report_type="eda",
+        project={"id": "p-1", "name": "Demo"},
+        dataset=_sample_dataset(),
+        eda=eda_xy,
+        executive_summary={
+            "is_ai_assisted": False,
+            "narrative": "Deterministic fallback summary.",
+            "key_points": ["Computed locally."],
+            "caveats": ["Correlation is not causation."],
+        },
+        package_versions={"python": "3.12.0", "dataforge": "0.1.0"},
+    )
+
+    decoded = render_report_pdf(payload).decode("latin-1")
+    extracted = "\n".join(
+        m.replace(r"\(", "(").replace(r"\)", ")").replace(r"\\", "\\")
+        for m in re.findall(r"\(((?:\\.|[^\\()])*)\) Tj", decoded)
+    )
+    assert "Zelphi Analysis Report" in extracted
+    assert "Zelphi Report" in extracted
+    assert "zelphi=0.1.0" in extracted
+    assert "dataforge" not in decoded.lower()
+    assert "Deterministic Fallback Summary (Computed Without AI)" in extracted
+    assert "age vs tenure_months: r = 0.7245" in extracted
+    assert "balance vs Unavailable feature: r = 0.3100" in extracted
+    assert "None vs None" not in extracted
+
+    csv_text = export_analysis_to_csv(
+        dataset_name="demo.csv",
+        profile=None,
+        eda=eda_xy,
+        section="eda",
+    )
+    assert "age vs tenure_months" in csv_text
+    assert "None vs None" not in csv_text

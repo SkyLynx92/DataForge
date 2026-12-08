@@ -1,4 +1,4 @@
-"""Pure-Python deterministic PDF 1.4 renderer for DataForge analysis and experiment reports."""
+"""Pure-Python deterministic PDF 1.4 renderer for Zelphi analysis and experiment reports."""
 
 import textwrap
 from typing import Any
@@ -108,7 +108,7 @@ class _PdfCanvas:
         total_pages = len(self._pages)
         page_streams: list[bytes] = []
         for idx, commands in enumerate(self._pages, start=1):
-            footer = _sanitize_pdf_text(f"DataForge Report  |  Page {idx} of {total_pages}")
+            footer = _sanitize_pdf_text(f"Zelphi Report  |  Page {idx} of {total_pages}")
             footer_cmd = f"BT /F1 8 Tf {_MARGIN_LEFT} 28 Td ({footer}) Tj ET"
             stream_text = "\n".join([*commands, footer_cmd]) + "\n"
             page_streams.append(stream_text.encode("latin-1", errors="replace"))
@@ -174,10 +174,10 @@ def _format_scalar(value: Any) -> str:
 
 
 def render_report_pdf(report_payload: dict[str, Any]) -> bytes:
-    """Render a deterministic DataForge report payload as PDF 1.4 bytes."""
+    """Render a deterministic Zelphi report payload as PDF 1.4 bytes."""
     canvas = _PdfCanvas()
 
-    title = str(report_payload.get("title") or "DataForge Analysis Report")
+    title = str(report_payload.get("title") or "Zelphi Analysis Report")
     project = report_payload.get("project") or {}
     dataset = report_payload.get("dataset") or {}
     versions = report_payload.get("package_versions") or {}
@@ -200,7 +200,9 @@ def render_report_pdf(report_payload: dict[str, Any]) -> bytes:
         size=10,
     )
     if isinstance(versions, dict) and versions:
-        version_line = ", ".join(f"{k}={v}" for k, v in versions.items())
+        version_line = ", ".join(
+            f"{'zelphi' if str(k).lower() == 'dataforge' else k}={v}" for k, v in versions.items()
+        )
         canvas.add_paragraph(f"Environment Versions: {version_line}", size=9)
 
     exec_summary = report_payload.get("executive_summary")
@@ -212,14 +214,12 @@ def render_report_pdf(report_payload: dict[str, Any]) -> bytes:
             else "Deterministic Executive Summary (AI Unavailable Fallback)"
         )
         canvas.add_heading(heading, size=13)
-        label = exec_summary.get("label") or heading
-        model_info = exec_summary.get("model_name") or "none"
-        prompt_ver = exec_summary.get("prompt_version") or "N/A"
-        canvas.add_paragraph(
-            f"Source Label: {label} | Model: {model_info} | Prompt Version: {prompt_ver}",
-            size=9,
-            bold=True,
+        attribution = (
+            "AI-Assisted Explanation (Grounded in Computed Results)"
+            if is_ai
+            else "Deterministic Fallback Summary (Computed Without AI)"
         )
+        canvas.add_paragraph(attribution, size=9, bold=True)
         narrative = str(exec_summary.get("narrative") or "").strip()
         if narrative:
             canvas.add_paragraph(narrative, size=10)
@@ -282,14 +282,25 @@ def render_report_pdf(report_payload: dict[str, Any]) -> bytes:
         top_corr = eda.get("top_correlations")
         if isinstance(top_corr, list) and top_corr:
             canvas.add_subheading("Top Linear Correlations (Pearson)", size=10)
+            rendered_pairs = 0
             for pair in top_corr[:10]:
                 if not isinstance(pair, dict):
                     continue
+                raw_x = pair.get("x") or pair.get("column_x") or pair.get("feature_x")
+                raw_y = pair.get("y") or pair.get("column_y") or pair.get("feature_y")
+                col_x = raw_x.strip() if isinstance(raw_x, str) and raw_x.strip() else None
+                col_y = raw_y.strip() if isinstance(raw_y, str) and raw_y.strip() else None
+                if col_x is None and col_y is None:
+                    continue
+                label_x = col_x or "Unavailable feature"
+                label_y = col_y or "Unavailable feature"
                 canvas.add_bullet(
-                    f"{pair.get('column_x')} vs {pair.get('column_y')}: "
-                    f"r = {_format_scalar(pair.get('correlation'))}",
+                    f"{label_x} vs {label_y}: r = {_format_scalar(pair.get('correlation'))}",
                     size=9,
                 )
+                rendered_pairs += 1
+            if rendered_pairs == 0:
+                canvas.add_paragraph("No valid feature correlation pairs available.", size=9)
         boxes = eda.get("box_plot_summaries")
         if isinstance(boxes, list) and boxes:
             canvas.add_subheading("Numeric Distribution Quartiles", size=10)

@@ -35,7 +35,7 @@ describe("ProjectsWorkspace", () => {
 
   it("prompts unauthenticated visitors to sign in", () => {
     renderWorkspace({ user: null, accessToken: null });
-    expect(screen.getByText(/Sign in to create and manage your DataForge/i)).toBeInTheDocument();
+    expect(screen.getByText(/Sign in to create and manage your Zelphi/i)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /Go to sign in/i })).toHaveAttribute("href", "/auth");
   });
 

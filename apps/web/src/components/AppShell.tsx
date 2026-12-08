@@ -31,16 +31,28 @@ export function AppShell({ children }: { children: ReactNode }) {
       <div className="mx-auto flex min-h-screen max-w-7xl flex-col lg:flex-row">
         <aside className="flex flex-col justify-between border-b border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900 lg:w-64 lg:shrink-0 lg:border-b-0 lg:border-r">
           <div>
-            <div className="flex items-center justify-between border-b border-slate-200 px-6 py-4 dark:border-slate-800">
-              <div>
-                <span className="text-lg font-semibold tracking-tight text-slate-900 dark:text-slate-50">
-                  DataForge
-                </span>
-                <p className="text-xs text-slate-500 dark:text-slate-400">
-                  Data Analysis &amp; AutoML
-                </p>
-              </div>
-              <span className="rounded-md bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700 dark:bg-slate-800 dark:text-slate-300">
+            <div className="flex items-center justify-between gap-2 border-b border-slate-200 px-4 py-4 dark:border-slate-800">
+              <Link
+                href="/"
+                className="flex min-w-0 items-center gap-3 rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 dark:focus-visible:outline-blue-400"
+              >
+                <img
+                  src="/brand/zelphi-logo.png"
+                  alt="Zelphi logo"
+                  width={40}
+                  height={40}
+                  className="h-10 w-10 shrink-0 rounded-lg bg-slate-950 object-contain ring-1 ring-slate-200 dark:ring-blue-500/40"
+                />
+                <div className="min-w-0">
+                  <span className="block truncate text-base font-semibold tracking-tight text-slate-900 dark:text-slate-50">
+                    Zelphi
+                  </span>
+                  <p className="truncate text-[11px] leading-tight text-slate-500 dark:text-slate-400">
+                    Beyond Data. Into Intelligence.
+                  </p>
+                </div>
+              </Link>
+              <span className="shrink-0 rounded-md bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700 dark:bg-slate-800 dark:text-slate-300">
                 v0.1.0
               </span>
             </div>
@@ -57,9 +69,9 @@ export function AppShell({ children }: { children: ReactNode }) {
                         <Link
                           href={item.href}
                           aria-current={isActive ? "page" : undefined}
-                          className={`flex items-center justify-between rounded-lg px-3 py-2 text-sm font-medium focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 dark:focus-visible:outline-indigo-400 ${
+                          className={`flex items-center justify-between rounded-lg px-3 py-2 text-sm font-medium focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 dark:focus-visible:outline-blue-400 ${
                             isActive
-                              ? "bg-slate-900 text-white dark:bg-indigo-600 dark:text-white"
+                              ? "bg-slate-900 text-white dark:bg-blue-600 dark:text-white"
                               : "text-slate-700 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
                           }`}
                         >
@@ -107,7 +119,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             ) : (
               <Link
                 href="/auth"
-                className="block rounded-lg bg-indigo-600 px-3 py-2 text-center text-xs font-medium text-white hover:bg-indigo-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 dark:bg-indigo-500 dark:hover:bg-indigo-400 dark:focus-visible:outline-indigo-400"
+                className="block rounded-lg bg-blue-600 px-3 py-2 text-center text-xs font-medium text-white hover:bg-blue-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 dark:bg-blue-600 dark:hover:bg-blue-500 dark:focus-visible:outline-blue-400"
               >
                 Sign in / Sign up
               </Link>

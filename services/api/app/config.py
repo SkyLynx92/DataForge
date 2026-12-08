@@ -8,7 +8,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
-    """Runtime settings for the DataForge API service."""
+    """Runtime settings for the Zelphi API service."""
 
     model_config = SettingsConfigDict(
         env_file=".env",
@@ -16,7 +16,7 @@ class Settings(BaseSettings):
         extra="ignore",
     )
 
-    app_name: str = "DataForge API"
+    app_name: str = "Zelphi API"
     app_version: str = "0.1.0"
     app_env: Literal["development", "test", "production"] = "development"
     cors_origins: str = "http://localhost:3000"

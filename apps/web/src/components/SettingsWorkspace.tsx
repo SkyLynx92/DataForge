@@ -20,7 +20,7 @@ export function SettingsWorkspace() {
           Settings
         </h1>
         <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
-          Customize display appearance and inspect your active DataForge session configuration.
+          Customize display appearance and inspect your active Zelphi session configuration.
         </p>
       </header>
 

@@ -8,9 +8,12 @@ import { THEME_INIT_SCRIPT } from "@/lib/theme";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "DataForge — AI Data Analysis & AutoML Platform",
-  description:
-    "Reproducible tabular data profiling, EDA, baseline machine learning, and grounded explanations.",
+  title: "Zelphi — Beyond Data. Into Intelligence.",
+  description: "AI-Powered Data Analysis & Machine Learning Platform.",
+  icons: {
+    icon: "/brand/zelphi-logo.png",
+    apple: "/brand/zelphi-logo.png",
+  },
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {

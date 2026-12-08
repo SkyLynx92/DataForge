@@ -270,7 +270,7 @@ export function ReportsWorkspace({
     setErrorMessage(null);
     try {
       const blob = await downloadReportPdf(accessToken, report.id);
-      const safeName = report.title.replace(/[^A-Za-z0-9._-]+/g, "_") || "dataforge_report";
+      const safeName = report.title.replace(/[^A-Za-z0-9._-]+/g, "_") || "zelphi_report";
       triggerBlobDownload(blob, `${safeName}.pdf`);
     } catch (error) {
       setErrorMessage(error instanceof Error ? error.message : "Failed to download PDF.");

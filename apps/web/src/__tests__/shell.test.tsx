@@ -13,7 +13,7 @@ const MOCK_USER = {
   email: "alice@example.com",
 } as User;
 
-describe("DataForge shell", () => {
+describe("Zelphi shell", () => {
   afterEach(() => {
     vi.restoreAllMocks();
     vi.unstubAllEnvs();
@@ -29,6 +29,13 @@ describe("DataForge shell", () => {
     );
 
     const nav = screen.getByRole("navigation", { name: "Main navigation" });
+    expect(screen.getByRole("img", { name: "Zelphi logo" })).toHaveAttribute(
+      "src",
+      "/brand/zelphi-logo.png",
+    );
+    expect(screen.getByText("Zelphi")).toBeInTheDocument();
+    expect(screen.getByText("Beyond Data. Into Intelligence.")).toBeInTheDocument();
+    expect(screen.queryByText(/DataForge/i)).not.toBeInTheDocument();
     for (const label of ["Overview", "Projects", "Datasets", "Experiments", "Reports", "Settings"]) {
       expect(nav).toHaveTextContent(label);
     }
@@ -43,7 +50,7 @@ describe("DataForge shell", () => {
       new Response(
         JSON.stringify({
           status: "ok",
-          service: "DataForge API",
+          service: "Zelphi API",
           version: "0.1.0",
           environment: "test",
           timestamp: "2026-12-03T18:00:00Z",
@@ -58,7 +65,7 @@ describe("DataForge shell", () => {
     await waitFor(() => {
       expect(screen.getByText("Connected")).toBeInTheDocument();
     });
-    expect(screen.getByText("DataForge API")).toBeInTheDocument();
+    expect(screen.getByText("Zelphi API")).toBeInTheDocument();
     expect(screen.getByText("0.1.0")).toBeInTheDocument();
   });
 
@@ -71,7 +78,7 @@ describe("DataForge shell", () => {
         new Response(
           JSON.stringify({
             status: "ok",
-            service: "DataForge API",
+            service: "Zelphi API",
             version: "0.1.0",
             environment: "test",
             timestamp: "2026-12-08T10:00:00Z",
@@ -83,11 +90,11 @@ describe("DataForge shell", () => {
     render(<ApiStatusCard />);
 
     await waitFor(() => {
-      expect(screen.getByText("Unable to connect to DataForge")).toBeInTheDocument();
+      expect(screen.getByText("Unable to connect to Zelphi")).toBeInTheDocument();
     });
     expect(
       screen.getByText(
-        "We're having trouble connecting to the DataForge service right now. Please try again in a moment.",
+        "We're having trouble connecting to the Zelphi service right now. Please try again in a moment.",
       ),
     ).toBeInTheDocument();
     expect(screen.queryByText(/Backend unreachable/i)).not.toBeInTheDocument();
@@ -117,10 +124,10 @@ describe("DataForge shell", () => {
     render(<ApiStatusCard />);
 
     await waitFor(() => {
-      expect(screen.getByText("Unable to connect to DataForge")).toBeInTheDocument();
+      expect(screen.getByText("Unable to connect to Zelphi")).toBeInTheDocument();
     });
     expect(
-      screen.getByText("DataForge is temporarily unavailable. Please try again shortly."),
+      screen.getByText("Zelphi is temporarily unavailable. Please try again shortly."),
     ).toBeInTheDocument();
     expect(screen.queryByText("Connected")).not.toBeInTheDocument();
   });
@@ -130,7 +137,7 @@ describe("DataForge shell", () => {
       new Response(
         JSON.stringify({
           status: "ok",
-          service: "DataForge API",
+          service: "Zelphi API",
           version: "0.1.0",
           environment: "test",
           timestamp: "2026-12-05T10:00:00Z",
@@ -145,7 +152,12 @@ describe("DataForge shell", () => {
       </AuthProvider>,
     );
 
-    expect(screen.getByText("DataForge Workspace")).toBeInTheDocument();
+    expect(screen.getByText("Zelphi Workspace")).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: "Zelphi logo" })).toHaveAttribute(
+      "src",
+      "/brand/zelphi-logo.png",
+    );
+    expect(screen.queryByText(/DataForge/i)).not.toBeInTheDocument();
     expect(
       screen.getByText(
         "Turn raw data into meaningful insights. Explore datasets, uncover patterns, prepare your data, and build machine learning models through one unified workspace.",
@@ -208,7 +220,7 @@ describe("DataForge shell", () => {
       new Response(
         JSON.stringify({
           status: "ok",
-          service: "DataForge API",
+          service: "Zelphi API",
           version: "0.1.0",
           environment: "test",
           timestamp: "2026-12-08T10:00:00Z",
@@ -249,9 +261,17 @@ describe("DataForge shell", () => {
     );
 
     const nav = screen.getByRole("navigation", { name: "Main navigation" });
+    expect(screen.getByRole("img", { name: "Zelphi logo" })).toHaveAttribute(
+      "src",
+      "/brand/zelphi-logo.png",
+    );
+    expect(screen.getByText("Zelphi")).toBeInTheDocument();
+    expect(screen.getByText("Beyond Data. Into Intelligence.")).toBeInTheDocument();
+    expect(screen.queryByText(/DataForge/i)).not.toBeInTheDocument();
     for (const label of ["Overview", "Projects", "Datasets", "Experiments", "Reports", "Settings"]) {
       expect(nav).toHaveTextContent(label);
     }
     expect(screen.getByRole("heading", { name: /Reports & Exports/i })).toBeInTheDocument();
+    expect(screen.queryByText(/DataForge/i)).not.toBeInTheDocument();
   });
 });

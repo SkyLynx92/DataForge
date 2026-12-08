@@ -118,7 +118,7 @@ function renderSettings() {
   );
 }
 
-describe("DataForge Theme System (Light / Dark / System)", () => {
+describe("Zelphi Theme System (Light / Dark / System)", () => {
   beforeEach(() => {
     installLocalStorageMock();
     document.documentElement.classList.remove("dark");
@@ -265,7 +265,8 @@ describe("DataForge Theme System (Light / Dark / System)", () => {
     expect(document.documentElement.classList.contains("dark")).toBe(true);
 
     fireEvent.click(screen.getByRole("button", { name: "Navigate to Auth" }));
-    expect(screen.getByRole("heading", { name: /Sign in to DataForge/i })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: /Sign in to Zelphi/i })).toBeInTheDocument();
+    expect(screen.getAllByRole("img", { name: "Zelphi logo" }).length).toBeGreaterThanOrEqual(2);
     expect(document.documentElement.classList.contains("dark")).toBe(true);
     expect(document.documentElement.style.colorScheme).toBe("dark");
 

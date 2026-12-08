@@ -143,7 +143,7 @@ export function ProjectsWorkspace() {
       <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900">
         <h1 className="text-xl font-semibold text-slate-900 dark:text-slate-50">Projects</h1>
         <p className="mt-2 text-sm text-slate-600 dark:text-slate-400">
-          Sign in to create and manage your DataForge analysis projects.
+          Sign in to create and manage your Zelphi analysis projects.
         </p>
         <Link
           href="/auth"

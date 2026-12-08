@@ -1,6 +1,6 @@
-# DataForge Deployment & Operations Guide
+# Zelphi Deployment & Operations Guide
 
-DataForge uses a three-part production topology:
+Zelphi uses a three-part production topology:
 
 1. **Supabase** — PostgreSQL with Row Level Security (RLS), Supabase Auth, and private Storage buckets (`datasets`, `dataforge-artifacts`).
 2. **Render (or any Docker host)** — FastAPI backend + in-process background worker (`Dockerfile`, `render.yaml`).

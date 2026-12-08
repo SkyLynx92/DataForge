@@ -30,7 +30,7 @@ _DEFAULT_CAVEATS = [
 ]
 
 _SYSTEM_PROMPT = (
-    "You are DataForge's grounded data-science assistant. Explain ONLY the supplied JSON summary "
+    "You are Zelphi's grounded data-science assistant. Explain ONLY the supplied JSON summary "
     "of deterministic Python outputs.\n"
     "Strict rules:\n"
     "1. Use ONLY the computed facts, column names, counts, and metrics provided in the JSON.\n"
@@ -116,15 +116,23 @@ def build_deterministic_fallback_explanation(
     eda = grounded_summary.get("eda")
     if isinstance(eda, dict):
         top_corr = eda.get("top_correlations") or []
-        if top_corr and isinstance(top_corr[0], dict):
-            top = top_corr[0]
+        top = top_corr[0] if top_corr and isinstance(top_corr[0], dict) else None
+        col_x = (top.get("x") or top.get("column_x")) if top else None
+        col_y = (top.get("y") or top.get("column_y")) if top else None
+        if (
+            top is not None
+            and isinstance(col_x, str)
+            and col_x.strip()
+            and isinstance(col_y, str)
+            and col_y.strip()
+        ):
             key_points.append(
-                f"Strongest linear correlation: {top.get('column_x')} vs {top.get('column_y')} "
+                f"Strongest linear correlation: {col_x.strip()} vs {col_y.strip()} "
                 f"(r={top.get('correlation')})."
             )
             narrative_parts.append(
                 f"EDA analyzed {eda.get('analyzed_row_count')} of {eda.get('total_row_count')} "
-                f"rows; top linear correlation is {top.get('column_x')} vs {top.get('column_y')} "
+                f"rows; top linear correlation is {col_x.strip()} vs {col_y.strip()} "
                 f"(r={top.get('correlation')})."
             )
         else:

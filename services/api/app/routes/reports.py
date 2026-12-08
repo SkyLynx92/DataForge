@@ -271,7 +271,7 @@ def _build_report_pdf_response(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail="Stored report PDF is missing or corrupted.",
         )
-    filename = f"{_safe_filename(report.title, 'dataforge_report')}.pdf"
+    filename = f"{_safe_filename(report.title, 'zelphi_report')}.pdf"
     return Response(
         content=pdf_bytes,
         media_type="application/pdf",

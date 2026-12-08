@@ -3,6 +3,7 @@
 import csv
 import io
 import json
+import re
 from datetime import UTC, datetime
 from typing import Any, cast
 from uuid import UUID, uuid4
@@ -428,9 +429,23 @@ def test_reports_exports_security_warning_and_cross_user_isolation() -> None:
     assert dl_resp.headers["content-disposition"].startswith("attachment;")
     assert dl_resp.content.startswith(b"%PDF-1.4")
     pdf_text = dl_resp.content.decode("latin-1")
-    assert dataset_id in pdf_text
-    assert "random_seed=42" in pdf_text
-    assert "AI-Assisted Executive Summary" in pdf_text
+    extracted_pdf = "\n".join(
+        m.replace(r"\(", "(").replace(r"\)", ")").replace(r"\\", "\\")
+        for m in re.findall(r"\(((?:\\.|[^\\()])*)\) Tj", pdf_text)
+    )
+    assert dataset_id in extracted_pdf
+    assert "random_seed=42" in extracted_pdf
+    assert "AI-Assisted Executive Summary" in extracted_pdf
+    assert "AI-Assisted Explanation (Grounded in Computed Results)" in extracted_pdf
+    assert "Zelphi Report" in extracted_pdf
+    assert "zelphi=" in extracted_pdf
+    assert "age vs income:" in extracted_pdf
+    assert "dataforge" not in pdf_text.lower()
+    assert "openai/gpt-oss-20b" not in pdf_text
+    assert "| Model:" not in pdf_text
+    assert "Source Label:" not in pdf_text
+    assert "Prompt Version:" not in pdf_text
+    assert "None vs None" not in extracted_pdf
 
     preview_resp = client.get(f"/api/v1/reports/{report_id}/preview", headers=headers_a)
     assert preview_resp.status_code == 200

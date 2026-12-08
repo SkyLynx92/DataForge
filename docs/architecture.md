@@ -1,7 +1,7 @@
-# DataForge Architecture (Milestones 0–7)
+# Zelphi Architecture (Milestones 0–7)
 
 ## Overview
-DataForge is a web-first data science and baseline AutoML workspace built as a monorepo with clear boundaries between the UI, API orchestration, background compute, and data storage.
+Zelphi is a web-first data science and baseline AutoML workspace built as a monorepo with clear boundaries between the UI, API orchestration, background compute, and data storage.
 
 ## Monorepo Layout
 - `apps/web/` — Next.js + TypeScript frontend (`/` overview, `/auth` sign-in/sign-up, `/projects` & `/projects/[projectId]` project workspace, `/datasets` & `/datasets/[datasetId]` preview, schema overrides, profiling dashboard, Recharts EDA workspace, Cleaning & Preprocessing workspace, Model Lab, AI insights, and `/reports` report builder & export workspace).

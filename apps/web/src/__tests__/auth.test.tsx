@@ -39,12 +39,16 @@ describe("AuthForm", () => {
   it("toggles between Sign in and Sign up modes", () => {
     renderWithAuth();
 
-    expect(screen.getByRole("heading", { name: /Sign in to DataForge/i })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: /Sign in to Zelphi/i })).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: "Zelphi logo" })).toHaveAttribute(
+      "src",
+      "/brand/zelphi-logo.png",
+    );
     expect(screen.queryByLabelText(/Display name/i)).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("tab", { name: "Sign up" }));
     expect(
-      screen.getByRole("heading", { name: /Create your DataForge account/i }),
+      screen.getByRole("heading", { name: /Create your Zelphi account/i }),
     ).toBeInTheDocument();
     expect(screen.getByLabelText(/Display name/i)).toBeInTheDocument();
   });
@@ -74,6 +78,10 @@ describe("AuthForm", () => {
     renderWithAuth({ user: MOCK_USER, accessToken: "jwt-alice" });
 
     expect(screen.getByRole("heading", { name: "Account" })).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: "Zelphi logo" })).toHaveAttribute(
+      "src",
+      "/brand/zelphi-logo.png",
+    );
     expect(screen.getByText("alice@example.com")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Return to Workspace" })).toHaveAttribute("href", "/");
     expect(screen.getByRole("button", { name: "Sign out" })).toBeInTheDocument();
@@ -111,6 +119,9 @@ describe("AuthForm", () => {
     render(<StatefulAuthHarness />);
 
     expect(screen.getByRole("heading", { name: "Account" })).toBeInTheDocument();
+    for (const logo of screen.getAllByRole("img", { name: "Zelphi logo" })) {
+      expect(logo).toHaveAttribute("src", "/brand/zelphi-logo.png");
+    }
     expect(screen.getAllByText("alice@example.com").length).toBeGreaterThanOrEqual(1);
     expect(screen.getByRole("link", { name: "Return to Workspace" })).toHaveAttribute("href", "/");
 
@@ -118,7 +129,7 @@ describe("AuthForm", () => {
     fireEvent.click(signOutButtons[signOutButtons.length - 1]!);
 
     await waitFor(() => {
-      expect(screen.getByRole("heading", { name: /Sign in to DataForge/i })).toBeInTheDocument();
+      expect(screen.getByRole("heading", { name: /Sign in to Zelphi/i })).toBeInTheDocument();
     });
     expect(signOutSpy).toHaveBeenCalledTimes(1);
     expect(screen.getByLabelText(/^Email$/i)).toBeInTheDocument();

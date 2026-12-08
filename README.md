@@ -1,6 +1,8 @@
-# DataForge — AI Data Analysis & Baseline AutoML Platform
+# Zelphi — AI-Powered Data Analysis & Machine Learning Platform
 
-DataForge is a web-first data science and baseline AutoML workspace that turns uploaded tabular datasets (`.csv` and `.xlsx`) into reproducible, inspectable data profiling, exploratory data analysis (EDA), leak-free scikit-learn preprocessing, baseline model comparison, grounded Groq AI explanations, and deterministic PDF/CSV/JSON/model exports.
+> **Beyond Data. Into Intelligence.**
+
+Zelphi is a web-first data science and baseline AutoML workspace that turns uploaded tabular datasets (`.csv` and `.xlsx`) into reproducible, inspectable data profiling, exploratory data analysis (EDA), leak-free scikit-learn preprocessing, baseline model comparison, grounded Groq AI explanations, and deterministic PDF/CSV/JSON/model exports.
 
 - **Specification:** [`docs/DATAFORGE_DESIGN.md`](docs/DATAFORGE_DESIGN.md) *(historical baseline spec originally written for Gemini; Milestone 7 migrated server-side AI explanations to Groq with a provider abstraction)*
 - **Architecture Notes:** [`docs/architecture.md`](docs/architecture.md)
@@ -139,7 +141,7 @@ See [`docs/deployment.md`](docs/deployment.md) for step-by-step instructions cov
 ## Screenshots (Portfolio Placeholders)
 
 Add captured UI screenshots under `docs/screenshots/` before final portfolio publication:
-- `docs/screenshots/overview-dashboard.png` — DataForge Overview & quick-start walkthrough
+- `docs/screenshots/overview-dashboard.png` — Zelphi Overview & quick-start walkthrough
 - `docs/screenshots/eda-workspace.png` — Profiling & Recharts EDA charts
 - `docs/screenshots/model-lab.png` — Baseline comparison, confusion matrix & AI interpretation
 - `docs/screenshots/reports-export.png` — Deterministic PDF report builder & export controls

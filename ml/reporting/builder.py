@@ -45,12 +45,34 @@ def collect_package_versions() -> dict[str, str]:
     """Return runtime Python and core ML/API package versions for reproducibility."""
     return {
         "python": platform.python_version(),
-        "dataforge": _pkg_version("dataforge"),
+        "zelphi": _pkg_version("dataforge"),
         "pandas": _pkg_version("pandas"),
         "numpy": _pkg_version("numpy"),
         "scikit-learn": _pkg_version("scikit-learn"),
         "fastapi": _pkg_version("fastapi"),
     }
+
+
+def _clean_feature_name(value: Any) -> str | None:
+    if isinstance(value, str):
+        cleaned = value.strip()
+        return cleaned if cleaned else None
+    return None
+
+
+def _extract_correlation_features(pair: dict[str, Any]) -> tuple[str | None, str | None]:
+    """Resolve feature pair names across EDA (x/y) and summary (column_x/column_y) schemas."""
+    col_x = (
+        _clean_feature_name(pair.get("x"))
+        or _clean_feature_name(pair.get("column_x"))
+        or _clean_feature_name(pair.get("feature_x"))
+    )
+    col_y = (
+        _clean_feature_name(pair.get("y"))
+        or _clean_feature_name(pair.get("column_y"))
+        or _clean_feature_name(pair.get("feature_y"))
+    )
+    return col_x, col_y
 
 
 def _compact_profile_summary(
@@ -131,14 +153,31 @@ def _compact_eda_summary(
 
     corr = _as_dict(eda.get("correlation_matrix"))
     raw_pairs = _as_list(corr.get("top_pairs"))
-    top_pairs = [
-        pair
-        for pair in raw_pairs
-        if isinstance(pair, dict)
-        and (
-            not focus_set or pair.get("column_x") in focus_set or pair.get("column_y") in focus_set
+    top_pairs: list[dict[str, Any]] = []
+    for pair in raw_pairs:
+        if not isinstance(pair, dict):
+            continue
+        col_x, col_y = _extract_correlation_features(pair)
+        if col_x is None and col_y is None:
+            continue
+        if focus_set and col_x not in focus_set and col_y not in focus_set:
+            continue
+        corr_val = pair.get("correlation")
+        abs_corr = pair.get("abs_correlation")
+        if abs_corr is None and isinstance(corr_val, (int, float)):
+            abs_corr = abs(float(corr_val))
+        top_pairs.append(
+            {
+                "x": col_x,
+                "y": col_y,
+                "column_x": col_x,
+                "column_y": col_y,
+                "correlation": corr_val,
+                "abs_correlation": abs_corr,
+            }
         )
-    ][:_MAX_CORRELATION_PAIRS]
+        if len(top_pairs) >= _MAX_CORRELATION_PAIRS:
+            break
 
     raw_boxes = _as_list(eda.get("box_plots"))
     box_summaries: list[dict[str, Any]] = []
@@ -434,11 +473,16 @@ def export_analysis_to_csv(
         for pair in pairs:
             if not isinstance(pair, dict):
                 continue
+            col_x, col_y = _extract_correlation_features(pair)
+            if col_x is None and col_y is None:
+                continue
             writer.writerow(
                 [
                     "eda_correlation",
                     _safe_csv_cell(dataset_name),
-                    _safe_csv_cell(f"{pair.get('column_x')} vs {pair.get('column_y')}"),
+                    _safe_csv_cell(
+                        f"{col_x or 'Unavailable feature'} vs {col_y or 'Unavailable feature'}"
+                    ),
                     "pearson_r",
                     _safe_csv_cell(pair.get("correlation")),
                     _safe_csv_cell(pair.get("abs_correlation")),
