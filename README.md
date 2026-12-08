@@ -4,7 +4,6 @@
 
 Zelphi is a web-first data science and baseline AutoML workspace that turns uploaded tabular datasets (`.csv` and `.xlsx`) into reproducible, inspectable data profiling, exploratory data analysis (EDA), leak-free scikit-learn preprocessing, baseline model comparison, grounded Groq AI explanations, and deterministic PDF/CSV/JSON/model exports.
 
-- **Specification:** [`docs/DATAFORGE_DESIGN.md`](docs/DATAFORGE_DESIGN.md) *(historical baseline spec originally written for Gemini; Milestone 7 migrated server-side AI explanations to Groq with a provider abstraction)*
 - **Architecture Notes:** [`docs/architecture.md`](docs/architecture.md)
 - **Deployment Guide:** [`docs/deployment.md`](docs/deployment.md)
 
@@ -54,7 +53,7 @@ Zelphi is a web-first data science and baseline AutoML workspace that turns uplo
 ## Repository Structure
 
 ```text
-DataForge/
+Zelphi/
 ├── apps/web/                     # Next.js + TypeScript frontend, vercel.json, .env.example
 ├── services/
 │   ├── api/                      # FastAPI routes, repositories, rate limiter, AI service, tests
@@ -64,7 +63,7 @@ DataForge/
 ├── tests/
 │   ├── integration/              # Live Supabase RLS & storage integration tests
 │   └── e2e/                      # Hermetic & live end-to-end Milestone 0–6 workflow tests
-├── docs/                         # DATAFORGE_DESIGN.md, architecture.md, deployment.md
+├── docs/                         # architecture.md, deployment.md
 ├── Dockerfile & render.yaml      # Production backend container & Render Blueprint
 ├── .github/workflows/ci.yml      # Backend and frontend CI checks
 ├── .env.example                  # Root environment variable template (no secrets)
