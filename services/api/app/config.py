@@ -43,7 +43,10 @@ class Settings(BaseSettings):
     rate_limit_compute_per_minute: int = Field(default=20, ge=1, le=1000)
     rate_limit_explain_per_minute: int = Field(default=20, ge=1, le=1000)
     rate_limit_report_per_minute: int = Field(default=15, ge=1, le=1000)
+    rate_limit_read_heavy_per_minute: int = Field(default=60, ge=1, le=2000)
     rate_limit_public_per_minute: int = Field(default=120, ge=1, le=5000)
+    rate_limit_max_keys: int = Field(default=10_000, ge=100, le=1_000_000)
+    trusted_proxy_hops: int = Field(default=0, ge=0, le=10)
 
     supabase_url: str = ""
     supabase_anon_key: str = ""

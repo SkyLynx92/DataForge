@@ -1,16 +1,28 @@
 """Security hardening tests: pluggable rate limiting, security headers, CORS, and prod docs."""
 
+import time
+from concurrent.futures import ThreadPoolExecutor
+
+from fastapi import Request
 from fastapi.testclient import TestClient
 
 from services.api.app.config import DEFAULT_CORS_ORIGINS, Settings
 from services.api.app.main import create_app
-from services.api.app.rate_limit import RateLimitDecision
+from services.api.app.rate_limit import (
+    InMemorySlidingWindowRateLimiter,
+    RateLimitDecision,
+    _client_ip_key,
+)
+from services.api.tests.test_analysis_api import InMemoryAnalysisJobRepository
 from services.api.tests.test_datasets_api import (
     InMemoryDatasetRepository,
     InMemoryDatasetStorage,
     InMemoryProjectRepository,
     StubTokenVerifier,
 )
+from services.api.tests.test_experiments_api import InMemoryExperimentRepository
+from services.api.tests.test_explanations_and_reports_api import InMemoryReportRepository
+from services.worker.jobs import InlineJobRunner
 
 
 class CountingCustomRateLimiter:
@@ -228,3 +240,276 @@ def test_per_user_and_public_rate_limiting_and_custom_backend() -> None:
     assert custom_blocked.headers["Retry-After"] == "30"
     assert len(custom_limiter.calls) == 1
     assert custom_limiter.calls[0][0].endswith(":upload")
+
+
+def _build_request(*, client_host: str | None, xff: str | None = None) -> Request:
+    headers: list[tuple[bytes, bytes]] = []
+    if xff is not None:
+        headers.append((b"x-forwarded-for", xff.encode("latin-1")))
+    scope = {
+        "type": "http",
+        "method": "GET",
+        "path": "/health",
+        "headers": headers,
+        "client": (client_host, 12345) if client_host is not None else None,
+    }
+    return Request(scope)
+
+
+def test_public_rate_limit_resists_xff_spoofing_and_honors_trusted_proxy_hops() -> None:
+    """Verify rightmost trusted proxy hop extraction blocks leftmost XFF spoofing."""
+    assert (
+        _client_ip_key(
+            _build_request(client_host="10.0.0.2", xff="1.2.3.4, 203.0.113.9"),
+            trusted_proxy_hops=1,
+        )
+        == "203.0.113.9"
+    )
+    assert (
+        _client_ip_key(
+            _build_request(client_host="10.0.0.2", xff="1.2.3.4, 198.51.100.7, 10.0.0.1"),
+            trusted_proxy_hops=2,
+        )
+        == "198.51.100.7"
+    )
+    assert (
+        _client_ip_key(
+            _build_request(client_host="192.0.2.50", xff="1.2.3.4, 203.0.113.9"),
+            trusted_proxy_hops=0,
+        )
+        == "192.0.2.50"
+    )
+    assert (
+        _client_ip_key(
+            _build_request(client_host="192.0.2.51", xff="   "),
+            trusted_proxy_hops=1,
+        )
+        == "192.0.2.51"
+    )
+    assert (
+        _client_ip_key(
+            _build_request(client_host=None, xff=None),
+            trusted_proxy_hops=0,
+        )
+        == "unknown"
+    )
+    assert (
+        _client_ip_key(
+            _build_request(client_host=None, xff=None),
+            trusted_proxy_hops=1,
+        )
+        == "unknown"
+    )
+    assert (
+        _client_ip_key(
+            _build_request(client_host="10.0.0.2", xff="198.51.100.7"),
+            trusted_proxy_hops=2,
+        )
+        == "198.51.100.7"
+    )
+
+    # Default trusted_proxy_hops=0 ignores spoofed X-Forwarded-For headers when directly exposed
+    direct_client = TestClient(
+        create_app(
+            Settings(
+                _env_file=None,
+                app_env="production",
+                rate_limit_enabled=True,
+                rate_limit_window_seconds=60,
+                rate_limit_public_per_minute=2,
+            )
+        )
+    )
+    assert (
+        direct_client.get("/health", headers={"X-Forwarded-For": "198.51.100.1"}).status_code == 200
+    )
+    assert (
+        direct_client.get("/health", headers={"X-Forwarded-For": "198.51.100.2"}).status_code == 200
+    )
+    direct_blocked = direct_client.get("/health", headers={"X-Forwarded-For": "198.51.100.3"})
+    assert direct_blocked.status_code == 429
+
+    client = TestClient(
+        create_app(
+            Settings(
+                _env_file=None,
+                app_env="production",
+                rate_limit_enabled=True,
+                rate_limit_window_seconds=60,
+                rate_limit_public_per_minute=2,
+                trusted_proxy_hops=1,
+            )
+        )
+    )
+    for spoofed in ("198.51.100.1", "198.51.100.2"):
+        resp = client.get("/health", headers={"X-Forwarded-For": f"{spoofed}, 203.0.113.42"})
+        assert resp.status_code == 200
+
+    blocked = client.get("/health", headers={"X-Forwarded-For": "198.51.100.3, 203.0.113.42"})
+    assert blocked.status_code == 429
+    assert blocked.json()["code"] == "HTTP_429"
+
+
+def test_in_memory_rate_limiter_bounds_memory_evicts_expired_and_is_thread_safe() -> None:
+    """Verify bounded key capacity, expired-key eviction, and concurrent accuracy."""
+    limiter = InMemorySlidingWindowRateLimiter(max_keys=5, sweep_interval=10)
+    for idx in range(20):
+        decision = limiter.check_and_increment(f"flood:{idx}", limit=5, window_seconds=60)
+        assert decision.allowed is True
+    assert limiter.active_key_count <= 5
+
+    expiring_limiter = InMemorySlidingWindowRateLimiter(max_keys=10, sweep_interval=2)
+    assert (
+        expiring_limiter.check_and_increment("short:1", limit=1, window_seconds=1).allowed is True
+    )
+    assert (
+        expiring_limiter.check_and_increment("short:2", limit=1, window_seconds=1).allowed is True
+    )
+    time.sleep(1.05)
+    assert (
+        expiring_limiter.check_and_increment("short:3", limit=1, window_seconds=60).allowed is True
+    )
+    assert (
+        expiring_limiter.check_and_increment("short:4", limit=1, window_seconds=60).allowed is True
+    )
+    assert expiring_limiter.active_key_count == 2
+
+    concurrent_limiter = InMemorySlidingWindowRateLimiter(max_keys=100)
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        decisions = list(
+            pool.map(
+                lambda _: concurrent_limiter.check_and_increment(
+                    "shared:user", limit=5, window_seconds=60
+                ),
+                range(20),
+            )
+        )
+    assert sum(1 for d in decisions if d.allowed) == 5
+    assert sum(1 for d in decisions if not d.allowed) == 15
+
+    # Public-IP flood must not evict an active authenticated user bucket
+    protected_limiter = InMemorySlidingWindowRateLimiter(max_keys=5, sweep_interval=100)
+    assert protected_limiter.check_and_increment(
+        "user:u1:upload", limit=2, window_seconds=60
+    ).allowed
+    assert protected_limiter.check_and_increment(
+        "user:u1:upload", limit=2, window_seconds=60
+    ).allowed
+    assert not protected_limiter.check_and_increment(
+        "user:u1:upload", limit=2, window_seconds=60
+    ).allowed
+    for idx in range(20):
+        assert protected_limiter.check_and_increment(
+            f"public:203.0.113.{idx}", limit=5, window_seconds=60
+        ).allowed
+    assert protected_limiter.active_key_count <= 5
+    assert not protected_limiter.check_and_increment(
+        "user:u1:upload", limit=2, window_seconds=60
+    ).allowed
+
+    # If all slots hold active user buckets, new public IP fails closed without eviction
+    full_user_limiter = InMemorySlidingWindowRateLimiter(max_keys=3, sweep_interval=100)
+    for idx in range(3):
+        assert full_user_limiter.check_and_increment(
+            f"user:u{idx}:upload", limit=1, window_seconds=60
+        ).allowed
+    pub_denied = full_user_limiter.check_and_increment(
+        "public:198.51.100.9", limit=5, window_seconds=60
+    )
+    assert not pub_denied.allowed
+    assert full_user_limiter.active_key_count == 3
+    for idx in range(3):
+        assert not full_user_limiter.check_and_increment(
+            f"user:u{idx}:upload", limit=1, window_seconds=60
+        ).allowed
+
+
+def test_expensive_read_and_inspect_endpoints_enforce_rate_limits() -> None:
+    """Verify every newly rate-limited preview, inspect, and export route enforces HTTP 429."""
+    settings = Settings(
+        _env_file=None,
+        app_env="test",
+        rate_limit_enabled=True,
+        rate_limit_window_seconds=60,
+        rate_limit_read_heavy_per_minute=2,
+        rate_limit_compute_per_minute=3,
+        rate_limit_report_per_minute=5,
+        rate_limit_upload_per_minute=5,
+    )
+    app = create_app(settings)
+    app.state.token_verifier = StubTokenVerifier()
+    app.state.project_repository = InMemoryProjectRepository()
+    app.state.dataset_repository = InMemoryDatasetRepository()
+    app.state.dataset_storage = InMemoryDatasetStorage()
+    app.state.artifact_storage = InMemoryDatasetStorage()
+    app.state.analysis_job_repository = InMemoryAnalysisJobRepository()
+    app.state.experiment_repository = InMemoryExperimentRepository()
+    app.state.report_repository = InMemoryReportRepository()
+    app.state.job_runner = InlineJobRunner()
+    client = TestClient(app)
+
+    headers = {"Authorization": "Bearer token-user-a"}
+    proj_id = client.post("/api/v1/projects", headers=headers, json={"name": "RL Read"}).json()[
+        "id"
+    ]
+    rows = "\n".join(f"{i},{i * 2},{'yes' if i % 2 == 0 else 'no'}" for i in range(1, 21))
+    csv_bytes = f"x,y,label\n{rows}\n".encode()
+    dataset_id = client.post(
+        f"/api/v1/projects/{proj_id}/datasets",
+        headers=headers,
+        files={"file": ("sample.csv", csv_bytes, "text/csv")},
+    ).json()["id"]
+
+    # Run profiling (compute #1) and a quick training experiment (compute #2)
+    assert client.post(f"/api/v1/datasets/{dataset_id}/profile", headers=headers).status_code == 202
+    exp_resp = client.post(
+        f"/api/v1/datasets/{dataset_id}/experiments",
+        headers=headers,
+        json={
+            "name": "RL Exp",
+            "task_type": "classification",
+            "target_column": "label",
+            "models": ["dummy_classifier"],
+        },
+    )
+    assert exp_resp.status_code == 202
+    experiment_id = exp_resp.json()["id"]
+
+    report_resp = client.post(
+        f"/api/v1/projects/{proj_id}/reports",
+        headers=headers,
+        json={"dataset_id": dataset_id, "report_type": "profile_eda", "include_ai_summary": False},
+    )
+    assert report_resp.status_code == 201
+    report_id = report_resp.json()["id"]
+
+    # Exhaust read_heavy quota (2 calls), then verify EVERY read_heavy route returns 429
+    assert client.get(f"/api/v1/datasets/{dataset_id}/preview", headers=headers).status_code == 200
+    assert client.get(f"/api/v1/reports/{report_id}/download", headers=headers).status_code == 200
+
+    for path in (
+        f"/api/v1/datasets/{dataset_id}/preview",
+        f"/api/v1/reports/{report_id}/preview",
+        f"/api/v1/reports/{report_id}/download",
+        f"/api/v1/datasets/{dataset_id}/exports/analysis?format=json",
+        f"/api/v1/experiments/{experiment_id}/exports/metrics?format=json",
+        f"/api/v1/experiments/{experiment_id}/exports/model?acknowledge_security_warning=true",
+    ):
+        limited = client.get(path, headers=headers)
+        assert limited.status_code == 429, f"Expected 429 for {path}, got {limited.status_code}"
+        assert int(limited.headers["Retry-After"]) >= 1
+
+    # target-inspect uses compute bucket (#3 passes, #4 returns 429)
+    inspect_ok = client.post(
+        f"/api/v1/datasets/{dataset_id}/target-inspect",
+        headers=headers,
+        json={"target_column": "label"},
+    )
+    assert inspect_ok.status_code == 200
+    inspect_limited = client.post(
+        f"/api/v1/datasets/{dataset_id}/target-inspect",
+        headers=headers,
+        json={"target_column": "label"},
+    )
+    assert inspect_limited.status_code == 429
+    assert int(inspect_limited.headers["Retry-After"]) >= 1

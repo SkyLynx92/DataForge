@@ -47,6 +47,7 @@ def inspect_dataset_target(
     storage: DatasetStorageDep,
 ) -> TargetInspectResponse:
     """Inspect candidate target suitability, suggested task type, and leakage risks."""
+    enforce_user_rate_limit(request, user, bucket="compute")
     dataset = dataset_repo.get_for_user(user, dataset_id)
     if dataset is None:
         raise HTTPException(

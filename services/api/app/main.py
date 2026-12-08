@@ -85,7 +85,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         openapi_url=None if is_production else "/openapi.json",
     )
     application.state.settings = resolved_settings
-    application.state.rate_limiter = InMemorySlidingWindowRateLimiter()
+    application.state.rate_limiter = InMemorySlidingWindowRateLimiter(
+        max_keys=resolved_settings.rate_limit_max_keys
+    )
 
     @application.middleware("http")
     async def request_context_middleware(

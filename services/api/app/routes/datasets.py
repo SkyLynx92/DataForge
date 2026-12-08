@@ -185,6 +185,7 @@ def preview_dataset(
     offset: int = Query(default=0, ge=0),
 ) -> DatasetPreviewResponse:
     """Return a paginated preview slice from the immutable stored dataset."""
+    enforce_user_rate_limit(request, user, bucket="read_heavy")
     dataset = dataset_repo.get_for_user(user, dataset_id)
     if dataset is None:
         raise HTTPException(

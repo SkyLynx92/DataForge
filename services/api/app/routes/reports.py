@@ -282,11 +282,13 @@ def _build_report_pdf_response(
 @router.get("/reports/{report_id}/preview")
 def preview_report_pdf(
     report_id: UUID,
+    request: Request,
     user: CurrentUser,
     report_repo: ReportRepo,
     artifact_storage: ArtifactStorageDep,
 ) -> Response:
     """Securely stream the stored PDF inline for an owned report."""
+    enforce_user_rate_limit(request, user, bucket="read_heavy")
     return _build_report_pdf_response(
         report_id=report_id,
         user=user,
@@ -299,11 +301,13 @@ def preview_report_pdf(
 @router.get("/reports/{report_id}/download")
 def download_report_pdf(
     report_id: UUID,
+    request: Request,
     user: CurrentUser,
     report_repo: ReportRepo,
     artifact_storage: ArtifactStorageDep,
 ) -> Response:
     """Securely download the stored PDF for an owned report."""
+    enforce_user_rate_limit(request, user, bucket="read_heavy")
     return _build_report_pdf_response(
         report_id=report_id,
         user=user,
@@ -341,6 +345,7 @@ def delete_report(
 @router.get("/datasets/{dataset_id}/exports/analysis")
 def export_dataset_analysis(
     dataset_id: UUID,
+    request: Request,
     user: CurrentUser,
     dataset_repo: DatasetRepo,
     job_repo: AnalysisJobRepo,
@@ -348,6 +353,7 @@ def export_dataset_analysis(
     section: Literal["profile", "eda", "all"] = Query(default="all"),
 ) -> Response:
     """Export stored profiling and/or EDA metrics and chart summaries as CSV or JSON."""
+    enforce_user_rate_limit(request, user, bucket="read_heavy")
     dataset = dataset_repo.get_for_user(user, dataset_id)
     if dataset is None:
         raise HTTPException(
@@ -407,11 +413,13 @@ def export_dataset_analysis(
 @router.get("/experiments/{experiment_id}/exports/metrics")
 def export_experiment_metrics(
     experiment_id: UUID,
+    request: Request,
     user: CurrentUser,
     experiment_repo: ExperimentRepo,
     format: Literal["json", "csv"] = Query(default="json"),
 ) -> Response:
     """Export experiment configuration, random seed, package versions, and metrics."""
+    enforce_user_rate_limit(request, user, bucket="read_heavy")
     experiment = experiment_repo.get_for_user(user, experiment_id)
     if experiment is None:
         raise HTTPException(
@@ -460,12 +468,14 @@ def export_experiment_metrics(
 @router.get("/experiments/{experiment_id}/exports/model")
 def export_experiment_model_artifact(
     experiment_id: UUID,
+    request: Request,
     user: CurrentUser,
     experiment_repo: ExperimentRepo,
     artifact_storage: ArtifactStorageDep,
     acknowledge_security_warning: bool = Query(default=False),
 ) -> Response:
     """Export a serialized Python model artifact after explicit security acknowledgement."""
+    enforce_user_rate_limit(request, user, bucket="read_heavy")
     experiment = experiment_repo.get_for_user(user, experiment_id)
     if experiment is None:
         raise HTTPException(

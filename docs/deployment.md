@@ -20,6 +20,7 @@ Apply all 6 versioned SQL migrations in order via `supabase db push` or the Supa
 4. `supabase/migrations/20261204000004_create_preprocessing_configs.sql`
 5. `supabase/migrations/20261204000005_create_experiments_and_artifacts.sql`
 6. `supabase/migrations/20261204000006_create_reports.sql`
+7. `supabase/migrations/20261208000007_harden_storage_and_rls.sql` *(Milestone 8 hardening: run the read-only pre-apply verification query in the file header before applying)*
 
 Verify in Supabase Authentication settings that your production Vercel frontend URL is added to **Site URL** and **Redirect URLs**.
 
@@ -39,8 +40,9 @@ Verify in Supabase Authentication settings that your production Vercel frontend 
    - `GROQ_MODEL=openai/gpt-oss-20b`
    - `GROQ_BASE_URL=https://api.groq.com/openai/v1`
 3. Render probes `GET /health` automatically.
-4. **Single-instance vs. multi-instance rate limiting:**
+4. **Single-instance vs. multi-instance rate limiting & `TRUSTED_PROXY_HOPS`:**
    - The built-in `InMemorySlidingWindowRateLimiter` tracks quotas in process memory and is intended **only for single-instance deployments**.
+   - `TRUSTED_PROXY_HOPS` defaults to `0` (safe for direct/unproxied exposure: `X-Forwarded-For` is ignored and `request.client.host` is used). Behind a reverse proxy (e.g., Render, or CDN + Render), set `TRUSTED_PROXY_HOPS` to the exact number of trusted proxies that append to `X-Forwarded-For`. **Do not assume the hop count**—verify it empirically by sending a request with a marker header (e.g. `X-Forwarded-For: 198.51.100.1`) to your deployed service and inspecting how many rightmost hops are appended by your proxy chain.
    - If you horizontally scale the backend across multiple replicas/workers, implement `RateLimitBackend` (`services/api/app/rate_limit.py`) backed by Redis or another shared store and assign it to `app.state.rate_limiter`.
 5. **Render Free Tier Notes & Resource Limits (`plan: free`):**
    - [`render.yaml`](../render.yaml) defaults to `plan: free` (**512 MB RAM / 0.1 CPU**, single Uvicorn worker, no persistent disk—all uploaded datasets, `.joblib` models, and PDF reports persist externally in Supabase Storage).
