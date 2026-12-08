@@ -4,10 +4,11 @@ import csv
 import io
 import json
 from datetime import UTC, datetime
-from typing import Any
-from uuid import UUID
+from typing import Any, cast
+from uuid import UUID, uuid4
 
 import httpx
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from services.api.app.ai_explanations import GroqExplanationService
@@ -17,6 +18,7 @@ from services.api.app.main import create_app
 from services.api.app.schemas import ReportResponse, ReportType
 from services.api.tests.test_analysis_api import InMemoryAnalysisJobRepository
 from services.api.tests.test_datasets_api import (
+    USER_A_ID,
     InMemoryDatasetRepository,
     InMemoryDatasetStorage,
     InMemoryProjectRepository,
@@ -423,11 +425,19 @@ def test_reports_exports_security_warning_and_cross_user_isolation() -> None:
     dl_resp = client.get(f"/api/v1/reports/{report_id}/download", headers=headers_a)
     assert dl_resp.status_code == 200
     assert dl_resp.headers["content-type"] == "application/pdf"
+    assert dl_resp.headers["content-disposition"].startswith("attachment;")
     assert dl_resp.content.startswith(b"%PDF-1.4")
     pdf_text = dl_resp.content.decode("latin-1")
     assert dataset_id in pdf_text
     assert "random_seed=42" in pdf_text
     assert "AI-Assisted Executive Summary" in pdf_text
+
+    preview_resp = client.get(f"/api/v1/reports/{report_id}/preview", headers=headers_a)
+    assert preview_resp.status_code == 200
+    assert preview_resp.headers["content-type"] == "application/pdf"
+    assert preview_resp.headers["content-disposition"].startswith("inline;")
+    assert preview_resp.content == dl_resp.content
+    assert client.get(f"/api/v1/reports/{report_id}/preview").status_code == 401
 
     # Exports: analysis CSV + JSON
     analysis_csv_resp = client.get(
@@ -493,6 +503,7 @@ def test_reports_exports_security_warning_and_cross_user_isolation() -> None:
         == 404
     )
     assert client.get(f"/api/v1/reports/{report_id}", headers=headers_b).status_code == 404
+    assert client.get(f"/api/v1/reports/{report_id}/preview", headers=headers_b).status_code == 404
     assert client.get(f"/api/v1/reports/{report_id}/download", headers=headers_b).status_code == 404
     assert client.delete(f"/api/v1/reports/{report_id}", headers=headers_b).status_code == 404
     assert (
@@ -514,3 +525,59 @@ def test_reports_exports_security_warning_and_cross_user_isolation() -> None:
     # Delete report as owner
     assert client.delete(f"/api/v1/reports/{report_id}", headers=headers_a).status_code == 204
     assert client.get(f"/api/v1/reports/{report_id}", headers=headers_a).status_code == 404
+
+
+def test_report_preview_handles_existing_missing_and_corrupted_pdfs() -> None:
+    """Previously stored reports preview inline; corrupted or missing PDFs return clear errors."""
+    client, headers_a, _headers_b = _build_client()
+    app = cast(FastAPI, client.app)
+    user_a = AuthenticatedUser(
+        id=USER_A_ID,
+        email="alice@example.com",
+        display_name="Alice",
+        access_token="token-user-a",
+    )
+    legacy_report_id = uuid4()
+    storage_path = f"{USER_A_ID}/reports/{legacy_report_id}/report.pdf"
+    app.state.artifact_storage.upload_bytes(
+        user_a,
+        storage_path,
+        b"%PDF-1.4\n%%EOF\n",
+        "application/pdf",
+    )
+    app.state.report_repository.create_report(
+        user_a,
+        report_id=legacy_report_id,
+        project_id=uuid4(),
+        dataset_id=uuid4(),
+        experiment_id=None,
+        title="Legacy Stored Report",
+        report_type="profile_eda",
+        sections_json={"ai_assisted_used": True},
+        storage_path=storage_path,
+        file_size_bytes=16,
+        include_ai_summary=True,
+        ai_model="legacy-provider/legacy-model",
+        prompt_version="v1.0.0",
+    )
+
+    ok_preview = client.get(f"/api/v1/reports/{legacy_report_id}/preview", headers=headers_a)
+    assert ok_preview.status_code == 200
+    assert ok_preview.headers["content-type"] == "application/pdf"
+    assert ok_preview.headers["content-disposition"].startswith("inline;")
+    assert ok_preview.content.startswith(b"%PDF-1.4")
+
+    ok_download = client.get(f"/api/v1/reports/{legacy_report_id}/download", headers=headers_a)
+    assert ok_download.status_code == 200
+    assert ok_download.headers["content-disposition"].startswith("attachment;")
+
+    # Corrupted stored payload returns 422
+    app.state.artifact_storage.objects[storage_path] = b"not-a-valid-pdf"
+    corrupt_resp = client.get(f"/api/v1/reports/{legacy_report_id}/preview", headers=headers_a)
+    assert corrupt_resp.status_code == 422
+    assert "missing or corrupted" in corrupt_resp.json()["message"].lower()
+
+    # Missing stored object returns 404
+    app.state.artifact_storage.objects.pop(storage_path, None)
+    missing_resp = client.get(f"/api/v1/reports/{legacy_report_id}/preview", headers=headers_a)
+    assert missing_resp.status_code == 404

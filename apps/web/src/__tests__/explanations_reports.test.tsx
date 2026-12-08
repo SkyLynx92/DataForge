@@ -1,5 +1,5 @@
 import type { User } from "@supabase/supabase-js";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { AiExplanationCard } from "@/components/AiExplanationCard";
@@ -141,14 +141,15 @@ describe("Milestone 6 explanations, reports, and model export security", () => {
     expect(screen.getByText(/Deterministic summary for churn\.csv/i)).toBeInTheDocument();
   });
 
-  it("builds, lists, downloads, and deletes PDF reports in ReportsWorkspace", async () => {
+  it("builds, previews inline, lists, downloads, and deletes PDF reports with simplified attribution", async () => {
     Object.defineProperty(URL, "createObjectURL", {
-      value: vi.fn(() => "blob:mock-pdf"),
+      value: vi.fn(() => "blob:mock-pdf-1"),
       configurable: true,
       writable: true,
     });
+    const revokeSpy = vi.fn();
     Object.defineProperty(URL, "revokeObjectURL", {
-      value: vi.fn(),
+      value: revokeSpy,
       configurable: true,
       writable: true,
     });
@@ -268,6 +269,15 @@ describe("Milestone 6 explanations, reports, and model export security", () => {
           headers: { "Content-Type": "application/json" },
         });
       }
+      if (url.endsWith("/api/v1/reports/rep-1/preview")) {
+        return new Response("%PDF-1.4\n%%EOF\n", {
+          status: 200,
+          headers: {
+            "Content-Type": "application/pdf",
+            "Content-Disposition": 'inline; filename="Churn_Evaluation_PDF.pdf"',
+          },
+        });
+      }
       if (url.endsWith("/api/v1/reports/rep-1/download")) {
         return new Response("%PDF-1.4\n%%EOF\n", {
           status: 200,
@@ -291,8 +301,34 @@ describe("Milestone 6 explanations, reports, and model export security", () => {
     await waitFor(() => {
       expect(screen.getByText("Churn Evaluation PDF")).toBeInTheDocument();
     });
-    expect(screen.getByText(/AI-Assisted \(openai\/gpt-oss-20b\)/i)).toBeInTheDocument();
+    expect(screen.getByText("AI-Assisted")).toBeInTheDocument();
+    expect(screen.queryByText(/openai\/gpt-oss-20b/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Groq AI/i)).not.toBeInTheDocument();
 
+    // Preview opens integrated dialog via /preview without calling /download
+    fireEvent.click(screen.getByRole("button", { name: "View PDF" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(dialog).toBeInTheDocument();
+    await waitFor(() => {
+      const iframe = screen.getByTitle("PDF preview: Churn Evaluation PDF");
+      expect(iframe).toHaveAttribute("src", "blob:mock-pdf-1");
+    });
+    expect(fetchSpy).toHaveBeenCalledWith(
+      expect.stringContaining("/api/v1/reports/rep-1/preview"),
+      expect.any(Object),
+    );
+    expect(fetchSpy).not.toHaveBeenCalledWith(
+      expect.stringContaining("/api/v1/reports/rep-1/download"),
+      expect.any(Object),
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Close PDF preview" }));
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    });
+    expect(revokeSpy).toHaveBeenCalledWith("blob:mock-pdf-1");
+
+    // Download still works independently
     fireEvent.click(screen.getByRole("button", { name: "Download PDF" }));
     await waitFor(() => {
       expect(fetchSpy).toHaveBeenCalledWith(
@@ -302,9 +338,296 @@ describe("Milestone 6 explanations, reports, and model export security", () => {
     });
 
     fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+    const confirmDialog = await screen.findByRole("dialog");
+    expect(within(confirmDialog).getByText("Delete this report?")).toBeInTheDocument();
+    expect(
+      within(confirmDialog).getByText(
+        "Are you sure you want to permanently delete Churn Evaluation PDF?",
+      ),
+    ).toBeInTheDocument();
+    fireEvent.click(within(confirmDialog).getByRole("button", { name: "Delete Report" }));
     await waitFor(() => {
       expect(screen.queryByText("Churn Evaluation PDF")).not.toBeInTheDocument();
     });
+  });
+
+  it("requires confirmation before deleting reports and handles cancel, Escape, backdrop, loading, and retry", async () => {
+    const reportsFixture = [
+      {
+        id: "rep-1",
+        project_id: "proj-1",
+        dataset_id: "ds-1",
+        experiment_id: null,
+        owner_id: MOCK_USER.id,
+        title: "Q1 Churn Report",
+        report_type: "full",
+        sections_json: { ai_assisted_used: true },
+        storage_path: "u/reports/rep-1/report.pdf",
+        content_type: "application/pdf",
+        file_size_bytes: 2048,
+        include_ai_summary: true,
+        ai_model: "openai/gpt-oss-20b",
+        prompt_version: "v1.0.0",
+        created_at: "2026-12-01T10:00:00Z",
+      },
+      {
+        id: "rep-2",
+        project_id: "proj-1",
+        dataset_id: "ds-1",
+        experiment_id: null,
+        owner_id: MOCK_USER.id,
+        title: "Q2 Revenue Report",
+        report_type: "profile_eda",
+        sections_json: { ai_assisted_used: false },
+        storage_path: "u/reports/rep-2/report.pdf",
+        content_type: "application/pdf",
+        file_size_bytes: 1024,
+        include_ai_summary: false,
+        ai_model: null,
+        prompt_version: null,
+        created_at: "2026-12-02T10:00:00Z",
+      },
+    ];
+
+    let deleteAttempts = 0;
+    let resolveDeferredDelete: (() => void) | null = null;
+
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+      const url = typeof input === "string" ? input : input.toString();
+      const method = init?.method ?? "GET";
+      if (url.endsWith("/api/v1/projects") && method === "GET") {
+        return new Response(JSON.stringify({ items: [], limit: 50, offset: 0, count: 0 }), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        });
+      }
+      if (url.endsWith("/api/v1/reports") && method === "GET") {
+        return new Response(
+          JSON.stringify({ items: reportsFixture, limit: 50, offset: 0, count: 2 }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      }
+      if (url.endsWith("/api/v1/reports/rep-1") && method === "DELETE") {
+        deleteAttempts += 1;
+        if (deleteAttempts === 1) {
+          return new Response(
+            JSON.stringify({ code: "HTTP_500", message: "Storage delete failed" }),
+            { status: 500, headers: { "Content-Type": "application/json" } },
+          );
+        }
+        await new Promise<void>((resolve) => {
+          resolveDeferredDelete = resolve;
+        });
+        return new Response(null, { status: 204 });
+      }
+      throw new Error(`Unexpected fetch: ${method} ${url}`);
+    });
+
+    renderWithAuth(<ReportsWorkspace />);
+
+    await waitFor(() => {
+      expect(screen.getByText("Q1 Churn Report")).toBeInTheDocument();
+      expect(screen.getByText("Q2 Revenue Report")).toBeInTheDocument();
+    });
+
+    // 1. Clicking Delete opens confirmation dialog with exact copy without calling DELETE
+    const deleteButtons = screen.getAllByRole("button", { name: "Delete" });
+    fireEvent.click(deleteButtons[0]!);
+
+    let dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByText("Delete this report?")).toBeInTheDocument();
+    expect(
+      within(dialog).getByText("Are you sure you want to permanently delete Q1 Churn Report?"),
+    ).toBeInTheDocument();
+    expect(
+      within(dialog).getByText("This action cannot be undone. The generated PDF report will be deleted."),
+    ).toBeInTheDocument();
+    expect(deleteAttempts).toBe(0);
+
+    // 2. Clicking Cancel closes dialog without deleting
+    fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    });
+    expect(deleteAttempts).toBe(0);
+    expect(screen.getByText("Q1 Churn Report")).toBeInTheDocument();
+
+    // 3. Pressing Escape closes dialog without deleting
+    fireEvent.click(screen.getAllByRole("button", { name: "Delete" })[0]!);
+    await screen.findByRole("dialog");
+    fireEvent.keyDown(window, { key: "Escape" });
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    });
+    expect(deleteAttempts).toBe(0);
+    expect(screen.getByText("Q1 Churn Report")).toBeInTheDocument();
+
+    // 4. Clicking outside backdrop closes dialog without deleting
+    fireEvent.click(screen.getAllByRole("button", { name: "Delete" })[0]!);
+    await screen.findByRole("dialog");
+    fireEvent.click(screen.getByTestId("confirm-dialog-backdrop"));
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    });
+    expect(deleteAttempts).toBe(0);
+    expect(screen.getByText("Q1 Churn Report")).toBeInTheDocument();
+
+    // 5. Failed deletion preserves report, keeps dialog open, shows error alert, allows retry
+    fireEvent.click(screen.getAllByRole("button", { name: "Delete" })[0]!);
+    dialog = await screen.findByRole("dialog");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Delete Report" }));
+
+    await waitFor(() => {
+      expect(within(dialog).getByRole("alert")).toHaveTextContent("Storage delete failed");
+    });
+    expect(deleteAttempts).toBe(1);
+    expect(screen.getByText("Q1 Churn Report")).toBeInTheDocument();
+
+    // 6. Retry shows disabled "Deleting..." state, ignores Escape/backdrop/extra clicks, then removes only Q1 report
+    const retryConfirmBtn = within(dialog).getByRole("button", { name: "Delete Report" });
+    fireEvent.click(retryConfirmBtn);
+    fireEvent.click(retryConfirmBtn);
+
+    await waitFor(() => {
+      expect(within(dialog).getByRole("button", { name: "Deleting..." })).toBeDisabled();
+    });
+    expect(within(dialog).getByRole("button", { name: "Cancel" })).toBeDisabled();
+    expect(deleteAttempts).toBe(2);
+
+    // Dismiss attempts during pending request are ignored
+    fireEvent.keyDown(window, { key: "Escape" });
+    fireEvent.click(screen.getByTestId("confirm-dialog-backdrop"));
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+
+    expect(resolveDeferredDelete).not.toBeNull();
+    resolveDeferredDelete!();
+
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    });
+    expect(screen.queryByText("Q1 Churn Report")).not.toBeInTheDocument();
+    expect(screen.getByText("Q2 Revenue Report")).toBeInTheDocument();
+    expect(screen.getByText("Report deleted.")).toBeInTheDocument();
+  });
+
+  it("supports switching between multiple existing reports and displays errors for missing PDFs", async () => {
+    let urlCounter = 0;
+    Object.defineProperty(URL, "createObjectURL", {
+      value: vi.fn(() => {
+        urlCounter += 1;
+        return `blob:mock-pdf-${urlCounter}`;
+      }),
+      configurable: true,
+      writable: true,
+    });
+    const revokeSpy = vi.fn();
+    Object.defineProperty(URL, "revokeObjectURL", {
+      value: revokeSpy,
+      configurable: true,
+      writable: true,
+    });
+
+    const existingReports = [
+      {
+        id: "rep-legacy-1",
+        project_id: "proj-1",
+        dataset_id: "ds-1",
+        experiment_id: null,
+        owner_id: MOCK_USER.id,
+        title: "Q3 Legacy AI Report",
+        report_type: "profile_eda",
+        sections_json: { ai_assisted_used: true },
+        storage_path: "u/reports/rep-legacy-1/report.pdf",
+        content_type: "application/pdf",
+        file_size_bytes: 1500,
+        include_ai_summary: true,
+        ai_model: "openai/gpt-oss-20b",
+        prompt_version: "v1.0.0",
+        created_at: "2026-12-01T10:00:00Z",
+      },
+      {
+        id: "rep-broken-2",
+        project_id: "proj-1",
+        dataset_id: "ds-1",
+        experiment_id: null,
+        owner_id: MOCK_USER.id,
+        title: "Corrupted Report",
+        report_type: "full",
+        sections_json: { ai_assisted_used: true },
+        storage_path: "u/reports/rep-broken-2/report.pdf",
+        content_type: "application/pdf",
+        file_size_bytes: 512,
+        include_ai_summary: true,
+        ai_model: "legacy/provider-x",
+        prompt_version: "v1.0.0",
+        created_at: "2026-12-02T10:00:00Z",
+      },
+    ];
+
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+      const url = typeof input === "string" ? input : input.toString();
+      if (url.endsWith("/api/v1/projects")) {
+        return new Response(JSON.stringify({ items: [], limit: 50, offset: 0, count: 0 }), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        });
+      }
+      if (url.endsWith("/api/v1/reports")) {
+        return new Response(
+          JSON.stringify({ items: existingReports, limit: 50, offset: 0, count: 2 }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      }
+      if (url.endsWith("/api/v1/reports/rep-legacy-1/preview")) {
+        return new Response("%PDF-1.4\n%%EOF\n", {
+          status: 200,
+          headers: {
+            "Content-Type": "application/pdf",
+            "Content-Disposition": 'inline; filename="Q3_Legacy_AI_Report.pdf"',
+          },
+        });
+      }
+      if (url.endsWith("/api/v1/reports/rep-broken-2/preview")) {
+        return new Response(
+          JSON.stringify({
+            code: "HTTP_422",
+            message: "Stored report PDF is missing or corrupted.",
+          }),
+          { status: 422, headers: { "Content-Type": "application/json" } },
+        );
+      }
+      throw new Error(`Unexpected fetch: ${url}`);
+    });
+
+    renderWithAuth(<ReportsWorkspace />);
+
+    await waitFor(() => {
+      expect(screen.getByText("Q3 Legacy AI Report")).toBeInTheDocument();
+    });
+    expect(screen.getAllByText("AI-Assisted")).toHaveLength(2);
+    expect(screen.queryByText(/openai\/gpt-oss-20b/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/legacy\/provider-x/i)).not.toBeInTheDocument();
+
+    const viewButtons = screen.getAllByRole("button", { name: "View PDF" });
+    fireEvent.click(viewButtons[0]!);
+    await waitFor(() => {
+      expect(screen.getByTitle("PDF preview: Q3 Legacy AI Report")).toHaveAttribute(
+        "src",
+        "blob:mock-pdf-1",
+      );
+    });
+
+    // Close and open second (broken) report -> first report URL is revoked and error is shown
+    fireEvent.click(screen.getByRole("button", { name: "Close PDF preview" }));
+    expect(revokeSpy).toHaveBeenCalledWith("blob:mock-pdf-1");
+
+    fireEvent.click(viewButtons[1]!);
+    await waitFor(() => {
+      expect(screen.getByRole("alert")).toHaveTextContent(
+        "Stored report PDF is missing or corrupted.",
+      );
+    });
+    expect(screen.queryByTitle("PDF preview: Q3 Legacy AI Report")).not.toBeInTheDocument();
   });
 
   it("requires explicit security warning acknowledgement before downloading .joblib model artifact", async () => {

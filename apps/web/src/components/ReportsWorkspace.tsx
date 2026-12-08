@@ -1,9 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 
 import { useAuth } from "@/components/AuthProvider";
+import { ConfirmDialog } from "@/components/ConfirmDialog";
 import {
   createProjectReport,
   deleteReport,
@@ -13,6 +14,7 @@ import {
   listProjectReports,
   listProjects,
   listReports,
+  previewReportPdf,
   type Dataset,
   type ExperimentRecord,
   type Project,
@@ -66,6 +68,53 @@ export function ReportsWorkspace({
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
+
+  const [previewReport, setPreviewReport] = useState<ReportRecord | null>(null);
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [previewLoading, setPreviewLoading] = useState(false);
+  const [previewError, setPreviewError] = useState<string | null>(null);
+  const previewAbortRef = useRef<AbortController | null>(null);
+  const previewUrlRef = useRef<string | null>(null);
+
+  const [reportToDelete, setReportToDelete] = useState<ReportRecord | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+  const deletingRef = useRef(false);
+
+  const revokePreviewUrl = useCallback(() => {
+    if (previewUrlRef.current) {
+      URL.revokeObjectURL(previewUrlRef.current);
+      previewUrlRef.current = null;
+    }
+  }, []);
+
+  const closePreview = useCallback(() => {
+    previewAbortRef.current?.abort();
+    previewAbortRef.current = null;
+    revokePreviewUrl();
+    setPreviewReport(null);
+    setPreviewUrl(null);
+    setPreviewLoading(false);
+    setPreviewError(null);
+  }, [revokePreviewUrl]);
+
+  useEffect(() => {
+    return () => {
+      previewAbortRef.current?.abort();
+      revokePreviewUrl();
+    };
+  }, [revokePreviewUrl]);
+
+  useEffect(() => {
+    if (!previewReport) return;
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        closePreview();
+      }
+    }
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [previewReport, closePreview]);
 
   const loadInitialData = useCallback(
     async (signal?: AbortSignal) => {
@@ -176,6 +225,45 @@ export function ReportsWorkspace({
     }
   }
 
+  async function handlePreview(report: ReportRecord) {
+    if (!accessToken) return;
+    previewAbortRef.current?.abort();
+    revokePreviewUrl();
+    setPreviewReport(report);
+    setPreviewUrl(null);
+    setPreviewError(null);
+    setPreviewLoading(true);
+
+    const controller = new AbortController();
+    previewAbortRef.current = controller;
+
+    try {
+      const blob = await previewReportPdf(accessToken, report.id, controller.signal);
+      if (controller.signal.aborted) {
+        return;
+      }
+      const objectUrl = URL.createObjectURL(blob);
+      if (controller.signal.aborted) {
+        URL.revokeObjectURL(objectUrl);
+        return;
+      }
+      previewUrlRef.current = objectUrl;
+      setPreviewUrl(objectUrl);
+    } catch (error) {
+      if (
+        controller.signal.aborted ||
+        (error instanceof DOMException && error.name === "AbortError")
+      ) {
+        return;
+      }
+      setPreviewError(error instanceof Error ? error.message : "Unable to display PDF preview.");
+    } finally {
+      if (!controller.signal.aborted) {
+        setPreviewLoading(false);
+      }
+    }
+  }
+
   async function handleDownload(report: ReportRecord) {
     if (!accessToken) return;
     setDownloadingId(report.id);
@@ -191,15 +279,37 @@ export function ReportsWorkspace({
     }
   }
 
-  async function handleDelete(reportId: string) {
-    if (!accessToken) return;
+  function requestDelete(report: ReportRecord) {
+    setReportToDelete(report);
+    setDeleteError(null);
+  }
+
+  const handleCancelDelete = useCallback(() => {
+    if (deletingRef.current || deleting) return;
+    setReportToDelete(null);
+    setDeleteError(null);
+  }, [deleting]);
+
+  async function handleConfirmDelete() {
+    if (!accessToken || !reportToDelete || deletingRef.current) return;
+    const targetId = reportToDelete.id;
+    deletingRef.current = true;
+    setDeleting(true);
+    setDeleteError(null);
     setErrorMessage(null);
     try {
-      await deleteReport(accessToken, reportId);
-      setReports((prev) => prev.filter((item) => item.id !== reportId));
+      await deleteReport(accessToken, targetId);
+      setReports((prev) => prev.filter((item) => item.id !== targetId));
+      if (previewReport?.id === targetId) {
+        closePreview();
+      }
       setStatusMessage("Report deleted.");
+      setReportToDelete(null);
     } catch (error) {
-      setErrorMessage(error instanceof Error ? error.message : "Failed to delete report.");
+      setDeleteError(error instanceof Error ? error.message : "Failed to delete report.");
+    } finally {
+      deletingRef.current = false;
+      setDeleting(false);
     }
   }
 
@@ -239,7 +349,7 @@ export function ReportsWorkspace({
           </h1>
           <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
             Compile deterministic profiling, EDA, and experiment results into reproducible PDF
-            reports with optional grounded Groq AI executive summaries.
+            reports with optional grounded AI-assisted executive summaries.
           </p>
         </header>
       ) : null}
@@ -434,7 +544,7 @@ export function ReportsWorkspace({
                         }`}
                       >
                         {report.sections_json.ai_assisted_used
-                          ? `AI-Assisted (${report.ai_model ?? "Groq AI"})`
+                          ? "AI-Assisted"
                           : "Deterministic Fallback"}
                       </span>
                     ) : null}
@@ -445,7 +555,14 @@ export function ReportsWorkspace({
                   </p>
                 </div>
 
-                <div className="flex gap-2">
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={() => void handlePreview(report)}
+                    className="rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-slate-800 dark:bg-indigo-600 dark:text-white dark:hover:bg-indigo-500"
+                  >
+                    View PDF
+                  </button>
                   <button
                     type="button"
                     disabled={downloadingId === report.id}
@@ -456,7 +573,7 @@ export function ReportsWorkspace({
                   </button>
                   <button
                     type="button"
-                    onClick={() => void handleDelete(report.id)}
+                    onClick={() => requestDelete(report)}
                     className="rounded-lg border border-rose-200 bg-white px-3 py-1.5 text-xs font-medium text-rose-700 hover:bg-rose-50 dark:border-rose-800/80 dark:bg-slate-900 dark:text-rose-300 dark:hover:bg-rose-950/60"
                   >
                     Delete
@@ -467,6 +584,116 @@ export function ReportsWorkspace({
           </ul>
         )}
       </section>
+
+      {previewReport ? (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 p-4"
+          onClick={closePreview}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="pdf-preview-title"
+            className="flex h-[85vh] w-full max-w-5xl flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-2xl dark:border-slate-800 dark:bg-slate-900"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <header className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-5 py-3.5 dark:border-slate-800">
+              <div className="min-w-0">
+                <h3
+                  id="pdf-preview-title"
+                  className="truncate text-sm font-semibold text-slate-900 dark:text-slate-50"
+                >
+                  {previewReport.title}
+                </h3>
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  {previewReport.report_type} · {formatBytes(previewReport.file_size_bytes)}
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  disabled={downloadingId === previewReport.id}
+                  onClick={() => void handleDownload(previewReport)}
+                  className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+                >
+                  {downloadingId === previewReport.id ? "Downloading…" : "Download PDF"}
+                </button>
+                <button
+                  type="button"
+                  aria-label="Close PDF preview"
+                  onClick={closePreview}
+                  className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+                >
+                  Close
+                </button>
+              </div>
+            </header>
+
+            <div className="min-h-0 flex-1 overflow-auto bg-slate-100 dark:bg-slate-950">
+              {previewLoading ? (
+                <div
+                  role="status"
+                  className="flex h-full items-center justify-center p-6 text-sm text-slate-600 dark:text-slate-400"
+                >
+                  Loading PDF preview…
+                </div>
+              ) : previewError ? (
+                <div className="flex h-full items-center justify-center p-6">
+                  <div
+                    role="alert"
+                    className="max-w-md rounded-xl border border-rose-200 bg-rose-50 p-5 text-sm text-rose-900 dark:border-rose-800/80 dark:bg-rose-950/60 dark:text-rose-200"
+                  >
+                    <p className="font-semibold">Unable to display PDF preview</p>
+                    <p className="mt-1 text-xs">{previewError}</p>
+                    <div className="mt-4 flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        onClick={() => void handlePreview(previewReport)}
+                        className="rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-slate-800 dark:bg-indigo-600 dark:hover:bg-indigo-500"
+                      >
+                        Retry
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void handleDownload(previewReport)}
+                        className="rounded-lg border border-rose-300 bg-white px-3 py-1.5 text-xs font-medium text-rose-800 hover:bg-rose-100/70 dark:border-rose-700 dark:bg-slate-900 dark:text-rose-200 dark:hover:bg-rose-950"
+                      >
+                        Download PDF
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              ) : previewUrl ? (
+                <iframe
+                  key={previewReport.id}
+                  src={previewUrl}
+                  title={`PDF preview: ${previewReport.title}`}
+                  className="h-full w-full border-0"
+                />
+              ) : null}
+            </div>
+          </div>
+        </div>
+      ) : null}
+
+      <ConfirmDialog
+        open={Boolean(reportToDelete)}
+        title="Delete this report?"
+        message={
+          reportToDelete
+            ? `Are you sure you want to permanently delete ${reportToDelete.title}?`
+            : ""
+        }
+        supportingText="This action cannot be undone. The generated PDF report will be deleted."
+        confirmLabel="Delete Report"
+        loadingLabel="Deleting..."
+        cancelLabel="Cancel"
+        destructive
+        loading={deleting}
+        errorMessage={deleteError}
+        onCancel={handleCancelDelete}
+        onConfirm={() => void handleConfirmDelete()}
+      />
     </div>
   );
 }

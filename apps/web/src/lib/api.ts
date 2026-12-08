@@ -1330,6 +1330,38 @@ export async function listProjectReports(
   return (await response.json()) as ReportListResponse;
 }
 
+export async function previewReportPdf(
+  accessToken: string,
+  reportId: string,
+  signal?: AbortSignal,
+): Promise<Blob> {
+  const response = await fetch(`${getApiBaseUrl()}/api/v1/reports/${reportId}/preview`, {
+    method: "GET",
+    headers: {
+      Accept: "application/pdf",
+      Authorization: `Bearer ${accessToken}`,
+    },
+    cache: "no-store",
+    signal,
+  });
+
+  if (!response.ok) {
+    throw await parseError(response, `Failed to load PDF preview (HTTP ${response.status}).`);
+  }
+
+  const contentType = response.headers.get("content-type")?.toLowerCase() ?? "";
+  if (contentType && !contentType.includes("application/pdf")) {
+    throw new Error("The report PDF could not be displayed because the response was invalid.");
+  }
+
+  const blob = await response.blob();
+  if (blob.size === 0) {
+    throw new Error("The report PDF could not be displayed because the file is empty.");
+  }
+
+  return blob;
+}
+
 export async function downloadReportPdf(accessToken: string, reportId: string): Promise<Blob> {
   const response = await fetch(`${getApiBaseUrl()}/api/v1/reports/${reportId}/download`, {
     method: "GET",

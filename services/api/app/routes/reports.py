@@ -250,6 +250,52 @@ def get_report(
     return report
 
 
+def _build_report_pdf_response(
+    *,
+    report_id: UUID,
+    user: CurrentUser,
+    report_repo: ReportRepo,
+    artifact_storage: ArtifactStorageDep,
+    disposition: Literal["attachment", "inline"],
+) -> Response:
+    """Authorize report ownership, fetch stored PDF bytes, and return PDF response."""
+    report = report_repo.get_for_user(user, report_id)
+    if report is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Report not found.",
+        )
+    pdf_bytes = artifact_storage.download_bytes(user, report.storage_path)
+    if not pdf_bytes or not pdf_bytes.startswith(b"%PDF-"):
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail="Stored report PDF is missing or corrupted.",
+        )
+    filename = f"{_safe_filename(report.title, 'dataforge_report')}.pdf"
+    return Response(
+        content=pdf_bytes,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'{disposition}; filename="{filename}"'},
+    )
+
+
+@router.get("/reports/{report_id}/preview")
+def preview_report_pdf(
+    report_id: UUID,
+    user: CurrentUser,
+    report_repo: ReportRepo,
+    artifact_storage: ArtifactStorageDep,
+) -> Response:
+    """Securely stream the stored PDF inline for an owned report."""
+    return _build_report_pdf_response(
+        report_id=report_id,
+        user=user,
+        report_repo=report_repo,
+        artifact_storage=artifact_storage,
+        disposition="inline",
+    )
+
+
 @router.get("/reports/{report_id}/download")
 def download_report_pdf(
     report_id: UUID,
@@ -258,18 +304,12 @@ def download_report_pdf(
     artifact_storage: ArtifactStorageDep,
 ) -> Response:
     """Securely download the stored PDF for an owned report."""
-    report = report_repo.get_for_user(user, report_id)
-    if report is None:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Report not found.",
-        )
-    pdf_bytes = artifact_storage.download_bytes(user, report.storage_path)
-    filename = f"{_safe_filename(report.title, 'dataforge_report')}.pdf"
-    return Response(
-        content=pdf_bytes,
-        media_type="application/pdf",
-        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    return _build_report_pdf_response(
+        report_id=report_id,
+        user=user,
+        report_repo=report_repo,
+        artifact_storage=artifact_storage,
+        disposition="attachment",
     )
 
 
