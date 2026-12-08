@@ -503,6 +503,6 @@ def export_experiment_model_artifact(
         media_type="application/octet-stream",
         headers={
             "Content-Disposition": f'attachment; filename="{stem}_model.joblib"',
-            "X-DataForge-Security-Warning": _MODEL_EXPORT_SECURITY_WARNING,
+            "X-Zelphi-Security-Warning": _MODEL_EXPORT_SECURITY_WARNING,
         },
     )

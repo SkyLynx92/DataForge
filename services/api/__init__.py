@@ -1,1 +1,1 @@
-"""DataForge FastAPI service package."""
+"""Zelphi FastAPI service package."""

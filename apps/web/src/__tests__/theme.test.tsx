@@ -10,9 +10,11 @@ import { ThemeProvider } from "@/components/ThemeProvider";
 import { getApiBaseUrl } from "@/lib/api";
 import {
   DARK_MEDIA_QUERY,
+  LEGACY_THEME_STORAGE_KEY,
   THEME_INIT_SCRIPT,
   THEME_STORAGE_KEY,
   getChartTheme,
+  readStoredTheme,
 } from "@/lib/theme";
 
 vi.mock("next/navigation", () => ({
@@ -301,6 +303,21 @@ describe("Zelphi Theme System (Light / Dark / System)", () => {
     new Function(THEME_INIT_SCRIPT)();
     expect(document.documentElement.classList.contains("dark")).toBe(false);
     expect(document.documentElement.style.colorScheme).toBe("light");
+
+    // 5. Legacy dataforge-theme key is migrated once to zelphi-theme before paint
+    window.localStorage.clear();
+    window.localStorage.setItem(LEGACY_THEME_STORAGE_KEY, "dark");
+    new Function(THEME_INIT_SCRIPT)();
+    expect(document.documentElement.classList.contains("dark")).toBe(true);
+    expect(window.localStorage.getItem(THEME_STORAGE_KEY)).toBe("dark");
+    expect(window.localStorage.getItem(LEGACY_THEME_STORAGE_KEY)).toBeNull();
+  });
+
+  it("migrates legacy dataforge-theme preference via readStoredTheme", () => {
+    window.localStorage.setItem(LEGACY_THEME_STORAGE_KEY, "dark");
+    expect(readStoredTheme()).toBe("dark");
+    expect(window.localStorage.getItem(THEME_STORAGE_KEY)).toBe("dark");
+    expect(window.localStorage.getItem(LEGACY_THEME_STORAGE_KEY)).toBeNull();
   });
 
   it("provides distinct light and dark chart palettes", () => {

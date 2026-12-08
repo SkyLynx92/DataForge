@@ -59,7 +59,7 @@ def test_security_headers_and_production_docs_disabled() -> None:
             Settings(
                 _env_file=None,
                 app_env="production",
-                cors_origins="https://dataforge.vercel.app",
+                cors_origins="https://zelphi-workspace.vercel.app",
             )
         )
     )

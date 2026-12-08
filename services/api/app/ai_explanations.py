@@ -12,7 +12,7 @@ from fastapi import Depends, Request
 from services.api.app.config import Settings, get_settings
 from services.api.app.http_client import request_with_retry
 
-logger = logging.getLogger("dataforge.ai")
+logger = logging.getLogger("zelphi.ai")
 
 PROMPT_VERSION = "v1.0.0"
 DEFAULT_AI_PROVIDER = "groq"

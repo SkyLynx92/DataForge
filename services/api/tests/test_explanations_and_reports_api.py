@@ -506,7 +506,7 @@ def test_reports_exports_security_warning_and_cross_user_isolation() -> None:
     )
     assert allowed_model_resp.status_code == 200
     assert len(allowed_model_resp.content) > 50
-    assert "trusted sources" in allowed_model_resp.headers["x-dataforge-security-warning"].lower()
+    assert "trusted sources" in allowed_model_resp.headers["x-zelphi-security-warning"].lower()
 
     # Cross-user isolation (User B blocked from User A resources)
     assert (

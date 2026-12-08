@@ -1,7 +1,8 @@
 export type ThemePreference = "light" | "dark" | "system";
 export type ResolvedTheme = "light" | "dark";
 
-export const THEME_STORAGE_KEY = "dataforge-theme";
+export const THEME_STORAGE_KEY = "zelphi-theme";
+export const LEGACY_THEME_STORAGE_KEY = "dataforge-theme";
 export const DARK_MEDIA_QUERY = "(prefers-color-scheme: dark)";
 
 export interface ThemeOption {
@@ -38,7 +39,22 @@ export function readStoredTheme(): ThemePreference {
   }
   try {
     const raw = window.localStorage.getItem(THEME_STORAGE_KEY);
-    return isThemePreference(raw) ? raw : "system";
+    if (isThemePreference(raw)) {
+      return raw;
+    }
+    const legacy = window.localStorage.getItem(LEGACY_THEME_STORAGE_KEY);
+    if (isThemePreference(legacy)) {
+      try {
+        window.localStorage.setItem(THEME_STORAGE_KEY, legacy);
+        if (typeof window.localStorage.removeItem === "function") {
+          window.localStorage.removeItem(LEGACY_THEME_STORAGE_KEY);
+        }
+      } catch {
+        // Ignore storage write/delete errors while still applying legacy preference.
+      }
+      return legacy;
+    }
+    return "system";
   } catch {
     return "system";
   }
@@ -90,7 +106,9 @@ export function applyThemeToDocument(resolvedTheme: ResolvedTheme): void {
  */
 export const THEME_INIT_SCRIPT = `(function(){try{var k=${JSON.stringify(
   THEME_STORAGE_KEY,
-)};var s=window.localStorage.getItem(k);var t=(s==="light"||s==="dark"||s==="system")?s:"system";var isDark=t==="dark"||(t==="system"&&typeof window.matchMedia==="function"&&window.matchMedia(${JSON.stringify(
+)};var lk=${JSON.stringify(
+  LEGACY_THEME_STORAGE_KEY,
+)};var s=window.localStorage.getItem(k);if(s!=="light"&&s!=="dark"&&s!=="system"){var ls=window.localStorage.getItem(lk);if(ls==="light"||ls==="dark"||ls==="system"){s=ls;try{window.localStorage.setItem(k,ls);if(typeof window.localStorage.removeItem==="function"){window.localStorage.removeItem(lk);}}catch(e){}}}var t=(s==="light"||s==="dark"||s==="system")?s:"system";var isDark=t==="dark"||(t==="system"&&typeof window.matchMedia==="function"&&window.matchMedia(${JSON.stringify(
   DARK_MEDIA_QUERY,
 )}).matches);var r=document.documentElement;if(isDark){r.classList.add("dark");r.style.colorScheme="dark";r.dataset.theme="dark";}else{r.classList.remove("dark");r.style.colorScheme="light";r.dataset.theme="light";}}catch(e){}})();`;
 

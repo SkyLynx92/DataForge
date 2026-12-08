@@ -1,4 +1,4 @@
-"""DataForge Milestone 5 supervised ML training & target inspection engine."""
+"""Zelphi Milestone 5 supervised ML training & target inspection engine."""
 
 from ml.training.config import CLASSIFICATION_MODELS, REGRESSION_MODELS, TaskType, TrainingConfig
 from ml.training.trainer import (

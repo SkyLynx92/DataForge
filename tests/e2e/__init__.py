@@ -1,1 +1,1 @@
-"""End-to-end tests for DataForge."""
+"""End-to-end tests for Zelphi."""

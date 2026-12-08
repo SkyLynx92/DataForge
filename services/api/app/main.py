@@ -26,7 +26,7 @@ from services.api.app.routes.projects import router as projects_router
 from services.api.app.routes.reports import router as reports_router
 from services.api.app.schemas import ErrorEnvelope
 
-logger = logging.getLogger("dataforge.api")
+logger = logging.getLogger("zelphi.api")
 
 _REQUEST_ID_PATTERN = re.compile(r"^[A-Za-z0-9._-]{1,64}$")
 
@@ -140,7 +140,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         expose_headers=[
             "X-Request-ID",
             "Content-Disposition",
-            "X-DataForge-Security-Warning",
+            "X-Zelphi-Security-Warning",
             "Retry-After",
         ],
     )

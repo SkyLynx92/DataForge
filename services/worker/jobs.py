@@ -21,7 +21,7 @@ from services.api.app.repositories.jobs import AnalysisJobRepository
 from services.api.app.schemas import DatasetResponse
 from services.api.app.storage import ArtifactObjectStorage, DatasetObjectStorage
 
-logger = logging.getLogger("dataforge.worker")
+logger = logging.getLogger("zelphi.worker")
 
 
 class AnalysisJobRunner(Protocol):
@@ -354,7 +354,7 @@ class BackgroundThreadJobRunner:
     def __init__(self, max_workers: int = 2) -> None:
         self._executor = ThreadPoolExecutor(
             max_workers=max_workers,
-            thread_name_prefix="dataforge-worker",
+            thread_name_prefix="zelphi-worker",
         )
 
     def submit_profile(

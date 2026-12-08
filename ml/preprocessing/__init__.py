@@ -1,4 +1,4 @@
-"""DataForge Milestone 4 cleaning & leak-free scikit-learn preprocessing module."""
+"""Zelphi Milestone 4 cleaning & leak-free scikit-learn preprocessing module."""
 
 from ml.preprocessing.config import PreprocessingConfig
 from ml.preprocessing.pipeline import (
