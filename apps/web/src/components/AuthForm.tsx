@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 
@@ -9,15 +10,25 @@ type AuthMode = "signin" | "signup";
 
 export function AuthForm() {
   const router = useRouter();
-  const { user, configured, signIn, signUp } = useAuth();
+  const { user, loading, configured, signIn, signUp, signOut } = useAuth();
 
   const [mode, setMode] = useState<AuthMode>("signin");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [displayName, setDisplayName] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [signingOut, setSigningOut] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [infoMessage, setInfoMessage] = useState<string | null>(null);
+
+  async function handleSignOut() {
+    setSigningOut(true);
+    try {
+      await signOut();
+    } finally {
+      setSigningOut(false);
+    }
+  }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -60,14 +71,57 @@ export function AuthForm() {
     }
   }
 
+  if (loading) {
+    return (
+      <section className="mx-auto max-w-md rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-600 shadow-sm dark:border-slate-800 dark:bg-slate-900 dark:text-slate-400">
+        Checking session…
+      </section>
+    );
+  }
+
+  if (user) {
+    return (
+      <section className="mx-auto max-w-md rounded-xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+        <div className="border-b border-slate-200 pb-4 dark:border-slate-800">
+          <h1 className="text-xl font-semibold text-slate-900 dark:text-slate-50">Account</h1>
+          <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
+            Your DataForge session is active.
+          </p>
+        </div>
+
+        <div className="mt-4 rounded-lg border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-950 dark:border-emerald-800/80 dark:bg-emerald-950/60 dark:text-emerald-200">
+          <p className="text-xs text-emerald-800 dark:text-emerald-300">Signed in as</p>
+          <p className="mt-0.5 truncate font-medium">{user.email ?? user.id}</p>
+        </div>
+
+        <div className="mt-5 flex flex-wrap gap-3">
+          <Link
+            href="/"
+            className="flex-1 rounded-lg bg-slate-900 px-4 py-2 text-center text-sm font-medium text-white hover:bg-slate-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 dark:bg-indigo-600 dark:text-white dark:hover:bg-indigo-500 dark:focus-visible:outline-indigo-400"
+          >
+            Return to Workspace
+          </Link>
+          <button
+            type="button"
+            disabled={signingOut}
+            onClick={() => void handleSignOut()}
+            className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 disabled:cursor-not-allowed disabled:opacity-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700 dark:focus-visible:outline-indigo-400"
+          >
+            {signingOut ? "Signing out…" : "Sign out"}
+          </button>
+        </div>
+      </section>
+    );
+  }
+
   return (
-    <section className="mx-auto max-w-md rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
-      <div className="flex items-center justify-between gap-2 border-b border-slate-200 pb-4">
+    <section className="mx-auto max-w-md rounded-xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+      <div className="flex items-center justify-between gap-2 border-b border-slate-200 pb-4 dark:border-slate-800">
         <div>
-          <h1 className="text-xl font-semibold text-slate-900">
+          <h1 className="text-xl font-semibold text-slate-900 dark:text-slate-50">
             {mode === "signin" ? "Sign in to DataForge" : "Create your DataForge account"}
           </h1>
-          <p className="mt-1 text-sm text-slate-600">
+          <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
             Access your private projects and analyses.
           </p>
         </div>
@@ -76,25 +130,28 @@ export function AuthForm() {
       {!configured ? (
         <div
           role="alert"
-          className="mt-4 rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950"
+          className="mt-4 rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950 dark:border-amber-800/80 dark:bg-amber-950/60 dark:text-amber-200"
         >
           <p className="font-medium">Supabase environment variables not configured</p>
-          <p className="mt-1 text-xs text-amber-900">
+          <p className="mt-1 text-xs text-amber-900 dark:text-amber-300">
             Set{" "}
-            <code className="rounded bg-amber-100 px-1 py-0.5">NEXT_PUBLIC_SUPABASE_URL</code> and{" "}
-            <code className="rounded bg-amber-100 px-1 py-0.5">NEXT_PUBLIC_SUPABASE_ANON_KEY</code>{" "}
+            <code className="rounded bg-amber-100 px-1 py-0.5 dark:bg-amber-900/70 dark:text-amber-100">
+              NEXT_PUBLIC_SUPABASE_URL
+            </code>{" "}
+            and{" "}
+            <code className="rounded bg-amber-100 px-1 py-0.5 dark:bg-amber-900/70 dark:text-amber-100">
+              NEXT_PUBLIC_SUPABASE_ANON_KEY
+            </code>{" "}
             in your local environment file to enable authentication.
           </p>
         </div>
       ) : null}
 
-      {user ? (
-        <div className="mt-4 rounded-lg border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-950">
-          You are signed in as <span className="font-medium">{user.email ?? user.id}</span>.
-        </div>
-      ) : null}
-
-      <div className="mt-4 flex rounded-lg bg-slate-100 p-1" role="tablist" aria-label="Auth mode">
+      <div
+        className="mt-4 flex rounded-lg bg-slate-100 p-1 dark:bg-slate-950"
+        role="tablist"
+        aria-label="Auth mode"
+      >
         <button
           type="button"
           role="tab"
@@ -105,7 +162,9 @@ export function AuthForm() {
             setInfoMessage(null);
           }}
           className={`flex-1 rounded-md px-3 py-1.5 text-sm font-medium ${
-            mode === "signin" ? "bg-white text-slate-900 shadow-sm" : "text-slate-600"
+            mode === "signin"
+              ? "bg-white text-slate-900 shadow-sm dark:bg-slate-800 dark:text-slate-50"
+              : "text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100"
           }`}
         >
           Sign in
@@ -120,7 +179,9 @@ export function AuthForm() {
             setInfoMessage(null);
           }}
           className={`flex-1 rounded-md px-3 py-1.5 text-sm font-medium ${
-            mode === "signup" ? "bg-white text-slate-900 shadow-sm" : "text-slate-600"
+            mode === "signup"
+              ? "bg-white text-slate-900 shadow-sm dark:bg-slate-800 dark:text-slate-50"
+              : "text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100"
           }`}
         >
           Sign up
@@ -130,7 +191,10 @@ export function AuthForm() {
       <form onSubmit={(e) => void handleSubmit(e)} noValidate className="mt-5 space-y-4">
         {mode === "signup" ? (
           <div>
-            <label htmlFor="auth-display-name" className="block text-sm font-medium text-slate-700">
+            <label
+              htmlFor="auth-display-name"
+              className="block text-sm font-medium text-slate-700 dark:text-slate-300"
+            >
               Display name (optional)
             </label>
             <input
@@ -140,13 +204,16 @@ export function AuthForm() {
               value={displayName}
               onChange={(e) => setDisplayName(e.target.value)}
               placeholder="Ada Lovelace"
-              className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-indigo-600 focus:outline-none focus:ring-1 focus:ring-indigo-600"
+              className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-600 focus:outline-none focus:ring-1 focus:ring-indigo-600 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:border-indigo-400 dark:focus:ring-indigo-400"
             />
           </div>
         ) : null}
 
         <div>
-          <label htmlFor="auth-email" className="block text-sm font-medium text-slate-700">
+          <label
+            htmlFor="auth-email"
+            className="block text-sm font-medium text-slate-700 dark:text-slate-300"
+          >
             Email
           </label>
           <input
@@ -158,12 +225,15 @@ export function AuthForm() {
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             placeholder="you@example.com"
-            className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-indigo-600 focus:outline-none focus:ring-1 focus:ring-indigo-600"
+            className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-600 focus:outline-none focus:ring-1 focus:ring-indigo-600 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:border-indigo-400 dark:focus:ring-indigo-400"
           />
         </div>
 
         <div>
-          <label htmlFor="auth-password" className="block text-sm font-medium text-slate-700">
+          <label
+            htmlFor="auth-password"
+            className="block text-sm font-medium text-slate-700 dark:text-slate-300"
+          >
             Password
           </label>
           <input
@@ -174,18 +244,24 @@ export function AuthForm() {
             required
             value={password}
             onChange={(e) => setPassword(e.target.value)}
-            className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-indigo-600 focus:outline-none focus:ring-1 focus:ring-indigo-600"
+            className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-600 focus:outline-none focus:ring-1 focus:ring-indigo-600 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:border-indigo-400 dark:focus:ring-indigo-400"
           />
         </div>
 
         {errorMessage ? (
-          <p role="alert" className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-800">
+          <p
+            role="alert"
+            className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-800 dark:border-rose-800/80 dark:bg-rose-950/60 dark:text-rose-200"
+          >
             {errorMessage}
           </p>
         ) : null}
 
         {infoMessage ? (
-          <p role="status" className="rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-900">
+          <p
+            role="status"
+            className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-900 dark:border-emerald-800/80 dark:bg-emerald-950/60 dark:text-emerald-200"
+          >
             {infoMessage}
           </p>
         ) : null}
@@ -193,7 +269,7 @@ export function AuthForm() {
         <button
           type="submit"
           disabled={submitting || !configured}
-          className="w-full rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50"
+          className="w-full rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-indigo-600 dark:text-white dark:hover:bg-indigo-500"
         >
           {submitting
             ? mode === "signin"

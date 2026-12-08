@@ -132,7 +132,7 @@ export function ProjectsWorkspace() {
 
   if (authLoading) {
     return (
-      <div className="rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-600">
+      <div className="rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-600 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-400">
         Checking authentication status…
       </div>
     );
@@ -140,14 +140,14 @@ export function ProjectsWorkspace() {
 
   if (!user || !accessToken) {
     return (
-      <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
-        <h1 className="text-xl font-semibold text-slate-900">Projects</h1>
-        <p className="mt-2 text-sm text-slate-600">
+      <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+        <h1 className="text-xl font-semibold text-slate-900 dark:text-slate-50">Projects</h1>
+        <p className="mt-2 text-sm text-slate-600 dark:text-slate-400">
           Sign in to create and manage your DataForge analysis projects.
         </p>
         <Link
           href="/auth"
-          className="mt-4 inline-block rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800"
+          className="mt-4 inline-block rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 dark:bg-indigo-600 dark:text-white dark:hover:bg-indigo-500"
         >
           Go to sign in
         </Link>
@@ -157,20 +157,22 @@ export function ProjectsWorkspace() {
 
   return (
     <div className="space-y-6">
-      <header className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 pb-5">
+      <header className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 pb-5 dark:border-slate-800">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-slate-900">Projects</h1>
-          <p className="mt-1 text-sm text-slate-600">
+          <h1 className="text-2xl font-semibold tracking-tight text-slate-900 dark:text-slate-50">
+            Projects
+          </h1>
+          <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
             Organize uploaded datasets and modeling experiments by project.
           </p>
         </div>
 
-        <label className="inline-flex items-center gap-2 text-sm text-slate-700">
+        <label className="inline-flex items-center gap-2 text-sm text-slate-700 dark:text-slate-300">
           <input
             type="checkbox"
             checked={includeArchived}
             onChange={(e) => setIncludeArchived(e.target.checked)}
-            className="h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-600"
+            className="h-4 w-4 rounded border-slate-300 text-indigo-600 accent-indigo-600 focus:ring-indigo-600 dark:border-slate-600 dark:bg-slate-900 dark:accent-indigo-400"
           />
           <span>Show archived</span>
         </label>
@@ -178,14 +180,20 @@ export function ProjectsWorkspace() {
 
       <section
         aria-labelledby="create-project-heading"
-        className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm"
+        className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900"
       >
-        <h2 id="create-project-heading" className="text-base font-semibold text-slate-900">
+        <h2
+          id="create-project-heading"
+          className="text-base font-semibold text-slate-900 dark:text-slate-50"
+        >
           Create a project
         </h2>
         <form onSubmit={(e) => void handleCreate(e)} className="mt-4 grid gap-4 md:grid-cols-3">
           <div>
-            <label htmlFor="project-name" className="block text-sm font-medium text-slate-700">
+            <label
+              htmlFor="project-name"
+              className="block text-sm font-medium text-slate-700 dark:text-slate-300"
+            >
               Project name
             </label>
             <input
@@ -197,14 +205,14 @@ export function ProjectsWorkspace() {
               value={newName}
               onChange={(e) => setNewName(e.target.value)}
               placeholder="Customer Churn Baseline"
-              className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-indigo-600 focus:outline-none focus:ring-1 focus:ring-indigo-600"
+              className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-600 focus:outline-none focus:ring-1 focus:ring-indigo-600 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:border-indigo-400 dark:focus:ring-indigo-400"
             />
           </div>
 
           <div className="md:col-span-2">
             <label
               htmlFor="project-description"
-              className="block text-sm font-medium text-slate-700"
+              className="block text-sm font-medium text-slate-700 dark:text-slate-300"
             >
               Description (optional)
             </label>
@@ -217,12 +225,12 @@ export function ProjectsWorkspace() {
                 value={newDescription}
                 onChange={(e) => setNewDescription(e.target.value)}
                 placeholder="Quarterly retention dataset and baseline classifiers"
-                className="flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-indigo-600 focus:outline-none focus:ring-1 focus:ring-indigo-600"
+                className="flex-1 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-600 focus:outline-none focus:ring-1 focus:ring-indigo-600 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:border-indigo-400 dark:focus:ring-indigo-400"
               />
               <button
                 type="submit"
                 disabled={creating}
-                className="shrink-0 rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
+                className="shrink-0 rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50 dark:bg-indigo-600 dark:text-white dark:hover:bg-indigo-500"
               >
                 {creating ? "Creating…" : "Create project"}
               </button>
@@ -232,22 +240,28 @@ export function ProjectsWorkspace() {
       </section>
 
       {errorMessage ? (
-        <div role="alert" className="rounded-lg border border-rose-200 bg-rose-50 p-4 text-sm text-rose-900">
+        <div
+          role="alert"
+          className="rounded-lg border border-rose-200 bg-rose-50 p-4 text-sm text-rose-900 dark:border-rose-800/80 dark:bg-rose-950/60 dark:text-rose-200"
+        >
           {errorMessage}
         </div>
       ) : null}
 
       <section aria-labelledby="project-list-heading" className="space-y-3">
-        <h2 id="project-list-heading" className="text-base font-semibold text-slate-900">
+        <h2
+          id="project-list-heading"
+          className="text-base font-semibold text-slate-900 dark:text-slate-50"
+        >
           Your projects
         </h2>
 
         {loading ? (
-          <div className="rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-600">
+          <div className="rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-600 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-400">
             Loading projects…
           </div>
         ) : projects.length === 0 ? (
-          <div className="rounded-xl border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-600">
+          <div className="rounded-xl border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-400">
             No projects yet. Create your first project above to get started.
           </div>
         ) : (
@@ -260,7 +274,7 @@ export function ProjectsWorkspace() {
               return (
                 <li
                   key={project.id}
-                  className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm"
+                  className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900"
                 >
                   {isEditing ? (
                     <form
@@ -270,7 +284,7 @@ export function ProjectsWorkspace() {
                       <div>
                         <label
                           htmlFor={`edit-name-${project.id}`}
-                          className="block text-xs font-medium text-slate-700"
+                          className="block text-xs font-medium text-slate-700 dark:text-slate-300"
                         >
                           Name
                         </label>
@@ -281,13 +295,13 @@ export function ProjectsWorkspace() {
                           maxLength={120}
                           value={editName}
                           onChange={(e) => setEditName(e.target.value)}
-                          className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm"
+                          className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
                         />
                       </div>
                       <div>
                         <label
                           htmlFor={`edit-desc-${project.id}`}
-                          className="block text-xs font-medium text-slate-700"
+                          className="block text-xs font-medium text-slate-700 dark:text-slate-300"
                         >
                           Description
                         </label>
@@ -297,21 +311,21 @@ export function ProjectsWorkspace() {
                           maxLength={2000}
                           value={editDescription}
                           onChange={(e) => setEditDescription(e.target.value)}
-                          className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm"
+                          className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
                         />
                       </div>
                       <div className="flex gap-2">
                         <button
                           type="submit"
                           disabled={isSaving}
-                          className="rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-slate-800 disabled:opacity-50"
+                          className="rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-slate-800 disabled:opacity-50 dark:bg-indigo-600 dark:text-white dark:hover:bg-indigo-500"
                         >
                           {isSaving ? "Saving…" : "Save"}
                         </button>
                         <button
                           type="button"
                           onClick={() => setEditingId(null)}
-                          className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                          className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
                         >
                           Cancel
                         </button>
@@ -321,31 +335,33 @@ export function ProjectsWorkspace() {
                     <div className="flex h-full flex-col justify-between gap-4">
                       <div>
                         <div className="flex items-start justify-between gap-2">
-                          <h3 className="text-base font-semibold text-slate-900">{project.name}</h3>
+                          <h3 className="text-base font-semibold text-slate-900 dark:text-slate-50">
+                            {project.name}
+                          </h3>
                           {isArchived ? (
-                            <span className="rounded bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-900">
+                            <span className="rounded bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-900 dark:bg-amber-950/70 dark:text-amber-200">
                               Archived
                             </span>
                           ) : null}
                         </div>
-                        <p className="mt-1 text-sm text-slate-600">
+                        <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
                           {project.description ?? "No description"}
                         </p>
                       </div>
 
-                      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3 text-xs text-slate-500">
+                      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3 text-xs text-slate-500 dark:border-slate-800 dark:text-slate-400">
                         <span>Updated {new Date(project.updated_at).toLocaleDateString()}</span>
                         <div className="flex gap-2">
                           <Link
                             href={`/projects/${project.id}`}
-                            className="rounded-md bg-slate-900 px-2.5 py-1 font-medium text-white hover:bg-slate-800"
+                            className="rounded-md bg-slate-900 px-2.5 py-1 font-medium text-white hover:bg-slate-800 dark:bg-indigo-600 dark:text-white dark:hover:bg-indigo-500"
                           >
                             Open project
                           </Link>
                           <button
                             type="button"
                             onClick={() => startEditing(project)}
-                            className="rounded-md border border-slate-300 px-2.5 py-1 font-medium text-slate-700 hover:bg-slate-50"
+                            className="rounded-md border border-slate-300 bg-white px-2.5 py-1 font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
                           >
                             Edit
                           </button>
@@ -353,7 +369,7 @@ export function ProjectsWorkspace() {
                             type="button"
                             disabled={isSaving}
                             onClick={() => void handleToggleArchive(project)}
-                            className="rounded-md border border-slate-300 px-2.5 py-1 font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+                            className="rounded-md border border-slate-300 bg-white px-2.5 py-1 font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
                           >
                             {isArchived ? "Restore" : "Archive"}
                           </button>

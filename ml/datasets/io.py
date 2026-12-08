@@ -154,7 +154,7 @@ def load_dataset_dataframe(
     raw_bytes: bytes,
     file_type: SupportedFileType,
     *,
-    max_bytes: int = 50 * 1024 * 1024,
+    max_bytes: int = 10 * 1024 * 1024,
 ) -> pd.DataFrame:
     """Load an immutable CSV or XLSX payload into a DataFrame safely."""
     return _load_dataframe(raw_bytes, file_type, max_bytes=max_bytes)
@@ -391,7 +391,7 @@ def read_preview_slice(
     *,
     offset: int = 0,
     limit: int = 100,
-    max_bytes: int = 50 * 1024 * 1024,
+    max_bytes: int = 10 * 1024 * 1024,
 ) -> list[dict[str, Any]]:
     """Read a JSON-safe paginated slice of rows from an immutable dataset file."""
     nrows = offset + limit if file_type == "csv" else None

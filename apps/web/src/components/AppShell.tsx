@@ -19,7 +19,7 @@ const NAV_ITEMS: NavItem[] = [
   { label: "Datasets", href: "/datasets", enabled: true },
   { label: "Experiments", href: "#experiments", enabled: false, milestone: "M5" },
   { label: "Reports", href: "/reports", enabled: true },
-  { label: "Settings", href: "#settings", enabled: false, milestone: "M2+" },
+  { label: "Settings", href: "/settings", enabled: true },
 ];
 
 export function AppShell({ children }: { children: ReactNode }) {
@@ -27,18 +27,20 @@ export function AppShell({ children }: { children: ReactNode }) {
   const { user, loading, signOut } = useAuth();
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900">
+    <div className="min-h-screen bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100">
       <div className="mx-auto flex min-h-screen max-w-7xl flex-col lg:flex-row">
-        <aside className="flex flex-col justify-between border-b border-slate-200 bg-white lg:w-64 lg:shrink-0 lg:border-b-0 lg:border-r">
+        <aside className="flex flex-col justify-between border-b border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900 lg:w-64 lg:shrink-0 lg:border-b-0 lg:border-r">
           <div>
-            <div className="flex items-center justify-between border-b border-slate-200 px-6 py-4">
+            <div className="flex items-center justify-between border-b border-slate-200 px-6 py-4 dark:border-slate-800">
               <div>
-                <span className="text-lg font-semibold tracking-tight text-slate-900">
+                <span className="text-lg font-semibold tracking-tight text-slate-900 dark:text-slate-50">
                   DataForge
                 </span>
-                <p className="text-xs text-slate-500">Data Analysis &amp; AutoML</p>
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  Data Analysis &amp; AutoML
+                </p>
               </div>
-              <span className="rounded-md bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700">
+              <span className="rounded-md bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700 dark:bg-slate-800 dark:text-slate-300">
                 v0.1.0
               </span>
             </div>
@@ -55,10 +57,10 @@ export function AppShell({ children }: { children: ReactNode }) {
                         <Link
                           href={item.href}
                           aria-current={isActive ? "page" : undefined}
-                          className={`flex items-center justify-between rounded-lg px-3 py-2 text-sm font-medium focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 ${
+                          className={`flex items-center justify-between rounded-lg px-3 py-2 text-sm font-medium focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 dark:focus-visible:outline-indigo-400 ${
                             isActive
-                              ? "bg-slate-900 text-white"
-                              : "text-slate-700 hover:bg-slate-100"
+                              ? "bg-slate-900 text-white dark:bg-indigo-600 dark:text-white"
+                              : "text-slate-700 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
                           }`}
                         >
                           <span>{item.label}</span>
@@ -66,11 +68,11 @@ export function AppShell({ children }: { children: ReactNode }) {
                       ) : (
                         <span
                           aria-disabled="true"
-                          className="flex cursor-not-allowed items-center justify-between rounded-lg px-3 py-2 text-sm font-medium text-slate-500"
+                          className="flex cursor-not-allowed items-center justify-between rounded-lg px-3 py-2 text-sm font-medium text-slate-500 dark:text-slate-500"
                         >
                           <span>{item.label}</span>
                           {item.milestone ? (
-                            <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[11px] font-medium text-slate-600">
+                            <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[11px] font-medium text-slate-600 dark:bg-slate-800 dark:text-slate-400">
                               {item.milestone}
                             </span>
                           ) : null}
@@ -83,19 +85,21 @@ export function AppShell({ children }: { children: ReactNode }) {
             </nav>
           </div>
 
-          <div className="border-t border-slate-200 px-4 py-3 text-sm">
+          <div className="border-t border-slate-200 px-4 py-3 text-sm dark:border-slate-800">
             {loading ? (
-              <p className="text-xs text-slate-500">Checking session…</p>
+              <p className="text-xs text-slate-500 dark:text-slate-400">Checking session…</p>
             ) : user ? (
               <div className="space-y-2">
                 <div>
-                  <p className="text-xs text-slate-500">Signed in as</p>
-                  <p className="truncate font-medium text-slate-800">{user.email ?? user.id}</p>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">Signed in as</p>
+                  <p className="truncate font-medium text-slate-800 dark:text-slate-200">
+                    {user.email ?? user.id}
+                  </p>
                 </div>
                 <button
                   type="button"
                   onClick={() => void signOut()}
-                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
+                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700 dark:focus-visible:outline-indigo-400"
                 >
                   Sign out
                 </button>
@@ -103,7 +107,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             ) : (
               <Link
                 href="/auth"
-                className="block rounded-lg bg-indigo-600 px-3 py-2 text-center text-xs font-medium text-white hover:bg-indigo-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
+                className="block rounded-lg bg-indigo-600 px-3 py-2 text-center text-xs font-medium text-white hover:bg-indigo-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 dark:bg-indigo-500 dark:hover:bg-indigo-400 dark:focus-visible:outline-indigo-400"
               >
                 Sign in / Sign up
               </Link>
@@ -111,7 +115,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           </div>
         </aside>
 
-        <main className="flex-1 px-6 py-8 lg:px-10">{children}</main>
+        <main className="min-w-0 flex-1 px-6 py-8 lg:px-10">{children}</main>
       </div>
     </div>
   );

@@ -59,7 +59,7 @@ export function DatasetsListWorkspace() {
 
   if (authLoading) {
     return (
-      <div className="rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-600">
+      <div className="rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-600 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-400">
         Checking authentication status…
       </div>
     );
@@ -67,14 +67,14 @@ export function DatasetsListWorkspace() {
 
   if (!user || !accessToken) {
     return (
-      <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
-        <h1 className="text-xl font-semibold text-slate-900">Datasets</h1>
-        <p className="mt-2 text-sm text-slate-600">
+      <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+        <h1 className="text-xl font-semibold text-slate-900 dark:text-slate-50">Datasets</h1>
+        <p className="mt-2 text-sm text-slate-600 dark:text-slate-400">
           Sign in to inspect uploaded datasets and schemas.
         </p>
         <Link
           href="/auth"
-          className="mt-4 inline-block rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800"
+          className="mt-4 inline-block rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 dark:bg-indigo-600 dark:text-white dark:hover:bg-indigo-500"
         >
           Go to sign in
         </Link>
@@ -84,36 +84,41 @@ export function DatasetsListWorkspace() {
 
   return (
     <div className="space-y-6">
-      <header className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 pb-5">
+      <header className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 pb-5 dark:border-slate-800">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-slate-900">Datasets</h1>
-          <p className="mt-1 text-sm text-slate-600">
+          <h1 className="text-2xl font-semibold tracking-tight text-slate-900 dark:text-slate-50">
+            Datasets
+          </h1>
+          <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
             Browse uploaded CSV and XLSX datasets across your projects. Open any project to upload
             a new dataset.
           </p>
         </div>
         <Link
           href="/projects"
-          className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800"
+          className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 dark:bg-indigo-600 dark:text-white dark:hover:bg-indigo-500"
         >
           Open projects to upload
         </Link>
       </header>
 
       {errorMessage ? (
-        <div role="alert" className="rounded-lg border border-rose-200 bg-rose-50 p-4 text-sm text-rose-900">
+        <div
+          role="alert"
+          className="rounded-lg border border-rose-200 bg-rose-50 p-4 text-sm text-rose-900 dark:border-rose-800/80 dark:bg-rose-950/60 dark:text-rose-200"
+        >
           {errorMessage}
         </div>
       ) : null}
 
       {loading ? (
-        <div className="rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-600">
+        <div className="rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-600 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-400">
           Loading datasets…
         </div>
       ) : datasets.length === 0 ? (
-        <div className="rounded-xl border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-600">
+        <div className="rounded-xl border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-400">
           No datasets uploaded yet. Open a project from{" "}
-          <Link href="/projects" className="font-medium text-indigo-700 underline">
+          <Link href="/projects" className="font-medium text-indigo-700 underline dark:text-indigo-400">
             Projects
           </Link>{" "}
           to upload a CSV or XLSX file.
@@ -125,17 +130,19 @@ export function DatasetsListWorkspace() {
             return (
               <li
                 key={dataset.id}
-                className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm"
+                className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900"
               >
                 <div className="flex items-start justify-between gap-2">
                   <div>
-                    <h2 className="text-base font-semibold text-slate-900">{dataset.name}</h2>
-                    <p className="mt-0.5 text-xs text-slate-500">
+                    <h2 className="text-base font-semibold text-slate-900 dark:text-slate-50">
+                      {dataset.name}
+                    </h2>
+                    <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
                       Project:{" "}
                       {parentProject ? (
                         <Link
                           href={`/projects/${parentProject.id}`}
-                          className="font-medium text-slate-700 hover:underline"
+                          className="font-medium text-slate-700 hover:underline dark:text-slate-300"
                         >
                           {parentProject.name}
                         </Link>
@@ -144,34 +151,36 @@ export function DatasetsListWorkspace() {
                       )}
                     </p>
                   </div>
-                  <span className="rounded bg-slate-100 px-2 py-0.5 text-xs font-medium uppercase text-slate-700">
+                  <span className="rounded bg-slate-100 px-2 py-0.5 text-xs font-medium uppercase text-slate-700 dark:bg-slate-800 dark:text-slate-300">
                     {dataset.file_type}
                   </span>
                 </div>
 
-                <dl className="mt-3 grid grid-cols-3 gap-2 text-xs text-slate-600">
+                <dl className="mt-3 grid grid-cols-3 gap-2 text-xs text-slate-600 dark:text-slate-400">
                   <div>
-                    <dt className="text-slate-500">Rows</dt>
-                    <dd className="font-medium text-slate-900">
+                    <dt className="text-slate-500 dark:text-slate-400">Rows</dt>
+                    <dd className="font-medium text-slate-900 dark:text-slate-100">
                       {dataset.row_count?.toLocaleString() ?? "—"}
                     </dd>
                   </div>
                   <div>
-                    <dt className="text-slate-500">Columns</dt>
-                    <dd className="font-medium text-slate-900">{dataset.column_count ?? "—"}</dd>
+                    <dt className="text-slate-500 dark:text-slate-400">Columns</dt>
+                    <dd className="font-medium text-slate-900 dark:text-slate-100">
+                      {dataset.column_count ?? "—"}
+                    </dd>
                   </div>
                   <div>
-                    <dt className="text-slate-500">Size</dt>
-                    <dd className="font-medium text-slate-900">
+                    <dt className="text-slate-500 dark:text-slate-400">Size</dt>
+                    <dd className="font-medium text-slate-900 dark:text-slate-100">
                       {formatBytes(dataset.file_size_bytes)}
                     </dd>
                   </div>
                 </dl>
 
-                <div className="mt-4 border-t border-slate-100 pt-3">
+                <div className="mt-4 border-t border-slate-100 pt-3 dark:border-slate-800">
                   <Link
                     href={`/datasets/${dataset.id}`}
-                    className="inline-block rounded-md bg-slate-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-slate-800"
+                    className="inline-block rounded-md bg-slate-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-slate-800 dark:bg-indigo-600 dark:text-white dark:hover:bg-indigo-500"
                   >
                     Inspect preview &amp; schema
                   </Link>

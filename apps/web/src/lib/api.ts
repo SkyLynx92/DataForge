@@ -141,7 +141,18 @@ export async function fetchApiHealth(signal?: AbortSignal): Promise<HealthRespon
     throw new Error(`Health check failed with HTTP ${response.status}`);
   }
 
-  return (await response.json()) as HealthResponse;
+  const data = (await response.json()) as unknown;
+  if (
+    !data ||
+    typeof data !== "object" ||
+    (data as Partial<HealthResponse>).status !== "ok" ||
+    typeof (data as Partial<HealthResponse>).service !== "string" ||
+    typeof (data as Partial<HealthResponse>).version !== "string"
+  ) {
+    throw new Error("Unexpected health response payload.");
+  }
+
+  return data as HealthResponse;
 }
 
 export async function listProjects(

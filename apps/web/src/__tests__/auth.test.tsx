@@ -1,10 +1,19 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import type { User } from "@supabase/supabase-js";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 
+import AuthPage from "@/app/auth/page";
 import { AuthForm } from "@/components/AuthForm";
 import { AuthContext, type AuthContextValue } from "@/components/AuthProvider";
 
+const MOCK_USER = {
+  id: "11111111-1111-1111-1111-111111111111",
+  email: "alice@example.com",
+} as User;
+
 vi.mock("next/navigation", () => ({
+  usePathname: () => "/auth",
   useRouter: () => ({ push: vi.fn() }),
 }));
 
@@ -59,5 +68,61 @@ describe("AuthForm", () => {
       /Supabase environment variables not configured/i,
     );
     expect(screen.getByRole("button", { name: "Sign in" })).toBeDisabled();
+  });
+
+  it("renders session panel without sign-in/sign-up form when opening /auth while authenticated", () => {
+    renderWithAuth({ user: MOCK_USER, accessToken: "jwt-alice" });
+
+    expect(screen.getByRole("heading", { name: "Account" })).toBeInTheDocument();
+    expect(screen.getByText("alice@example.com")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Return to Workspace" })).toHaveAttribute("href", "/");
+    expect(screen.getByRole("button", { name: "Sign out" })).toBeInTheDocument();
+
+    expect(screen.queryByRole("tab", { name: "Sign in" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("tab", { name: "Sign up" })).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/^Email$/i)).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/^Password$/i)).not.toBeInTheDocument();
+  });
+
+  it("transitions /auth from authenticated session panel back to sign-in form on sign out", async () => {
+    const signOutSpy = vi.fn().mockResolvedValue(undefined);
+
+    function StatefulAuthHarness() {
+      const [user, setUser] = useState<User | null>(MOCK_USER);
+      const value: AuthContextValue = {
+        user,
+        accessToken: user ? "jwt-alice" : null,
+        loading: false,
+        configured: true,
+        signIn: vi.fn().mockResolvedValue({ error: null }),
+        signUp: vi.fn().mockResolvedValue({ error: null }),
+        signOut: async () => {
+          await signOutSpy();
+          setUser(null);
+        },
+      };
+      return (
+        <AuthContext.Provider value={value}>
+          <AuthPage />
+        </AuthContext.Provider>
+      );
+    }
+
+    render(<StatefulAuthHarness />);
+
+    expect(screen.getByRole("heading", { name: "Account" })).toBeInTheDocument();
+    expect(screen.getAllByText("alice@example.com").length).toBeGreaterThanOrEqual(1);
+    expect(screen.getByRole("link", { name: "Return to Workspace" })).toHaveAttribute("href", "/");
+
+    const signOutButtons = screen.getAllByRole("button", { name: "Sign out" });
+    fireEvent.click(signOutButtons[signOutButtons.length - 1]!);
+
+    await waitFor(() => {
+      expect(screen.getByRole("heading", { name: /Sign in to DataForge/i })).toBeInTheDocument();
+    });
+    expect(signOutSpy).toHaveBeenCalledTimes(1);
+    expect(screen.getByLabelText(/^Email$/i)).toBeInTheDocument();
+    expect(screen.getByLabelText(/^Password$/i)).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Return to Workspace" })).not.toBeInTheDocument();
   });
 });

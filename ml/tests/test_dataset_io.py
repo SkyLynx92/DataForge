@@ -171,3 +171,60 @@ def test_schema_inference_safe_names_overrides_and_json_preview() -> None:
     assert rows[0]["Amount"] == 10.5
     assert rows[0]["amount!"] is None
     json.dumps(rows, allow_nan=False)
+
+
+def test_parse_and_validate_dataset_10mb_boundaries_csv_and_xlsx() -> None:
+    """10 MB boundary allows <= 10 MB and raises 413 FILE_TOO_LARGE above 10 MB for CSV & XLSX."""
+    ten_mb = 10 * 1024 * 1024
+
+    def _csv_exact(size: int) -> bytes:
+        header = b"id,text\n"
+        parts = [header]
+        total = len(header)
+        row_bytes = f"1,{'x' * 10_000}\n".encode()
+        while total + len(row_bytes) <= size - 32:
+            parts.append(row_bytes)
+            total += len(row_bytes)
+        rem = size - total
+        parts.append(b"2," + (b"y" * (rem - 3)) + b"\n")
+        data = b"".join(parts)
+        assert len(data) == size
+        return data
+
+    def _xlsx_exact(size: int) -> bytes:
+        base = _make_xlsx_bytes(pd.DataFrame({"id": [1], "val": ["ok"]}))
+
+        def _build(pad: bytes) -> bytes:
+            out = BytesIO()
+            with (
+                zipfile.ZipFile(BytesIO(base), "r") as src,
+                zipfile.ZipFile(out, "w") as dst,
+            ):
+                for info in src.infolist():
+                    dst.writestr(info, src.read(info.filename))
+                dst.writestr("xl/media/pad.bin", pad, compress_type=zipfile.ZIP_STORED)
+            return out.getvalue()
+
+        overhead = len(_build(b""))
+        data = _build(b"0" * (size - overhead))
+        assert len(data) == size
+        return data
+
+    for label, builder, ext in [
+        ("below.csv", _csv_exact(ten_mb - 256), "csv"),
+        ("exact.csv", _csv_exact(ten_mb), "csv"),
+        ("below.xlsx", _xlsx_exact(ten_mb - 256), "xlsx"),
+        ("exact.xlsx", _xlsx_exact(ten_mb), "xlsx"),
+    ]:
+        parsed = parse_and_validate_dataset(filename=label, raw_bytes=builder, max_bytes=ten_mb)
+        assert parsed.file_type == ext
+
+    for bad_name, oversized in [
+        ("over.csv", _csv_exact(ten_mb + 1)),
+        ("over.xlsx", _xlsx_exact(ten_mb + 1)),
+    ]:
+        with pytest.raises(DatasetValidationError) as exc_info:
+            parse_and_validate_dataset(filename=bad_name, raw_bytes=oversized, max_bytes=ten_mb)
+        assert exc_info.value.code == "FILE_TOO_LARGE"
+        assert exc_info.value.status_code == 413
+        assert "10 MB" in exc_info.value.message

@@ -83,7 +83,7 @@ DataForge/
    Copy-Item apps/web/.env.example apps/web/.env.local
    ```
    - Root `.env`: set `SUPABASE_URL`, `SUPABASE_ANON_KEY`, and optionally `AI_PROVIDER=groq`, `GROQ_API_KEY`, `GROQ_MODEL=openai/gpt-oss-20b`, `GROQ_BASE_URL=https://api.groq.com/openai/v1`.
-   - `apps/web/.env.local`: set `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, and `NEXT_PUBLIC_API_BASE_URL=http://localhost:8000`.
+   - `apps/web/.env.local`: set `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `NEXT_PUBLIC_API_BASE_URL=http://localhost:8000`, and `NEXT_PUBLIC_MAX_UPLOAD_MB=10`.
    - **Never add `SUPABASE_SERVICE_ROLE_KEY`, `GROQ_API_KEY`, or `DATABASE_URL` to `apps/web/.env.local` or any `NEXT_PUBLIC_*` variable.**
 
 2. **Install dependencies:**

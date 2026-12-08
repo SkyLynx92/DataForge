@@ -1,6 +1,7 @@
 """API tests for Milestone 2 dataset upload, validation, immutability, and access control."""
 
 import json
+import zipfile
 from datetime import UTC, datetime
 from io import BytesIO
 from typing import Any
@@ -254,6 +255,52 @@ def _make_xlsx_bytes(df: pd.DataFrame) -> bytes:
     return buf.getvalue()
 
 
+def _make_csv_of_exact_size(target_bytes: int) -> bytes:
+    header = b"id,payload\n"
+    payload = "a" * 10_000
+    parts = [header]
+    total_len = len(header)
+    row_idx = 0
+    while True:
+        row_bytes = f"{row_idx},{payload}\n".encode()
+        if total_len + len(row_bytes) > target_bytes - 64:
+            break
+        parts.append(row_bytes)
+        total_len += len(row_bytes)
+        row_idx += 1
+
+    remaining = target_bytes - total_len
+    prefix = f"{row_idx},".encode()
+    pad_len = remaining - len(prefix) - 1
+    assert pad_len >= 1
+    parts.append(prefix + (b"b" * pad_len) + b"\n")
+    result = b"".join(parts)
+    assert len(result) == target_bytes
+    return result
+
+
+def _make_xlsx_of_exact_size(target_bytes: int) -> bytes:
+    base_bytes = _make_xlsx_bytes(pd.DataFrame({"id": [1, 2], "segment": ["A", "B"]}))
+
+    def _build_with_pad(padding: bytes) -> bytes:
+        out_buf = BytesIO()
+        with (
+            zipfile.ZipFile(BytesIO(base_bytes), "r") as src,
+            zipfile.ZipFile(out_buf, "w") as dst,
+        ):
+            for info in src.infolist():
+                dst.writestr(info, src.read(info.filename))
+            dst.writestr("xl/media/pad.bin", padding, compress_type=zipfile.ZIP_STORED)
+        return out_buf.getvalue()
+
+    overhead = len(_build_with_pad(b""))
+    pad_size = target_bytes - overhead
+    assert pad_size >= 0
+    result = _build_with_pad(b"0" * pad_size)
+    assert len(result) == target_bytes
+    return result
+
+
 def test_csv_upload_preview_override_and_immutability() -> None:
     """User can upload CSV, preview rows with pagination, override schema, and preserve raw file."""
     client, storage = _make_client()
@@ -390,6 +437,99 @@ def test_upload_validation_rejects_empty_oversized_unsupported_and_malformed() -
     assert oversized_resp.status_code == 413
     assert "1 MB" in oversized_resp.json()["message"]
     assert len(storage.objects) == 0
+
+
+def test_upload_enforces_default_10mb_boundary_for_csv_and_xlsx() -> None:
+    """Default 10 MB limit allows <= 10 MB and rejects > 10 MB for both CSV and XLSX."""
+    ten_mb = 10 * 1024 * 1024
+    client, storage = _make_client()
+    headers = {"Authorization": "Bearer token-user-a"}
+    project_id = client.post(
+        "/api/v1/projects",
+        headers=headers,
+        json={"name": "10MB Boundary Project"},
+    ).json()["id"]
+
+    # Below 10 MB CSV -> accepted
+    below_csv = _make_csv_of_exact_size(ten_mb - 512)
+    below_csv_resp = client.post(
+        f"/api/v1/projects/{project_id}/datasets",
+        headers=headers,
+        files={"file": ("below.csv", below_csv, "text/csv")},
+    )
+    assert below_csv_resp.status_code == 201
+    assert below_csv_resp.json()["file_size_bytes"] == ten_mb - 512
+
+    # Exactly 10 MB CSV -> accepted
+    exact_csv = _make_csv_of_exact_size(ten_mb)
+    exact_csv_resp = client.post(
+        f"/api/v1/projects/{project_id}/datasets",
+        headers=headers,
+        files={"file": ("exact.csv", exact_csv, "text/csv")},
+    )
+    assert exact_csv_resp.status_code == 201
+    assert exact_csv_resp.json()["file_size_bytes"] == ten_mb
+
+    # Below 10 MB XLSX -> accepted
+    below_xlsx = _make_xlsx_of_exact_size(ten_mb - 512)
+    below_xlsx_resp = client.post(
+        f"/api/v1/projects/{project_id}/datasets",
+        headers=headers,
+        files={
+            "file": (
+                "below.xlsx",
+                below_xlsx,
+                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            )
+        },
+    )
+    assert below_xlsx_resp.status_code == 201
+    assert below_xlsx_resp.json()["file_size_bytes"] == ten_mb - 512
+
+    # Exactly 10 MB XLSX -> accepted
+    exact_xlsx = _make_xlsx_of_exact_size(ten_mb)
+    exact_xlsx_resp = client.post(
+        f"/api/v1/projects/{project_id}/datasets",
+        headers=headers,
+        files={
+            "file": (
+                "exact.xlsx",
+                exact_xlsx,
+                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            )
+        },
+    )
+    assert exact_xlsx_resp.status_code == 201
+    assert exact_xlsx_resp.json()["file_size_bytes"] == ten_mb
+
+    stored_count_before_rejects = len(storage.objects)
+
+    # Exceeding 10 MB CSV -> 413 rejected before storage write
+    over_csv = _make_csv_of_exact_size(ten_mb + 1)
+    over_csv_resp = client.post(
+        f"/api/v1/projects/{project_id}/datasets",
+        headers=headers,
+        files={"file": ("over.csv", over_csv, "text/csv")},
+    )
+    assert over_csv_resp.status_code == 413
+    assert "10 MB" in over_csv_resp.json()["message"]
+
+    # Exceeding 10 MB XLSX -> 413 rejected before storage write
+    over_xlsx = _make_xlsx_of_exact_size(ten_mb + 1)
+    over_xlsx_resp = client.post(
+        f"/api/v1/projects/{project_id}/datasets",
+        headers=headers,
+        files={
+            "file": (
+                "over.xlsx",
+                over_xlsx,
+                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            )
+        },
+    )
+    assert over_xlsx_resp.status_code == 413
+    assert "10 MB" in over_xlsx_resp.json()["message"]
+    assert len(storage.objects) == stored_count_before_rejects
 
 
 def test_upload_enforces_configurable_row_and_column_limits() -> None:

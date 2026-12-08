@@ -1,14 +1,22 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import type { User } from "@supabase/supabase-js";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import HomePage from "@/app/page";
+import ReportsPage from "@/app/reports/page";
 import { ApiStatusCard } from "@/components/ApiStatusCard";
 import { AppShell } from "@/components/AppShell";
-import { AuthProvider } from "@/components/AuthProvider";
+import { AuthContext, AuthProvider, type AuthContextValue } from "@/components/AuthProvider";
+
+const MOCK_USER = {
+  id: "11111111-1111-1111-1111-111111111111",
+  email: "alice@example.com",
+} as User;
 
 describe("DataForge shell", () => {
   afterEach(() => {
     vi.restoreAllMocks();
+    vi.unstubAllEnvs();
   });
 
   it("renders all main navigation sections", () => {
@@ -27,6 +35,7 @@ describe("DataForge shell", () => {
     expect(screen.getByRole("link", { name: "Projects" })).toHaveAttribute("href", "/projects");
     expect(screen.getByRole("link", { name: "Datasets" })).toHaveAttribute("href", "/datasets");
     expect(screen.getByRole("link", { name: "Reports" })).toHaveAttribute("href", "/reports");
+    expect(screen.getByRole("link", { name: "Settings" })).toHaveAttribute("href", "/settings");
   });
 
   it("displays connected backend health metadata when /api/v1/health succeeds", async () => {
@@ -53,15 +62,67 @@ describe("DataForge shell", () => {
     expect(screen.getByText("0.1.0")).toBeInTheDocument();
   });
 
-  it("shows an actionable unreachable message when the health request fails", async () => {
-    vi.spyOn(globalThis, "fetch").mockRejectedValue(new Error("Connection refused"));
+  it("shows a friendly unavailable message without technical details and retries cleanly", async () => {
+    const consoleErrorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const fetchSpy = vi
+      .spyOn(globalThis, "fetch")
+      .mockRejectedValueOnce(new Error("Connection refused"))
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            status: "ok",
+            service: "DataForge API",
+            version: "0.1.0",
+            environment: "test",
+            timestamp: "2026-12-08T10:00:00Z",
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        ),
+      );
 
     render(<ApiStatusCard />);
 
     await waitFor(() => {
-      expect(screen.getByText("Backend unreachable")).toBeInTheDocument();
+      expect(screen.getByText("Unable to connect to DataForge")).toBeInTheDocument();
     });
-    expect(screen.getByText("Connection refused")).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "We're having trouble connecting to the DataForge service right now. Please try again in a moment.",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/Backend unreachable/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Connection refused/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/uv run/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/uvicorn/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/localhost:8000/i)).not.toBeInTheDocument();
+    expect(consoleErrorSpy).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(screen.getByRole("button", { name: "Retry connection" }));
+    await waitFor(() => {
+      expect(screen.getByText("Connected")).toBeInTheDocument();
+    });
+    expect(fetchSpy).toHaveBeenCalledTimes(2);
+  });
+
+  it("handles unexpected API responses and renders friendly production error messaging", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.stubEnv("NODE_ENV", "production");
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      new Response(JSON.stringify({ unexpected: true }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      }),
+    );
+
+    render(<ApiStatusCard />);
+
+    await waitFor(() => {
+      expect(screen.getByText("Unable to connect to DataForge")).toBeInTheDocument();
+    });
+    expect(
+      screen.getByText("DataForge is temporarily unavailable. Please try again shortly."),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("Connected")).not.toBeInTheDocument();
   });
 
   it("renders overview quick-start links and downloadable sample CSV", async () => {
@@ -85,6 +146,8 @@ describe("DataForge shell", () => {
     );
 
     expect(screen.getByText("DataForge Workspace")).toBeInTheDocument();
+    expect(screen.queryByText(/Release Ready/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/v0\.1\.0 · Release Ready/i)).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: /Download Sample CSV/i })).toHaveAttribute(
       "href",
       "/sample-datasets/customer_churn_demo.csv",
@@ -94,9 +157,86 @@ describe("DataForge shell", () => {
       "href",
       "/reports",
     );
+    expect(screen.getByRole("link", { name: "Sign in / Account" })).toHaveAttribute("href", "/auth");
+    expect(screen.queryByRole("link", { name: "Account" })).not.toBeInTheDocument();
+
+    expect(screen.getByRole("heading", { name: "End-to-End Workflow" })).toBeInTheDocument();
+    expect(
+      screen.queryByRole("heading", { name: "End-to-End Workflow Architecture" }),
+    ).not.toBeInTheDocument();
+
+    for (const stepTitle of [
+      "1. Ingest & Validate",
+      "2. Profile & EDA",
+      "3. Preprocess & Train",
+      "4. Explain & Report",
+    ]) {
+      expect(screen.getByRole("heading", { name: stepTitle })).toBeInTheDocument();
+    }
+
+    for (const removedLabel of [
+      "Milestones 1–2",
+      "Milestone 3",
+      "Milestones 4–5",
+      "Milestones 6–7",
+    ]) {
+      expect(screen.queryByText(removedLabel)).not.toBeInTheDocument();
+    }
 
     await waitFor(() => {
       expect(screen.getByText("Connected")).toBeInTheDocument();
     });
+  });
+
+  it("shows Account instead of Sign in / Account on Overview when authenticated", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          status: "ok",
+          service: "DataForge API",
+          version: "0.1.0",
+          environment: "test",
+          timestamp: "2026-12-08T10:00:00Z",
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      ),
+    );
+
+    const authValue: AuthContextValue = {
+      user: MOCK_USER,
+      accessToken: "jwt-alice",
+      loading: false,
+      configured: true,
+      signIn: vi.fn().mockResolvedValue({ error: null }),
+      signUp: vi.fn().mockResolvedValue({ error: null }),
+      signOut: vi.fn().mockResolvedValue(undefined),
+    };
+
+    render(
+      <AuthContext.Provider value={authValue}>
+        <HomePage />
+      </AuthContext.Provider>,
+    );
+
+    expect(screen.getByRole("link", { name: "Account" })).toHaveAttribute("href", "/auth");
+    expect(screen.queryByRole("link", { name: "Sign in / Account" })).not.toBeInTheDocument();
+
+    await waitFor(() => {
+      expect(screen.getByText("Connected")).toBeInTheDocument();
+    });
+  });
+
+  it("renders ReportsPage inside the shared AppShell navigation and container", () => {
+    render(
+      <AuthProvider>
+        <ReportsPage />
+      </AuthProvider>,
+    );
+
+    const nav = screen.getByRole("navigation", { name: "Main navigation" });
+    for (const label of ["Overview", "Projects", "Datasets", "Experiments", "Reports", "Settings"]) {
+      expect(nav).toHaveTextContent(label);
+    }
+    expect(screen.getByRole("heading", { name: /Reports & Exports/i })).toBeInTheDocument();
   });
 });

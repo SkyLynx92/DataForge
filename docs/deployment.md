@@ -57,6 +57,7 @@ Verify in Supabase Authentication settings that your production Vercel frontend 
    - `NEXT_PUBLIC_SUPABASE_URL`
    - `NEXT_PUBLIC_SUPABASE_ANON_KEY`
    - `NEXT_PUBLIC_API_BASE_URL=https://your-render-api.onrender.com`
+   - `NEXT_PUBLIC_MAX_UPLOAD_MB=10`
 4. Deploy and verify [`apps/web/next.config.mjs`](../apps/web/next.config.mjs) security headers (`X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`) are present.
 
 ---

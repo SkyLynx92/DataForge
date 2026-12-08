@@ -110,10 +110,12 @@ export function DatasetProfilePanel({
 
   return (
     <section className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+      <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
         <div>
-          <h2 className="text-base font-semibold text-slate-900">Data Quality &amp; Profile</h2>
-          <p className="mt-1 text-xs text-slate-600">
+          <h2 className="text-base font-semibold text-slate-900 dark:text-slate-50">
+            Data Quality &amp; Profile
+          </h2>
+          <p className="mt-1 text-xs text-slate-600 dark:text-slate-400">
             Computed deterministically in Python (missingness, duplicates, quantiles, IQR outliers,
             and cardinality).
           </p>
@@ -131,7 +133,7 @@ export function DatasetProfilePanel({
                       setErrorMessage(err instanceof Error ? err.message : "Export failed."),
                     );
                 }}
-                className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
               >
                 Export Profile CSV
               </button>
@@ -144,7 +146,7 @@ export function DatasetProfilePanel({
                       setErrorMessage(err instanceof Error ? err.message : "Export failed."),
                     );
                 }}
-                className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
               >
                 Export Profile JSON
               </button>
@@ -154,7 +156,7 @@ export function DatasetProfilePanel({
             type="button"
             disabled={isRunning}
             onClick={() => void handleRunProfile()}
-            className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
+            className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50 dark:bg-indigo-600 dark:text-white dark:hover:bg-indigo-500"
           >
             {isRunning ? "Profiling…" : result ? "Rerun profile" : "Run profile"}
           </button>
@@ -162,14 +164,17 @@ export function DatasetProfilePanel({
       </div>
 
       {isRunning && activeJob ? (
-        <div role="status" className="rounded-xl border border-indigo-200 bg-indigo-50 p-4 text-sm">
-          <div className="flex items-center justify-between font-medium text-indigo-950">
+        <div
+          role="status"
+          className="rounded-xl border border-indigo-200 bg-indigo-50 p-4 text-sm dark:border-indigo-800/80 dark:bg-indigo-950/60"
+        >
+          <div className="flex items-center justify-between font-medium text-indigo-950 dark:text-indigo-100">
             <span>Profiling job ({activeJob.status})</span>
             <span>{activeJob.progress}%</span>
           </div>
-          <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-indigo-200">
+          <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-indigo-200 dark:bg-indigo-900">
             <div
-              className="h-full bg-indigo-600 transition-all"
+              className="h-full bg-indigo-600 transition-all dark:bg-indigo-400"
               style={{ width: `${activeJob.progress}%` }}
             />
           </div>
@@ -177,46 +182,49 @@ export function DatasetProfilePanel({
       ) : null}
 
       {errorMessage ? (
-        <div role="alert" className="rounded-lg border border-rose-200 bg-rose-50 p-4 text-sm text-rose-900">
+        <div
+          role="alert"
+          className="rounded-lg border border-rose-200 bg-rose-50 p-4 text-sm text-rose-900 dark:border-rose-800/80 dark:bg-rose-950/60 dark:text-rose-200"
+        >
           {errorMessage}
         </div>
       ) : null}
 
       {loading && !result ? (
-        <div className="rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-600">
+        <div className="rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-600 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-400">
           Loading profiling summary…
         </div>
       ) : !result ? (
-        <div className="rounded-xl border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-600">
+        <div className="rounded-xl border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-400">
           No profile computed yet. Click <strong>Run profile</strong> above to analyze missing
           values, duplicates, distributions, and quality flags.
         </div>
       ) : (
         <>
           <dl className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-            <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-              <dt className="text-xs text-slate-500">Duplicate Rows</dt>
-              <dd className="mt-1 text-lg font-semibold text-slate-900">
+            <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+              <dt className="text-xs text-slate-500 dark:text-slate-400">Duplicate Rows</dt>
+              <dd className="mt-1 text-lg font-semibold text-slate-900 dark:text-slate-50">
                 {result.profile.summary.duplicate_row_count.toLocaleString()} (
                 {result.profile.summary.duplicate_row_pct}%)
               </dd>
             </div>
-            <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-              <dt className="text-xs text-slate-500">Missing Cells</dt>
-              <dd className="mt-1 text-lg font-semibold text-slate-900">
+            <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+              <dt className="text-xs text-slate-500 dark:text-slate-400">Missing Cells</dt>
+              <dd className="mt-1 text-lg font-semibold text-slate-900 dark:text-slate-50">
                 {result.profile.summary.total_missing_cells.toLocaleString()} (
                 {result.profile.summary.total_missing_pct}%)
               </dd>
             </div>
-            <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-              <dt className="text-xs text-slate-500">Constant Columns</dt>
-              <dd className="mt-1 text-lg font-semibold text-slate-900">
+            <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+              <dt className="text-xs text-slate-500 dark:text-slate-400">Constant Columns</dt>
+              <dd className="mt-1 text-lg font-semibold text-slate-900 dark:text-slate-50">
                 {result.profile.summary.constant_columns.length}
               </dd>
             </div>
-            <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-              <dt className="text-xs text-slate-500">Potential ID Columns</dt>
-              <dd className="mt-1 text-lg font-semibold text-slate-900">
+            <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+              <dt className="text-xs text-slate-500 dark:text-slate-400">Potential ID Columns</dt>
+              <dd className="mt-1 text-lg font-semibold text-slate-900 dark:text-slate-50">
                 {result.profile.summary.potential_id_columns.length}
               </dd>
             </div>
@@ -225,7 +233,7 @@ export function DatasetProfilePanel({
           {result.profile.summary.constant_columns.length > 0 ||
           result.profile.summary.potential_id_columns.length > 0 ||
           result.profile.summary.high_missing_columns.length > 0 ? (
-            <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-xs text-amber-950 space-y-1">
+            <div className="space-y-1 rounded-xl border border-amber-200 bg-amber-50 p-4 text-xs text-amber-950 dark:border-amber-800/80 dark:bg-amber-950/60 dark:text-amber-200">
               <p className="font-semibold">Quality flags</p>
               {result.profile.summary.constant_columns.length > 0 ? (
                 <p>Constant columns: {result.profile.summary.constant_columns.join(", ")}</p>
@@ -242,9 +250,9 @@ export function DatasetProfilePanel({
             </div>
           ) : null}
 
-          <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm">
-            <table className="min-w-full divide-y divide-slate-200 text-left text-xs">
-              <thead className="bg-slate-50 text-slate-700">
+          <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
+            <table className="min-w-full divide-y divide-slate-200 text-left text-xs dark:divide-slate-800">
+              <thead className="bg-slate-50 text-slate-700 dark:bg-slate-800/70 dark:text-slate-300">
                 <tr>
                   <th className="px-4 py-3">Column</th>
                   <th className="px-4 py-3">Type</th>
@@ -253,34 +261,34 @@ export function DatasetProfilePanel({
                   <th className="px-4 py-3">Summary Metrics</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                 {result.profile.columns.map((col) => (
-                  <tr key={col.name}>
-                    <td className="px-4 py-3 font-medium text-slate-900">
+                  <tr key={col.name} className="hover:bg-slate-50 dark:hover:bg-slate-800/50">
+                    <td className="px-4 py-3 font-medium text-slate-900 dark:text-slate-100">
                       <div>{col.name}</div>
                       {col.is_constant ? (
-                        <span className="mt-1 inline-block rounded bg-amber-100 px-1.5 py-0.5 text-[10px] text-amber-900">
+                        <span className="mt-1 inline-block rounded bg-amber-100 px-1.5 py-0.5 text-[10px] text-amber-900 dark:bg-amber-950/70 dark:text-amber-200">
                           constant
                         </span>
                       ) : null}
                       {col.is_potential_id ? (
-                        <span className="mt-1 inline-block rounded bg-slate-100 px-1.5 py-0.5 text-[10px] text-slate-700">
+                        <span className="mt-1 inline-block rounded bg-slate-100 px-1.5 py-0.5 text-[10px] text-slate-700 dark:bg-slate-800 dark:text-slate-300">
                           potential ID
                         </span>
                       ) : null}
                     </td>
                     <td className="px-4 py-3">
-                      <span className="rounded bg-indigo-50 px-2 py-0.5 font-medium text-indigo-800">
+                      <span className="rounded bg-indigo-50 px-2 py-0.5 font-medium text-indigo-800 dark:bg-indigo-950/70 dark:text-indigo-200">
                         {col.effective_type}
                       </span>
                     </td>
-                    <td className="px-4 py-3 text-slate-700">
+                    <td className="px-4 py-3 text-slate-700 dark:text-slate-300">
                       {col.missing_count} ({col.missing_pct}%)
                     </td>
-                    <td className="px-4 py-3 text-slate-700">
+                    <td className="px-4 py-3 text-slate-700 dark:text-slate-300">
                       {col.unique_count} ({Math.round(col.cardinality_ratio * 100)}%)
                     </td>
-                    <td className="px-4 py-3 text-slate-700">
+                    <td className="px-4 py-3 text-slate-700 dark:text-slate-300">
                       {col.numeric_stats ? (
                         <div className="grid grid-cols-2 gap-x-4 gap-y-0.5 sm:grid-cols-3">
                           <span>Mean: {formatNumber(col.numeric_stats.mean)}</span>
@@ -310,7 +318,7 @@ export function DatasetProfilePanel({
                           {col.categorical_stats.top_values.slice(0, 4).map((item) => (
                             <span
                               key={item.value}
-                              className="rounded bg-slate-100 px-2 py-0.5 text-[11px]"
+                              className="rounded bg-slate-100 px-2 py-0.5 text-[11px] dark:bg-slate-800 dark:text-slate-200"
                             >
                               {item.value}: {item.count} ({item.pct}%)
                             </span>

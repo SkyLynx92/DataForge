@@ -12,6 +12,7 @@ import {
 } from "recharts";
 
 import { AiExplanationCard } from "@/components/AiExplanationCard";
+import { useTheme } from "@/components/ThemeProvider";
 import {
   compareExperiments,
   createExperiment,
@@ -30,6 +31,7 @@ import {
   type TargetInspectResponse,
   type TaskType,
 } from "@/lib/api";
+import { getChartTheme } from "@/lib/theme";
 
 function triggerBlobDownload(blob: Blob, filename: string) {
   const url = URL.createObjectURL(blob);
@@ -70,6 +72,17 @@ export function DatasetModelLabPanel({
   accessToken: string;
   columns: ColumnSchemaItem[];
 }) {
+  const { resolvedTheme } = useTheme();
+  const chartTheme = getChartTheme(resolvedTheme);
+  const tooltipContentStyle = {
+    backgroundColor: chartTheme.tooltipBackground,
+    borderColor: chartTheme.tooltipBorder,
+    borderRadius: "0.5rem",
+    color: chartTheme.tooltipText,
+    fontSize: "12px",
+  };
+  const tooltipLabelStyle = { color: chartTheme.tooltipLabel, fontWeight: 600 };
+  const tooltipItemStyle = { color: chartTheme.tooltipText };
   const [targetColumn, setTargetColumn] = useState<string>(
     columns[columns.length - 1]?.name ?? "",
   );
@@ -280,18 +293,18 @@ export function DatasetModelLabPanel({
 
   return (
     <section className="space-y-6">
-      <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+      <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
-            <h2 className="text-base font-semibold text-slate-900">
+            <h2 className="text-base font-semibold text-slate-900 dark:text-slate-50">
               Model Lab &amp; Experiment Setup
             </h2>
-            <p className="mt-1 text-xs text-slate-600">
+            <p className="mt-1 text-xs text-slate-600 dark:text-slate-400">
               Fits Milestone 4 preprocessing strictly on training folds before evaluating baseline
               and candidate models on held-out test rows.
             </p>
           </div>
-          <span className="rounded-full bg-indigo-50 px-3 py-1 text-xs font-medium text-indigo-800">
+          <span className="rounded-full bg-indigo-50 px-3 py-1 text-xs font-medium text-indigo-800 dark:bg-indigo-950/70 dark:text-indigo-200">
             Held-Out Test Evaluation
           </span>
         </div>
@@ -299,7 +312,7 @@ export function DatasetModelLabPanel({
         {errorMessage ? (
           <p
             role="alert"
-            className="mt-4 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-800"
+            className="mt-4 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-800 dark:border-rose-800/80 dark:bg-rose-950/60 dark:text-rose-200"
           >
             {errorMessage}
           </p>
@@ -308,7 +321,7 @@ export function DatasetModelLabPanel({
         {statusMessage ? (
           <p
             role="status"
-            className="mt-4 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-900"
+            className="mt-4 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-900 dark:border-emerald-800/80 dark:bg-emerald-950/60 dark:text-emerald-200"
           >
             {statusMessage}
           </p>
@@ -316,7 +329,10 @@ export function DatasetModelLabPanel({
 
         <div className="mt-5 grid gap-4 md:grid-cols-3">
           <div>
-            <label htmlFor="lab-target" className="block text-xs font-medium text-slate-700">
+            <label
+              htmlFor="lab-target"
+              className="block text-xs font-medium text-slate-700 dark:text-slate-300"
+            >
               Target Column
             </label>
             <div className="mt-1 flex gap-2">
@@ -324,7 +340,7 @@ export function DatasetModelLabPanel({
                 id="lab-target"
                 value={targetColumn}
                 onChange={(e) => setTargetColumn(e.target.value)}
-                className="w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-sm text-slate-900"
+                className="w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
               >
                 {columns.map((col) => (
                   <option key={col.name} value={col.name}>
@@ -336,7 +352,7 @@ export function DatasetModelLabPanel({
                 type="button"
                 disabled={inspecting || !targetColumn}
                 onClick={() => void handleInspectTarget()}
-                className="shrink-0 rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+                className="shrink-0 rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
               >
                 {inspecting ? "Inspecting..." : "Inspect"}
               </button>
@@ -344,14 +360,17 @@ export function DatasetModelLabPanel({
           </div>
 
           <div>
-            <label htmlFor="lab-task" className="block text-xs font-medium text-slate-700">
+            <label
+              htmlFor="lab-task"
+              className="block text-xs font-medium text-slate-700 dark:text-slate-300"
+            >
               Task Type (Confirm)
             </label>
             <select
               id="lab-task"
               value={taskType}
               onChange={(e) => handleTaskTypeChange(e.target.value as TaskType)}
-              className="mt-1 w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-sm text-slate-900"
+              className="mt-1 w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
             >
               <option value="classification">Classification</option>
               <option value="regression">Regression</option>
@@ -359,14 +378,17 @@ export function DatasetModelLabPanel({
           </div>
 
           <div>
-            <label htmlFor="lab-prep" className="block text-xs font-medium text-slate-700">
+            <label
+              htmlFor="lab-prep"
+              className="block text-xs font-medium text-slate-700 dark:text-slate-300"
+            >
               Preprocessing Configuration
             </label>
             <select
               id="lab-prep"
               value={selectedPrepId}
               onChange={(e) => setSelectedPrepId(e.target.value)}
-              className="mt-1 w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-sm text-slate-900"
+              className="mt-1 w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
             >
               <option value="__inline__">Default Safe Pipeline (median + standard + onehot)</option>
               {prepConfigs.map((cfg) => (
@@ -378,7 +400,10 @@ export function DatasetModelLabPanel({
           </div>
 
           <div>
-            <label htmlFor="lab-exp-name" className="block text-xs font-medium text-slate-700">
+            <label
+              htmlFor="lab-exp-name"
+              className="block text-xs font-medium text-slate-700 dark:text-slate-300"
+            >
               Experiment Name (optional)
             </label>
             <input
@@ -387,12 +412,15 @@ export function DatasetModelLabPanel({
               placeholder={`${taskType} (${targetColumn || "target"})`}
               value={experimentName}
               onChange={(e) => setExperimentName(e.target.value)}
-              className="mt-1 w-full rounded-md border border-slate-300 px-2.5 py-1.5 text-sm text-slate-900"
+              className="mt-1 w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-sm text-slate-900 placeholder:text-slate-400 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:placeholder:text-slate-500"
             />
           </div>
 
           <div>
-            <label htmlFor="lab-test-size" className="block text-xs font-medium text-slate-700">
+            <label
+              htmlFor="lab-test-size"
+              className="block text-xs font-medium text-slate-700 dark:text-slate-300"
+            >
               Held-Out Test Ratio
             </label>
             <input
@@ -403,13 +431,16 @@ export function DatasetModelLabPanel({
               step="0.05"
               value={testSize}
               onChange={(e) => setTestSize(Number(e.target.value) || 0.2)}
-              className="mt-1 w-full rounded-md border border-slate-300 px-2.5 py-1.5 text-sm text-slate-900"
+              className="mt-1 w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
             />
           </div>
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label htmlFor="lab-seed" className="block text-xs font-medium text-slate-700">
+              <label
+                htmlFor="lab-seed"
+                className="block text-xs font-medium text-slate-700 dark:text-slate-300"
+              >
                 Random Seed
               </label>
               <input
@@ -418,16 +449,17 @@ export function DatasetModelLabPanel({
                 min="0"
                 value={randomSeed}
                 onChange={(e) => setRandomSeed(Number(e.target.value) || 0)}
-                className="mt-1 w-full rounded-md border border-slate-300 px-2.5 py-1.5 text-sm text-slate-900"
+                className="mt-1 w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
               />
             </div>
             <div className="flex items-end pb-1.5">
-              <label className="flex items-center gap-1.5 text-xs text-slate-800">
+              <label className="flex items-center gap-1.5 text-xs text-slate-800 dark:text-slate-200">
                 <input
                   type="checkbox"
                   disabled={taskType !== "classification"}
                   checked={stratify}
                   onChange={(e) => setStratify(e.target.checked)}
+                  className="accent-indigo-600 dark:accent-indigo-400"
                 />
                 Stratify split
               </label>
@@ -436,17 +468,21 @@ export function DatasetModelLabPanel({
         </div>
 
         {inspection ? (
-          <div className="mt-4 rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs text-slate-700">
-            <p className="font-semibold text-slate-900">{inspection.rationale}</p>
+          <div className="mt-4 rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs text-slate-700 dark:border-slate-800 dark:bg-slate-800/60 dark:text-slate-300">
+            <p className="font-semibold text-slate-900 dark:text-slate-100">
+              {inspection.rationale}
+            </p>
             <p className="mt-1">
               Non-null: {inspection.non_null_count} · Nulls: {inspection.null_count} · Unique:{" "}
               {inspection.unique_count}
             </p>
             {inspection.imbalance_warning ? (
-              <p className="mt-1 font-medium text-amber-800">{inspection.imbalance_warning}</p>
+              <p className="mt-1 font-medium text-amber-800 dark:text-amber-300">
+                {inspection.imbalance_warning}
+              </p>
             ) : null}
             {inspection.leakage_warnings.map((warn, idx) => (
-              <p key={idx} className="mt-1 font-medium text-rose-700">
+              <p key={idx} className="mt-1 font-medium text-rose-700 dark:text-rose-300">
                 {warn}
               </p>
             ))}
@@ -454,20 +490,21 @@ export function DatasetModelLabPanel({
         ) : null}
 
         <div className="mt-5">
-          <p className="text-xs font-medium text-slate-700">
+          <p className="text-xs font-medium text-slate-700 dark:text-slate-300">
             Models to Train (baseline always included)
           </p>
           <div className="mt-2 flex flex-wrap gap-2">
             {modelOptions.map((opt) => (
               <label
                 key={opt.id}
-                className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs text-slate-800"
+                className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs text-slate-800 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
               >
                 <input
                   type="checkbox"
                   disabled={opt.baseline}
                   checked={selectedModels.includes(opt.id)}
                   onChange={() => handleToggleModel(opt.id, opt.baseline)}
+                  className="accent-indigo-600 dark:accent-indigo-400"
                 />
                 <span>{opt.label}</span>
               </label>
@@ -475,8 +512,8 @@ export function DatasetModelLabPanel({
           </div>
         </div>
 
-        <div className="mt-5 flex items-center justify-between border-t border-slate-100 pt-4">
-          <span className="text-xs text-slate-500">
+        <div className="mt-5 flex items-center justify-between border-t border-slate-100 pt-4 dark:border-slate-800">
+          <span className="text-xs text-slate-500 dark:text-slate-400">
             {training
               ? `Training models in background worker${jobProgress !== null ? ` (${jobProgress}%)` : ""}...`
               : "Models and fitted preprocessing pipelines are saved as private owner-scoped artifacts."}
@@ -485,7 +522,7 @@ export function DatasetModelLabPanel({
             type="button"
             disabled={training || !targetColumn}
             onClick={() => void handleStartTraining()}
-            className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
+            className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50 dark:bg-indigo-600 dark:text-white dark:hover:bg-indigo-500"
           >
             {training ? "Training..." : "Start Training"}
           </button>
@@ -493,39 +530,39 @@ export function DatasetModelLabPanel({
       </div>
 
       {activeExperiment && activeMetrics ? (
-        <div className="space-y-4 rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+        <div className="space-y-4 rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h3 className="text-sm font-semibold text-slate-900">
+              <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-50">
                 Evaluation: {activeExperiment.name}
               </h3>
-              <p className="text-xs text-slate-600">
+              <p className="text-xs text-slate-600 dark:text-slate-400">
                 Best: <span className="font-medium">{activeMetrics.best_model_display_name}</span> ·
                 Train {activeMetrics.split.train_rows} / Test {activeMetrics.split.test_rows} · Seed{" "}
                 {activeMetrics.split.random_seed}
               </p>
             </div>
-            <span className="rounded bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-800">
+            <span className="rounded bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-800 dark:bg-emerald-950/70 dark:text-emerald-200">
               {activeExperiment.task_type}
             </span>
           </div>
 
-          <p className="rounded bg-slate-50 px-3 py-2 text-xs text-slate-600">
+          <p className="rounded bg-slate-50 px-3 py-2 text-xs text-slate-600 dark:bg-slate-800/60 dark:text-slate-300">
             {activeMetrics.disclosure}
           </p>
 
           {activeMetrics.warnings.length > 0 ? (
-            <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
+            <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900 dark:border-amber-800/80 dark:bg-amber-950/60 dark:text-amber-200">
               {activeMetrics.warnings.map((w, idx) => (
                 <p key={idx}>{w}</p>
               ))}
             </div>
           ) : null}
 
-          <div className="overflow-x-auto rounded-lg border border-slate-200">
+          <div className="overflow-x-auto rounded-lg border border-slate-200 dark:border-slate-800">
             {activeExperiment.task_type === "classification" ? (
-              <table className="min-w-full divide-y divide-slate-200 text-left text-xs">
-                <thead className="bg-slate-50 text-slate-700">
+              <table className="min-w-full divide-y divide-slate-200 text-left text-xs dark:divide-slate-800">
+                <thead className="bg-slate-50 text-slate-700 dark:bg-slate-800/70 dark:text-slate-300">
                   <tr>
                     <th className="px-3 py-2">Model</th>
                     <th className="px-3 py-2">Accuracy</th>
@@ -536,13 +573,13 @@ export function DatasetModelLabPanel({
                     <th className="px-3 py-2">ROC-AUC</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100">
+                <tbody className="divide-y divide-slate-100 text-slate-700 dark:divide-slate-800 dark:text-slate-300">
                   {activeMetrics.models.map((row) => (
-                    <tr key={row.model_name}>
-                      <td className="px-3 py-2 font-medium text-slate-900">
+                    <tr key={row.model_name} className="hover:bg-slate-50 dark:hover:bg-slate-800/50">
+                      <td className="px-3 py-2 font-medium text-slate-900 dark:text-slate-100">
                         {row.display_name}{" "}
                         {row.model_name === activeMetrics.best_model_name ? (
-                          <span className="ml-1 rounded bg-emerald-100 px-1.5 py-0.5 text-[10px] text-emerald-900">
+                          <span className="ml-1 rounded bg-emerald-100 px-1.5 py-0.5 text-[10px] text-emerald-900 dark:bg-emerald-950/80 dark:text-emerald-200">
                             Best
                           </span>
                         ) : null}
@@ -551,7 +588,7 @@ export function DatasetModelLabPanel({
                       <td className="px-3 py-2">{formatMetric(row.metrics.precision_weighted)}</td>
                       <td className="px-3 py-2">{formatMetric(row.metrics.recall_weighted)}</td>
                       <td className="px-3 py-2">{formatMetric(row.metrics.f1_macro)}</td>
-                      <td className="px-3 py-2 font-semibold">
+                      <td className="px-3 py-2 font-semibold text-slate-900 dark:text-slate-100">
                         {formatMetric(row.metrics.f1_weighted)}
                       </td>
                       <td className="px-3 py-2">{formatMetric(row.metrics.roc_auc)}</td>
@@ -560,8 +597,8 @@ export function DatasetModelLabPanel({
                 </tbody>
               </table>
             ) : (
-              <table className="min-w-full divide-y divide-slate-200 text-left text-xs">
-                <thead className="bg-slate-50 text-slate-700">
+              <table className="min-w-full divide-y divide-slate-200 text-left text-xs dark:divide-slate-800">
+                <thead className="bg-slate-50 text-slate-700 dark:bg-slate-800/70 dark:text-slate-300">
                   <tr>
                     <th className="px-3 py-2">Model</th>
                     <th className="px-3 py-2">RMSE</th>
@@ -570,18 +607,20 @@ export function DatasetModelLabPanel({
                     <th className="px-3 py-2">R²</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100">
+                <tbody className="divide-y divide-slate-100 text-slate-700 dark:divide-slate-800 dark:text-slate-300">
                   {activeMetrics.models.map((row) => (
-                    <tr key={row.model_name}>
-                      <td className="px-3 py-2 font-medium text-slate-900">
+                    <tr key={row.model_name} className="hover:bg-slate-50 dark:hover:bg-slate-800/50">
+                      <td className="px-3 py-2 font-medium text-slate-900 dark:text-slate-100">
                         {row.display_name}{" "}
                         {row.model_name === activeMetrics.best_model_name ? (
-                          <span className="ml-1 rounded bg-emerald-100 px-1.5 py-0.5 text-[10px] text-emerald-900">
+                          <span className="ml-1 rounded bg-emerald-100 px-1.5 py-0.5 text-[10px] text-emerald-900 dark:bg-emerald-950/80 dark:text-emerald-200">
                             Best
                           </span>
                         ) : null}
                       </td>
-                      <td className="px-3 py-2 font-semibold">{formatMetric(row.metrics.rmse)}</td>
+                      <td className="px-3 py-2 font-semibold text-slate-900 dark:text-slate-100">
+                        {formatMetric(row.metrics.rmse)}
+                      </td>
                       <td className="px-3 py-2">{formatMetric(row.metrics.mae)}</td>
                       <td className="px-3 py-2">{formatMetric(row.metrics.mse)}</td>
                       <td className="px-3 py-2">{formatMetric(row.metrics.r2)}</td>
@@ -595,32 +634,42 @@ export function DatasetModelLabPanel({
           {activeExperiment.task_type === "classification" &&
           bestModelEntry?.metrics.confusion_matrix ? (
             <div className="space-y-2">
-              <p className="text-xs font-semibold text-slate-900">
+              <p className="text-xs font-semibold text-slate-900 dark:text-slate-100">
                 Confusion Matrix ({bestModelEntry.display_name})
               </p>
               {bestModelEntry.metrics.roc_auc_note ? (
-                <p className="text-[11px] text-slate-500">{bestModelEntry.metrics.roc_auc_note}</p>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                  {bestModelEntry.metrics.roc_auc_note}
+                </p>
               ) : null}
-              <div className="overflow-x-auto rounded-lg border border-slate-200">
-                <table className="min-w-full divide-y divide-slate-200 text-center text-xs">
-                  <thead className="bg-slate-50">
+              <div className="overflow-x-auto rounded-lg border border-slate-200 dark:border-slate-800">
+                <table className="min-w-full divide-y divide-slate-200 text-center text-xs dark:divide-slate-800">
+                  <thead className="bg-slate-50 dark:bg-slate-800/70">
                     <tr>
-                      <th className="px-3 py-1.5 text-left text-slate-600">Actual \ Predicted</th>
+                      <th className="px-3 py-1.5 text-left text-slate-600 dark:text-slate-400">
+                        Actual \ Predicted
+                      </th>
                       {bestModelEntry.metrics.confusion_matrix.labels.map((lbl) => (
-                        <th key={lbl} className="px-3 py-1.5 font-medium text-slate-900">
+                        <th
+                          key={lbl}
+                          className="px-3 py-1.5 font-medium text-slate-900 dark:text-slate-100"
+                        >
                           {lbl}
                         </th>
                       ))}
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100">
+                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                     {bestModelEntry.metrics.confusion_matrix.matrix.map((rowVals, rIdx) => (
                       <tr key={rIdx}>
-                        <td className="bg-slate-50 px-3 py-1.5 text-left font-medium text-slate-900">
+                        <td className="bg-slate-50 px-3 py-1.5 text-left font-medium text-slate-900 dark:bg-slate-800/70 dark:text-slate-100">
                           {bestModelEntry.metrics.confusion_matrix?.labels[rIdx]}
                         </td>
                         {rowVals.map((cell, cIdx) => (
-                          <td key={cIdx} className="px-3 py-1.5 font-mono text-slate-800">
+                          <td
+                            key={cIdx}
+                            className="px-3 py-1.5 font-mono text-slate-800 dark:text-slate-200"
+                          >
                             {cell}
                           </td>
                         ))}
@@ -636,35 +685,75 @@ export function DatasetModelLabPanel({
           bestModelEntry?.metrics.actual_vs_predicted &&
           bestModelEntry.metrics.residuals ? (
             <div className="grid gap-4 md:grid-cols-2">
-              <div className="rounded-lg border border-slate-200 p-3">
-                <p className="mb-2 text-xs font-semibold text-slate-900">
+              <div className="rounded-lg border border-slate-200 p-3 dark:border-slate-800">
+                <p className="mb-2 text-xs font-semibold text-slate-900 dark:text-slate-100">
                   Actual vs Predicted ({bestModelEntry.display_name})
                 </p>
                 <div className="h-56 w-full">
                   <ResponsiveContainer width="100%" height="100%">
                     <ScatterChart>
-                      <CartesianGrid strokeDasharray="3 3" />
-                      <XAxis type="number" dataKey="actual" name="Actual" />
-                      <YAxis type="number" dataKey="predicted" name="Predicted" />
-                      <Tooltip />
-                      <Scatter data={bestModelEntry.metrics.actual_vs_predicted} fill="#0f172a" />
+                      <CartesianGrid strokeDasharray="3 3" stroke={chartTheme.grid} />
+                      <XAxis
+                        type="number"
+                        dataKey="actual"
+                        name="Actual"
+                        stroke={chartTheme.axis}
+                        tick={{ fill: chartTheme.tick, fontSize: 11 }}
+                      />
+                      <YAxis
+                        type="number"
+                        dataKey="predicted"
+                        name="Predicted"
+                        stroke={chartTheme.axis}
+                        tick={{ fill: chartTheme.tick, fontSize: 11 }}
+                      />
+                      <Tooltip
+                        contentStyle={tooltipContentStyle}
+                        labelStyle={tooltipLabelStyle}
+                        itemStyle={tooltipItemStyle}
+                        cursor={{ stroke: chartTheme.cursorStroke, strokeDasharray: "3 3" }}
+                      />
+                      <Scatter
+                        data={bestModelEntry.metrics.actual_vs_predicted}
+                        fill={chartTheme.secondarySeries}
+                      />
                     </ScatterChart>
                   </ResponsiveContainer>
                 </div>
               </div>
 
-              <div className="rounded-lg border border-slate-200 p-3">
-                <p className="mb-2 text-xs font-semibold text-slate-900">
+              <div className="rounded-lg border border-slate-200 p-3 dark:border-slate-800">
+                <p className="mb-2 text-xs font-semibold text-slate-900 dark:text-slate-100">
                   Residuals vs Predicted ({bestModelEntry.display_name})
                 </p>
                 <div className="h-56 w-full">
                   <ResponsiveContainer width="100%" height="100%">
                     <ScatterChart>
-                      <CartesianGrid strokeDasharray="3 3" />
-                      <XAxis type="number" dataKey="predicted" name="Predicted" />
-                      <YAxis type="number" dataKey="residual" name="Residual" />
-                      <Tooltip />
-                      <Scatter data={bestModelEntry.metrics.residuals} fill="#4f46e5" />
+                      <CartesianGrid strokeDasharray="3 3" stroke={chartTheme.grid} />
+                      <XAxis
+                        type="number"
+                        dataKey="predicted"
+                        name="Predicted"
+                        stroke={chartTheme.axis}
+                        tick={{ fill: chartTheme.tick, fontSize: 11 }}
+                      />
+                      <YAxis
+                        type="number"
+                        dataKey="residual"
+                        name="Residual"
+                        stroke={chartTheme.axis}
+                        tick={{ fill: chartTheme.tick, fontSize: 11 }}
+                      />
+                      <Tooltip
+                        contentStyle={tooltipContentStyle}
+                        labelStyle={tooltipLabelStyle}
+                        itemStyle={tooltipItemStyle}
+                        cursor={{ stroke: chartTheme.cursorStroke, strokeDasharray: "3 3" }}
+                      />
+                      <Scatter
+                        data={bestModelEntry.metrics.residuals}
+                        fill={chartTheme.primarySeries}
+                      />
                     </ScatterChart>
                   </ResponsiveContainer>
                 </div>
@@ -672,7 +761,7 @@ export function DatasetModelLabPanel({
             </div>
           ) : null}
 
-          <div className="flex flex-wrap items-center gap-2 border-t border-slate-100 pt-4">
+          <div className="flex flex-wrap items-center gap-2 border-t border-slate-100 pt-4 dark:border-slate-800">
             <button
               type="button"
               onClick={() => {
@@ -682,7 +771,7 @@ export function DatasetModelLabPanel({
                     setErrorMessage(err instanceof Error ? err.message : "Failed to export CSV."),
                   );
               }}
-              className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+              className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
             >
               Export Metrics CSV
             </button>
@@ -697,14 +786,14 @@ export function DatasetModelLabPanel({
                     setErrorMessage(err instanceof Error ? err.message : "Failed to export JSON."),
                   );
               }}
-              className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+              className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
             >
               Export Metrics JSON
             </button>
           </div>
 
           {activeExperiment.artifact_path ? (
-            <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-950">
+            <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-950 dark:border-amber-800/80 dark:bg-amber-950/60 dark:text-amber-200">
               <p className="font-semibold">Model Artifact Export (.joblib)</p>
               <p className="mt-1">
                 Security warning: Serialized Python models (.joblib) should only be loaded from
@@ -716,6 +805,7 @@ export function DatasetModelLabPanel({
                     type="checkbox"
                     checked={ackModelWarning}
                     onChange={(e) => setAckModelWarning(e.target.checked)}
+                    className="accent-indigo-600 dark:accent-indigo-400"
                   />
                   <span>
                     I understand serialized Python models should only be loaded from trusted sources
@@ -738,7 +828,7 @@ export function DatasetModelLabPanel({
                       )
                       .finally(() => setExportingModel(false));
                   }}
-                  className="rounded-lg bg-slate-900 px-3 py-1.5 font-medium text-white hover:bg-slate-800 disabled:opacity-50"
+                  className="rounded-lg bg-slate-900 px-3 py-1.5 font-medium text-white hover:bg-slate-800 disabled:opacity-50 dark:bg-indigo-600 dark:text-white dark:hover:bg-indigo-500"
                 >
                   {exportingModel ? "Downloading…" : "Download Model (.joblib)"}
                 </button>
@@ -756,30 +846,34 @@ export function DatasetModelLabPanel({
         </div>
       ) : null}
 
-      <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+      <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 className="text-sm font-semibold text-slate-900">Experiment History &amp; Comparison</h3>
+          <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-50">
+            Experiment History &amp; Comparison
+          </h3>
           <button
             type="button"
             disabled={comparing || compareIds.length < 2}
             onClick={() => void handleCompareSelected()}
-            className="rounded-md border border-slate-300 bg-white px-3 py-1 text-xs font-medium text-slate-800 hover:bg-slate-50 disabled:opacity-50"
+            className="rounded-md border border-slate-300 bg-white px-3 py-1 text-xs font-medium text-slate-800 hover:bg-slate-50 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
           >
             {comparing ? "Comparing..." : `Compare Selected (${compareIds.length})`}
           </button>
         </div>
 
         {loadingList ? (
-          <p className="mt-2 text-xs text-slate-500">Loading experiment history...</p>
+          <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">
+            Loading experiment history...
+          </p>
         ) : experiments.length === 0 ? (
-          <p className="mt-2 text-xs text-slate-500">
+          <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">
             No training experiments yet. Configure a target and click Start Training above.
           </p>
         ) : (
-          <ul className="mt-3 divide-y divide-slate-100">
+          <ul className="mt-3 divide-y divide-slate-100 dark:divide-slate-800">
             {experiments.map((exp) => (
               <li key={exp.id} className="flex flex-wrap items-center justify-between gap-3 py-2.5">
-                <label className="flex items-center gap-2.5 text-sm text-slate-900">
+                <label className="flex items-center gap-2.5 text-sm text-slate-900 dark:text-slate-100">
                   <input
                     type="checkbox"
                     checked={compareIds.includes(exp.id)}
@@ -790,15 +884,16 @@ export function DatasetModelLabPanel({
                           : [...prev, exp.id],
                       )
                     }
+                    className="accent-indigo-600 dark:accent-indigo-400"
                   />
                   <div>
                     <div className="font-medium">
                       {exp.name}{" "}
-                      <span className="ml-1 rounded bg-slate-100 px-1.5 py-0.5 text-[10px] uppercase text-slate-700">
+                      <span className="ml-1 rounded bg-slate-100 px-1.5 py-0.5 text-[10px] uppercase text-slate-700 dark:bg-slate-800 dark:text-slate-300">
                         {exp.status}
                       </span>
                     </div>
-                    <p className="text-xs text-slate-500">
+                    <p className="text-xs text-slate-500 dark:text-slate-400">
                       {exp.task_type} · target: {exp.target_column}
                       {exp.best_model_name ? ` · best: ${exp.best_model_name}` : ""}
                     </p>
@@ -808,14 +903,14 @@ export function DatasetModelLabPanel({
                   <button
                     type="button"
                     onClick={() => setActiveExperiment(exp)}
-                    className="rounded-md border border-slate-300 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                    className="rounded-md border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
                   >
                     View
                   </button>
                   <button
                     type="button"
                     onClick={() => void handleDeleteExperiment(exp.id)}
-                    className="rounded-md border border-rose-200 px-2.5 py-1 text-xs font-medium text-rose-700 hover:bg-rose-50"
+                    className="rounded-md border border-rose-200 bg-white px-2.5 py-1 text-xs font-medium text-rose-700 hover:bg-rose-50 dark:border-rose-800/80 dark:bg-slate-900 dark:text-rose-300 dark:hover:bg-rose-950/60"
                   >
                     Delete
                   </button>
@@ -826,9 +921,9 @@ export function DatasetModelLabPanel({
         )}
 
         {comparison ? (
-          <div className="mt-4 overflow-x-auto rounded-lg border border-slate-200">
-            <table className="min-w-full divide-y divide-slate-200 text-left text-xs">
-              <thead className="bg-slate-50 text-slate-700">
+          <div className="mt-4 overflow-x-auto rounded-lg border border-slate-200 dark:border-slate-800">
+            <table className="min-w-full divide-y divide-slate-200 text-left text-xs dark:divide-slate-800">
+              <thead className="bg-slate-50 text-slate-700 dark:bg-slate-800/70 dark:text-slate-300">
                 <tr>
                   <th className="px-3 py-2">Experiment</th>
                   <th className="px-3 py-2">Target</th>
@@ -841,13 +936,15 @@ export function DatasetModelLabPanel({
                   </th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-slate-100 text-slate-700 dark:divide-slate-800 dark:text-slate-300">
                 {comparison.items.map((item) => (
                   <tr key={item.experiment_id}>
-                    <td className="px-3 py-2 font-medium text-slate-900">{item.name}</td>
+                    <td className="px-3 py-2 font-medium text-slate-900 dark:text-slate-100">
+                      {item.name}
+                    </td>
                     <td className="px-3 py-2">{item.target_column}</td>
                     <td className="px-3 py-2">{item.best_model_name ?? "—"}</td>
-                    <td className="px-3 py-2 font-semibold">
+                    <td className="px-3 py-2 font-semibold text-slate-900 dark:text-slate-100">
                       {comparison.task_type === "classification"
                         ? formatMetric(item.best_metrics.f1_weighted)
                         : formatMetric(item.best_metrics.rmse)}

@@ -46,7 +46,7 @@ async def _read_bounded_upload(upload: UploadFile, max_bytes: int) -> bytes:
             limit_mb = max_bytes // (1024 * 1024)
             raise HTTPException(
                 status_code=status.HTTP_413_CONTENT_TOO_LARGE,
-                detail=f"Uploaded file exceeds maximum allowed size of {limit_mb} MB.",
+                detail=f"Uploaded file exceeds the maximum allowed size of {limit_mb} MB.",
             )
         chunks.append(chunk)
     return b"".join(chunks)
