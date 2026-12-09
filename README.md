@@ -1,9 +1,14 @@
+<p align="center">
+  <img src="apps/web/public/brand/zelphi-logo.png" alt="Zelphi logo" width="96" />
+</p>
+
 # Zelphi — AI-Powered Data Analysis & Machine Learning Platform
 
 > **Beyond Data. Into Intelligence.**
 
 Zelphi is a web-first data science and baseline AutoML workspace that turns uploaded tabular datasets (`.csv` and `.xlsx`) into reproducible, inspectable data profiling, exploratory data analysis (EDA), leak-free scikit-learn preprocessing, baseline model comparison, grounded Groq AI explanations, and deterministic PDF/CSV/JSON/model exports.
 
+- **Live App:** [https://zelphi-workspace.vercel.app](https://zelphi-workspace.vercel.app)
 - **Architecture Notes:** [`docs/architecture.md`](docs/architecture.md)
 - **Deployment Guide:** [`docs/deployment.md`](docs/deployment.md)
 
@@ -42,7 +47,7 @@ Zelphi is a web-first data science and baseline AutoML workspace that turns uplo
 
 ## Implemented Features
 
-- **Projects & Auth:** Supabase Auth sign-in/sign-up, project create/list/rename/archive, and strict per-user PostgreSQL Row Level Security.
+- **Projects & Auth:** Supabase Auth sign-in/sign-up with email verification (`/auth/confirm`, PKCE flow, resend confirmation, and anti-enumeration signup handling), project create/list/rename/archive, project deletion with confirmation dialog and cascading Supabase Storage cleanup (datasets, trained model artifacts, and report PDFs), and strict per-user PostgreSQL Row Level Security.
 - **Dataset Ingestion & Schema Inspection:** Bounded `.csv`/`.xlsx` validation (extension, binary/ZIP checks, macro `vbaProject.bin` rejection, row/column limits), immutable private storage, paginated preview, and semantic type overrides.
 - **Profiling & Guided EDA:** Background jobs (`queued`/`running`/`succeeded`/`failed`) computing missingness, duplicates, quantiles, IQR outliers, histograms, box plots, categorical bars, Pearson correlation matrices, scatter plots, and time trends.
 - **Cleaning & Preprocessing:** Reproducible `ColumnTransformer` pipelines fitted strictly on training data (drop columns/duplicates, numeric/categorical imputation, scaling, one-hot encoding, IQR outlier handling) with train/test preview and versioned config persistence.
@@ -59,7 +64,7 @@ Zelphi/
 │   ├── api/                      # FastAPI routes, repositories, rate limiter, AI service, tests
 │   └── worker/                   # Background job runner
 ├── ml/                           # Deterministic IO, profiling, EDA, preprocessing, training, reporting
-├── supabase/migrations/          # 6 versioned SQL schema, Storage, and RLS migrations
+├── supabase/migrations/          # 7 versioned SQL schema, Storage, and RLS migrations
 ├── tests/
 │   ├── integration/              # Live Supabase RLS & storage integration tests
 │   └── e2e/                      # Hermetic & live end-to-end Milestone 0–6 workflow tests
@@ -84,7 +89,7 @@ Zelphi/
    Copy-Item apps/web/.env.example apps/web/.env.local
    ```
    - Root `.env`: set `SUPABASE_URL`, `SUPABASE_ANON_KEY`, and optionally `AI_PROVIDER=groq`, `GROQ_API_KEY`, `GROQ_MODEL=openai/gpt-oss-20b`, `GROQ_BASE_URL=https://api.groq.com/openai/v1`.
-   - `apps/web/.env.local`: set `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `NEXT_PUBLIC_API_BASE_URL=http://localhost:8000`, and `NEXT_PUBLIC_MAX_UPLOAD_MB=10`.
+   - `apps/web/.env.local`: set `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `NEXT_PUBLIC_SITE_URL=http://localhost:3000` (set to `https://zelphi-workspace.vercel.app` in production), `NEXT_PUBLIC_API_BASE_URL=http://localhost:8000`, and `NEXT_PUBLIC_MAX_UPLOAD_MB=10`.
    - **Never add `SUPABASE_SERVICE_ROLE_KEY`, `GROQ_API_KEY`, or `DATABASE_URL` to `apps/web/.env.local` or any `NEXT_PUBLIC_*` variable.**
 
 2. **Install dependencies:**
@@ -100,6 +105,7 @@ Zelphi/
    4. [`supabase/migrations/20261204000004_create_preprocessing_configs.sql`](supabase/migrations/20261204000004_create_preprocessing_configs.sql)
    5. [`supabase/migrations/20261204000005_create_experiments_and_artifacts.sql`](supabase/migrations/20261204000005_create_experiments_and_artifacts.sql)
    6. [`supabase/migrations/20261204000006_create_reports.sql`](supabase/migrations/20261204000006_create_reports.sql)
+   7. [`supabase/migrations/20261208000007_harden_storage_and_rls.sql`](supabase/migrations/20261208000007_harden_storage_and_rls.sql)
 
 ## Running Locally & Walkthrough
 
@@ -137,13 +143,9 @@ See [`docs/deployment.md`](docs/deployment.md) for step-by-step instructions cov
 - **Backend on Render:** [`Dockerfile`](Dockerfile) + [`render.yaml`](render.yaml) (`APP_ENV=production`, `/health` probe, explicit `CORS_ORIGINS`, single-instance vs. Redis `RateLimitBackend` guidance).
 - **Frontend on Vercel:** [`apps/web/vercel.json`](apps/web/vercel.json) + [`apps/web/.env.example`](apps/web/.env.example).
 
-## Screenshots (Portfolio Placeholders)
+## Live Demo
 
-Add captured UI screenshots under `docs/screenshots/` before final portfolio publication:
-- `docs/screenshots/overview-dashboard.png` — Zelphi Overview & quick-start walkthrough
-- `docs/screenshots/eda-workspace.png` — Profiling & Recharts EDA charts
-- `docs/screenshots/model-lab.png` — Baseline comparison, confusion matrix & AI interpretation
-- `docs/screenshots/reports-export.png` — Deterministic PDF report builder & export controls
+Explore the live production deployment at **[https://zelphi-workspace.vercel.app](https://zelphi-workspace.vercel.app)** using your own tabular data or the bundled [`customer_churn_demo.csv`](apps/web/public/sample-datasets/customer_churn_demo.csv) sample dataset.
 
 ## Known Limitations & Resource Limits
 
@@ -163,3 +165,5 @@ Add captured UI screenshots under `docs/screenshots/` before final portfolio pub
 | Milestone 5 | Model training and evaluation | Complete |
 | Milestone 6 | AI explanations and reporting | Complete |
 | Milestone 7 | Hardening, deployment, and portfolio release | Complete |
+| Milestone 8 | Security Hardening, Rate Limiting & Storage Integrity | Complete |
+| Production Release | Production Deployment & Live Verification | Complete |

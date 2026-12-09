@@ -36,9 +36,12 @@ describe("Zelphi shell", () => {
     expect(screen.getByText("Zelphi")).toBeInTheDocument();
     expect(screen.getByText("Beyond Data. Into Intelligence.")).toBeInTheDocument();
     expect(screen.queryByText(/DataForge/i)).not.toBeInTheDocument();
-    for (const label of ["Overview", "Projects", "Datasets", "Experiments", "Reports", "Settings"]) {
+    for (const label of ["Overview", "Projects", "Datasets", "Reports", "Settings"]) {
       expect(nav).toHaveTextContent(label);
     }
+    expect(nav).not.toHaveTextContent("Experiments");
+    expect(nav).not.toHaveTextContent("M5");
+    expect(screen.getByText("v1.0.0")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Projects" })).toHaveAttribute("href", "/projects");
     expect(screen.getByRole("link", { name: "Datasets" })).toHaveAttribute("href", "/datasets");
     expect(screen.getByRole("link", { name: "Reports" })).toHaveAttribute("href", "/reports");
@@ -268,7 +271,7 @@ describe("Zelphi shell", () => {
     expect(screen.getByText("Zelphi")).toBeInTheDocument();
     expect(screen.getByText("Beyond Data. Into Intelligence.")).toBeInTheDocument();
     expect(screen.queryByText(/DataForge/i)).not.toBeInTheDocument();
-    for (const label of ["Overview", "Projects", "Datasets", "Experiments", "Reports", "Settings"]) {
+    for (const label of ["Overview", "Projects", "Datasets", "Reports", "Settings"]) {
       expect(nav).toHaveTextContent(label);
     }
     expect(screen.getByRole("heading", { name: /Reports & Exports/i })).toBeInTheDocument();

@@ -300,7 +300,7 @@ export function DatasetModelLabPanel({
               Model Lab &amp; Experiment Setup
             </h2>
             <p className="mt-1 text-xs text-slate-600 dark:text-slate-400">
-              Fits Milestone 4 preprocessing strictly on training folds before evaluating baseline
+              Fits the saved preprocessing pipeline strictly on training folds before evaluating baseline
               and candidate models on held-out test rows.
             </p>
           </div>

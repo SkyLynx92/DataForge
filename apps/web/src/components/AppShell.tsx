@@ -9,17 +9,14 @@ import { useAuth } from "@/components/AuthProvider";
 interface NavItem {
   label: string;
   href: string;
-  enabled: boolean;
-  milestone?: string;
 }
 
 const NAV_ITEMS: NavItem[] = [
-  { label: "Overview", href: "/", enabled: true },
-  { label: "Projects", href: "/projects", enabled: true },
-  { label: "Datasets", href: "/datasets", enabled: true },
-  { label: "Experiments", href: "#experiments", enabled: false, milestone: "M5" },
-  { label: "Reports", href: "/reports", enabled: true },
-  { label: "Settings", href: "/settings", enabled: true },
+  { label: "Overview", href: "/" },
+  { label: "Projects", href: "/projects" },
+  { label: "Datasets", href: "/datasets" },
+  { label: "Reports", href: "/reports" },
+  { label: "Settings", href: "/settings" },
 ];
 
 export function AppShell({ children }: { children: ReactNode }) {
@@ -53,7 +50,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 </div>
               </Link>
               <span className="shrink-0 rounded-md bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700 dark:bg-slate-800 dark:text-slate-300">
-                v0.1.0
+                v1.0.0
               </span>
             </div>
 
@@ -61,35 +58,20 @@ export function AppShell({ children }: { children: ReactNode }) {
               <ul className="grid grid-cols-2 gap-1 sm:grid-cols-3 lg:grid-cols-1">
                 {NAV_ITEMS.map((item) => {
                   const isActive =
-                    item.enabled &&
-                    (item.href === "/" ? pathname === "/" : pathname?.startsWith(item.href));
+                    item.href === "/" ? pathname === "/" : pathname?.startsWith(item.href);
                   return (
                     <li key={item.label}>
-                      {item.enabled ? (
-                        <Link
-                          href={item.href}
-                          aria-current={isActive ? "page" : undefined}
-                          className={`flex items-center justify-between rounded-lg px-3 py-2 text-sm font-medium focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 dark:focus-visible:outline-blue-400 ${
-                            isActive
-                              ? "bg-slate-900 text-white dark:bg-blue-600 dark:text-white"
-                              : "text-slate-700 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
-                          }`}
-                        >
-                          <span>{item.label}</span>
-                        </Link>
-                      ) : (
-                        <span
-                          aria-disabled="true"
-                          className="flex cursor-not-allowed items-center justify-between rounded-lg px-3 py-2 text-sm font-medium text-slate-500 dark:text-slate-500"
-                        >
-                          <span>{item.label}</span>
-                          {item.milestone ? (
-                            <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[11px] font-medium text-slate-600 dark:bg-slate-800 dark:text-slate-400">
-                              {item.milestone}
-                            </span>
-                          ) : null}
-                        </span>
-                      )}
+                      <Link
+                        href={item.href}
+                        aria-current={isActive ? "page" : undefined}
+                        className={`flex items-center justify-between rounded-lg px-3 py-2 text-sm font-medium focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 dark:focus-visible:outline-blue-400 ${
+                          isActive
+                            ? "bg-slate-900 text-white dark:bg-blue-600 dark:text-white"
+                            : "text-slate-700 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
+                        }`}
+                      >
+                        <span>{item.label}</span>
+                      </Link>
                     </li>
                   );
                 })}
