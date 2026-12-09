@@ -6,6 +6,10 @@ import { AuthContext, type AuthContextValue } from "@/components/AuthProvider";
 import { DatasetDetailWorkspace } from "@/components/DatasetDetailWorkspace";
 import { ProjectDetailWorkspace } from "@/components/ProjectDetailWorkspace";
 
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push: vi.fn() }),
+}));
+
 const MOCK_USER = {
   id: "11111111-1111-1111-1111-111111111111",
   email: "alice@example.com",

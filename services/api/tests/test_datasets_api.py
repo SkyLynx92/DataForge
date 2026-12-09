@@ -109,6 +109,13 @@ class InMemoryProjectRepository:
     ) -> ProjectResponse | None:
         return None
 
+    def delete_for_user(self, user: AuthenticatedUser, project_id: UUID) -> bool:
+        existing = self.get_for_user(user, project_id)
+        if existing is None:
+            return False
+        del self._rows[project_id]
+        return True
+
 
 class InMemoryDatasetStorage:
     """Owner-folder-enforced in-memory object store enforcing immutability."""

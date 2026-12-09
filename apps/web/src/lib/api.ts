@@ -253,6 +253,20 @@ export async function getProject(
   return (await response.json()) as Project;
 }
 
+export async function deleteProject(accessToken: string, projectId: string): Promise<void> {
+  const response = await fetch(`${getApiBaseUrl()}/api/v1/projects/${projectId}`, {
+    method: "DELETE",
+    headers: {
+      Accept: "application/json",
+      Authorization: `Bearer ${accessToken}`,
+    },
+  });
+
+  if (!response.ok) {
+    throw await parseError(response, `Failed to delete project (HTTP ${response.status}).`);
+  }
+}
+
 export async function uploadDataset(
   accessToken: string,
   projectId: string,

@@ -1,10 +1,13 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState, type ChangeEvent, type FormEvent } from "react";
 
 import { useAuth } from "@/components/AuthProvider";
+import { ConfirmDialog } from "@/components/ConfirmDialog";
 import {
+  deleteProject,
   getProject,
   listProjectDatasets,
   uploadDataset,
@@ -26,6 +29,7 @@ function formatBytes(bytes: number): string {
 }
 
 export function ProjectDetailWorkspace({ projectId }: { projectId: string }) {
+  const router = useRouter();
   const { user, accessToken, loading: authLoading } = useAuth();
   const maxUploadMb = getMaxClientUploadMb();
   const maxUploadBytes = maxUploadMb * 1024 * 1024;
@@ -39,6 +43,9 @@ export function ProjectDetailWorkspace({ projectId }: { projectId: string }) {
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [uploadSuccess, setUploadSuccess] = useState<string | null>(null);
+  const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
+  const [deletingProject, setDeletingProject] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   const loadWorkspace = useCallback(
     async (signal?: AbortSignal) => {
@@ -125,6 +132,21 @@ export function ProjectDetailWorkspace({ projectId }: { projectId: string }) {
     }
   }
 
+  async function handleConfirmDeleteProject() {
+    if (!accessToken || !project) return;
+    setDeletingProject(true);
+    setDeleteError(null);
+    try {
+      await deleteProject(accessToken, project.id);
+      setConfirmDeleteOpen(false);
+      router.push("/projects");
+    } catch (error) {
+      setDeleteError(error instanceof Error ? error.message : "Failed to delete project.");
+    } finally {
+      setDeletingProject(false);
+    }
+  }
+
   if (authLoading) {
     return (
       <div className="rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-600 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-400">
@@ -179,13 +201,26 @@ export function ProjectDetailWorkspace({ projectId }: { projectId: string }) {
         </div>
       ) : project ? (
         <>
-          <header className="border-b border-slate-200 pb-5 dark:border-slate-800">
-            <h1 className="text-2xl font-semibold tracking-tight text-slate-900 dark:text-slate-50">
-              {project.name}
-            </h1>
-            <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
-              {project.description ?? "No description provided."}
-            </p>
+          <header className="flex flex-wrap items-start justify-between gap-4 border-b border-slate-200 pb-5 dark:border-slate-800">
+            <div>
+              <h1 className="text-2xl font-semibold tracking-tight text-slate-900 dark:text-slate-50">
+                {project.name}
+              </h1>
+              <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
+                {project.description ?? "No description provided."}
+              </p>
+            </div>
+            <button
+              type="button"
+              disabled={deletingProject}
+              onClick={() => {
+                setDeleteError(null);
+                setConfirmDeleteOpen(true);
+              }}
+              className="rounded-lg border border-rose-200 bg-white px-3 py-1.5 text-xs font-medium text-rose-700 hover:bg-rose-50 disabled:opacity-50 dark:border-rose-900/60 dark:bg-slate-900 dark:text-rose-300 dark:hover:bg-rose-950/50"
+            >
+              Delete project
+            </button>
           </header>
 
           <section
@@ -306,6 +341,27 @@ export function ProjectDetailWorkspace({ projectId }: { projectId: string }) {
           </section>
         </>
       ) : null}
+
+      <ConfirmDialog
+        open={confirmDeleteOpen && Boolean(project)}
+        title="Delete this project?"
+        message={
+          project ? `Are you sure you want to permanently delete ${project.name}?` : ""
+        }
+        supportingText="This action cannot be undone. All datasets, experiments, and reports in this project will be permanently deleted."
+        confirmLabel="Delete project"
+        loadingLabel="Deleting..."
+        destructive
+        loading={deletingProject}
+        errorMessage={deleteError}
+        onConfirm={() => void handleConfirmDeleteProject()}
+        onCancel={() => {
+          if (!deletingProject) {
+            setConfirmDeleteOpen(false);
+            setDeleteError(null);
+          }
+        }}
+      />
     </div>
   );
 }

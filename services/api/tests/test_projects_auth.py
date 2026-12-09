@@ -130,6 +130,13 @@ class InMemoryProjectRepository:
         self._rows[project_id] = updated
         return updated
 
+    def delete_for_user(self, user: AuthenticatedUser, project_id: UUID) -> bool:
+        existing = self.get_for_user(user, project_id)
+        if existing is None:
+            return False
+        del self._rows[project_id]
+        return True
+
 
 def _make_client() -> TestClient:
     app = create_app(Settings(_env_file=None, app_env="test"))
@@ -149,6 +156,7 @@ def test_unauthenticated_requests_are_rejected() -> None:
         ("POST", "/api/v1/projects", {"name": "Churn Analysis"}),
         ("GET", f"/api/v1/projects/{project_id}", None),
         ("PATCH", f"/api/v1/projects/{project_id}", {"name": "Renamed"}),
+        ("DELETE", f"/api/v1/projects/{project_id}", None),
     ]:
         response = client.request(method, path, json=body)
         assert response.status_code == 401
@@ -412,3 +420,129 @@ def test_unconfigured_supabase_fails_closed_with_503() -> None:
     response = client.get("/api/v1/projects", headers={"Authorization": "Bearer some-token"})
     assert response.status_code == 503
     assert response.json()["code"] == "HTTP_503"
+
+
+def test_delete_project_cleans_up_storage_and_enforces_isolation() -> None:
+    """Owner delete returns 204 and cleans dataset/model/report storage; User B gets 404."""
+    from services.api.tests.test_analysis_api import InMemoryAnalysisJobRepository
+    from services.api.tests.test_datasets_api import (
+        InMemoryDatasetRepository,
+        InMemoryDatasetStorage,
+    )
+    from services.api.tests.test_experiments_api import InMemoryExperimentRepository
+    from services.api.tests.test_explanations_and_reports_api import InMemoryReportRepository
+    from services.worker.jobs import InlineJobRunner
+
+    app = create_app(Settings(_env_file=None, app_env="test"))
+    dataset_storage = InMemoryDatasetStorage()
+    artifact_storage = InMemoryDatasetStorage()
+    app.state.token_verifier = StubTokenVerifier()
+    app.state.project_repository = InMemoryProjectRepository()
+    app.state.dataset_repository = InMemoryDatasetRepository()
+    app.state.analysis_job_repository = InMemoryAnalysisJobRepository()
+    app.state.experiment_repository = InMemoryExperimentRepository()
+    app.state.report_repository = InMemoryReportRepository()
+    app.state.dataset_storage = dataset_storage
+    app.state.artifact_storage = artifact_storage
+    app.state.job_runner = InlineJobRunner()
+    client = TestClient(app)
+
+    headers_a = {"Authorization": "Bearer token-user-a"}
+    headers_b = {"Authorization": "Bearer token-user-b"}
+
+    project_id = client.post(
+        "/api/v1/projects", headers=headers_a, json={"name": "Disposable Project"}
+    ).json()["id"]
+
+    rows = "\n".join(f"{i},{i * 2},{'yes' if i % 2 == 0 else 'no'}" for i in range(1, 21))
+    csv_bytes = f"x,y,label\n{rows}\n".encode()
+    dataset = client.post(
+        f"/api/v1/projects/{project_id}/datasets",
+        headers=headers_a,
+        files={"file": ("churn.csv", csv_bytes, "text/csv")},
+    ).json()
+    dataset_id = dataset["id"]
+    dataset_path = dataset["storage_path"]
+
+    assert (
+        client.post(f"/api/v1/datasets/{dataset_id}/profile", headers=headers_a).status_code == 202
+    )
+    exp_created = client.post(
+        f"/api/v1/datasets/{dataset_id}/experiments",
+        headers=headers_a,
+        json={
+            "name": "Baseline",
+            "task_type": "classification",
+            "target_column": "label",
+            "models": ["dummy_classifier"],
+        },
+    )
+    assert exp_created.status_code == 202
+    exp = client.get(f"/api/v1/experiments/{exp_created.json()['id']}", headers=headers_a).json()
+    model_path = exp["artifact_path"]
+    assert model_path is not None
+
+    report = client.post(
+        f"/api/v1/projects/{project_id}/reports",
+        headers=headers_a,
+        json={
+            "dataset_id": dataset_id,
+            "experiment_id": exp["id"],
+            "report_type": "full",
+            "include_ai_summary": False,
+        },
+    ).json()
+    report_path = report["storage_path"]
+
+    assert dataset_path in dataset_storage.objects
+    assert model_path in artifact_storage.objects
+    assert report_path in artifact_storage.objects
+
+    # User B cannot delete User A's project and cannot disturb storage objects
+    forbidden_del = client.delete(f"/api/v1/projects/{project_id}", headers=headers_b)
+    assert forbidden_del.status_code == 404
+    assert dataset_path in dataset_storage.objects
+    assert model_path in artifact_storage.objects
+    assert report_path in artifact_storage.objects
+
+    # Owner deletes project -> 204 and storage artifacts are removed
+    deleted = client.delete(f"/api/v1/projects/{project_id}", headers=headers_a)
+    assert deleted.status_code == 204
+    assert client.get(f"/api/v1/projects/{project_id}", headers=headers_a).status_code == 404
+    assert dataset_path not in dataset_storage.objects
+    assert model_path not in artifact_storage.objects
+    assert report_path not in artifact_storage.objects
+
+    # Deleting a missing/already-deleted project returns 404
+    assert client.delete(f"/api/v1/projects/{project_id}", headers=headers_a).status_code == 404
+
+
+def test_supabase_project_repository_delete_for_user() -> None:
+    """SupabaseProjectRepository.delete_for_user sends owner-filtered DELETE and handles rows."""
+    sample_id = UUID("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa")
+    user = AuthenticatedUser(id=USER_A_ID, email="alice@example.com", access_token="user-jwt")
+    settings = Settings(
+        _env_file=None,
+        app_env="test",
+        supabase_url="https://example.supabase.co",
+        supabase_anon_key="public-anon-key",
+    )
+
+    def handler_found(request: httpx.Request) -> httpx.Response:
+        assert request.method == "DELETE"
+        assert request.url.path == "/rest/v1/projects"
+        assert request.url.params.get("id") == f"eq.{sample_id}"
+        assert request.url.params.get("owner_id") == f"eq.{USER_A_ID}"
+        assert request.headers.get("prefer") == "return=representation"
+        return httpx.Response(200, json=[{"id": str(sample_id)}])
+
+    repo_found = SupabaseProjectRepository(
+        settings=settings, client=httpx.Client(transport=httpx.MockTransport(handler_found))
+    )
+    assert repo_found.delete_for_user(user, sample_id) is True
+
+    repo_missing = SupabaseProjectRepository(
+        settings=settings,
+        client=httpx.Client(transport=httpx.MockTransport(lambda _r: httpx.Response(200, json=[]))),
+    )
+    assert repo_missing.delete_for_user(user, sample_id) is False

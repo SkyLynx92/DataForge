@@ -4,7 +4,8 @@ import Link from "next/link";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 
 import { useAuth } from "@/components/AuthProvider";
-import { createProject, listProjects, updateProject, type Project } from "@/lib/api";
+import { ConfirmDialog } from "@/components/ConfirmDialog";
+import { createProject, deleteProject, listProjects, updateProject, type Project } from "@/lib/api";
 
 export function ProjectsWorkspace() {
   const { user, accessToken, loading: authLoading } = useAuth();
@@ -22,6 +23,9 @@ export function ProjectsWorkspace() {
   const [editName, setEditName] = useState("");
   const [editDescription, setEditDescription] = useState("");
   const [savingId, setSavingId] = useState<string | null>(null);
+  const [projectToDelete, setProjectToDelete] = useState<Project | null>(null);
+  const [deletingProject, setDeletingProject] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   const loadProjects = useCallback(
     async (signal?: AbortSignal) => {
@@ -127,6 +131,25 @@ export function ProjectsWorkspace() {
       setErrorMessage(error instanceof Error ? error.message : "Failed to update archive state.");
     } finally {
       setSavingId(null);
+    }
+  }
+
+  async function handleConfirmDelete() {
+    if (!accessToken || !projectToDelete) return;
+    const targetId = projectToDelete.id;
+    setDeletingProject(true);
+    setDeleteError(null);
+    try {
+      await deleteProject(accessToken, targetId);
+      setProjects((prev) => prev.filter((item) => item.id !== targetId));
+      if (editingId === targetId) {
+        setEditingId(null);
+      }
+      setProjectToDelete(null);
+    } catch (error) {
+      setDeleteError(error instanceof Error ? error.message : "Failed to delete project.");
+    } finally {
+      setDeletingProject(false);
     }
   }
 
@@ -373,6 +396,17 @@ export function ProjectsWorkspace() {
                           >
                             {isArchived ? "Restore" : "Archive"}
                           </button>
+                          <button
+                            type="button"
+                            disabled={isSaving || deletingProject}
+                            onClick={() => {
+                              setDeleteError(null);
+                              setProjectToDelete(project);
+                            }}
+                            className="rounded-md border border-rose-200 bg-white px-2.5 py-1 font-medium text-rose-700 hover:bg-rose-50 disabled:opacity-50 dark:border-rose-900/60 dark:bg-slate-900 dark:text-rose-300 dark:hover:bg-rose-950/50"
+                          >
+                            Delete
+                          </button>
                         </div>
                       </div>
                     </div>
@@ -383,6 +417,29 @@ export function ProjectsWorkspace() {
           </ul>
         )}
       </section>
+
+      <ConfirmDialog
+        open={Boolean(projectToDelete)}
+        title="Delete this project?"
+        message={
+          projectToDelete
+            ? `Are you sure you want to permanently delete ${projectToDelete.name}?`
+            : ""
+        }
+        supportingText="This action cannot be undone. All datasets, experiments, and reports in this project will be permanently deleted."
+        confirmLabel="Delete project"
+        loadingLabel="Deleting..."
+        destructive
+        loading={deletingProject}
+        errorMessage={deleteError}
+        onConfirm={() => void handleConfirmDelete()}
+        onCancel={() => {
+          if (!deletingProject) {
+            setProjectToDelete(null);
+            setDeleteError(null);
+          }
+        }}
+      />
     </div>
   );
 }

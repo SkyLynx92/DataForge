@@ -44,6 +44,9 @@ class ProjectRepository(Protocol):
     ) -> ProjectResponse | None:
         """Update a project if owned by `user`, else None."""
 
+    def delete_for_user(self, user: AuthenticatedUser, project_id: UUID) -> bool:
+        """Delete a project if owned by `user`, returning True when deleted."""
+
 
 class SupabaseProjectRepository:
     """PostgREST repository that forwards the user's JWT so RLS is enforced."""
@@ -267,6 +270,30 @@ class SupabaseProjectRepository:
         if not isinstance(rows, list) or not rows:
             return None
         return ProjectResponse.model_validate(rows[0])
+
+    def delete_for_user(self, user: AuthenticatedUser, project_id: UUID) -> bool:
+        """Delete a project owned by `user`, returning True when a row was deleted."""
+        base_url, base_headers = self._base_url_and_headers(user)
+        headers = {**base_headers, "Prefer": "return=representation"}
+        params = {
+            "id": f"eq.{project_id}",
+            "owner_id": f"eq.{user.id}",
+        }
+        response = self._request(
+            "DELETE",
+            f"{base_url}/projects",
+            headers=headers,
+            params=params,
+        )
+        if response.status_code == status.HTTP_204_NO_CONTENT:
+            return True
+        if response.status_code != status.HTTP_200_OK:
+            raise HTTPException(
+                status_code=status.HTTP_502_BAD_GATEWAY,
+                detail="Failed to delete project.",
+            )
+        rows = response.json()
+        return isinstance(rows, list) and len(rows) > 0
 
 
 def get_project_repository(request: Request) -> ProjectRepository:
