@@ -102,7 +102,7 @@ export function AuthForm() {
         if (result.requiresEmailConfirmation) {
           setPendingConfirmationEmail(trimmedEmail);
           setInfoMessage(
-            "Account created. Check your email to confirm your address before signing in.",
+            "Check your email to confirm your address before signing in. If you already have a Zelphi account with this email, sign in instead.",
           );
         } else {
           router.push("/projects");
@@ -333,15 +333,31 @@ export function AuthForm() {
             className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-900 dark:border-emerald-800/80 dark:bg-emerald-950/60 dark:text-emerald-200"
           >
             <p>{infoMessage}</p>
-            {pendingConfirmationEmail && resendConfirmation ? (
-              <button
-                type="button"
-                disabled={resending || !configured}
-                onClick={() => void handleResendConfirmation()}
-                className="mt-2 text-xs font-medium text-emerald-950 underline hover:no-underline disabled:cursor-not-allowed disabled:opacity-50 dark:text-emerald-100"
-              >
-                {resending ? "Sending confirmation email…" : "Resend confirmation email"}
-              </button>
+            {pendingConfirmationEmail ? (
+              <div className="mt-2 flex flex-wrap items-center gap-3">
+                {resendConfirmation ? (
+                  <button
+                    type="button"
+                    disabled={resending || !configured}
+                    onClick={() => void handleResendConfirmation()}
+                    className="text-xs font-medium text-emerald-950 underline hover:no-underline disabled:cursor-not-allowed disabled:opacity-50 dark:text-emerald-100"
+                  >
+                    {resending ? "Sending confirmation email…" : "Resend confirmation email"}
+                  </button>
+                ) : null}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMode("signin");
+                    setErrorMessage(null);
+                    setInfoMessage(null);
+                    setPendingConfirmationEmail(null);
+                  }}
+                  className="text-xs font-medium text-emerald-950 underline hover:no-underline dark:text-emerald-100"
+                >
+                  Switch to sign in
+                </button>
+              </div>
             ) : null}
           </div>
         ) : null}

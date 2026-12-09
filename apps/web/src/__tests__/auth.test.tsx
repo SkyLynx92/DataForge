@@ -147,9 +147,11 @@ describe("AuthForm", () => {
     fireEvent.change(screen.getByLabelText(/^Password$/i), { target: { value: "secret123" } });
     fireEvent.click(screen.getByRole("button", { name: "Create account" }));
 
-    await waitFor(() => {
-      expect(screen.getByRole("status")).toHaveTextContent(/Check your email to confirm/i);
-    });
+    const statusBanner = await screen.findByRole("status");
+    expect(statusBanner).toHaveTextContent(
+      /Check your email to confirm your address before signing in\. If you already have a Zelphi account with this email, sign in instead\./i,
+    );
+    expect(statusBanner).not.toHaveTextContent(/Account created/i);
     expect(signUp).toHaveBeenCalledWith("newuser@example.com", "secret123", "");
 
     const resendBtn = screen.getByRole("button", { name: "Resend confirmation email" });
@@ -160,6 +162,10 @@ describe("AuthForm", () => {
     expect(screen.getByRole("status")).toHaveTextContent(
       /Confirmation email sent to newuser@example.com/i,
     );
+
+    fireEvent.click(screen.getByRole("button", { name: "Switch to sign in" }));
+    expect(screen.getByRole("heading", { name: /Sign in to Zelphi/i })).toBeInTheDocument();
+    expect(screen.getByLabelText(/^Email$/i)).toHaveValue("newuser@example.com");
   });
 
   it("surfaces otp_expired errors from URL hash on /auth", () => {
