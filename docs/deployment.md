@@ -22,7 +22,15 @@ Apply all 6 versioned SQL migrations in order via `supabase db push` or the Supa
 6. `supabase/migrations/20261204000006_create_reports.sql`
 7. `supabase/migrations/20261208000007_harden_storage_and_rls.sql` *(Milestone 8 hardening: run the read-only pre-apply verification query in the file header before applying)*
 
-Verify in Supabase Authentication settings that your production Vercel frontend URL is added to **Site URL** and **Redirect URLs**.
+Verify in Supabase **Authentication → URL Configuration**:
+- Set **Site URL** to your verified production Zelphi frontend origin (for example `https://<your-zelphi-domain>.vercel.app`).
+- Add **Redirect URLs** for both production and local development:
+  - `https://<your-zelphi-domain>.vercel.app/auth/confirm`
+  - `https://<your-zelphi-domain>.vercel.app/**`
+  - `http://localhost:3000/auth/confirm`
+  - `http://127.0.0.1:3000/auth/confirm`
+- Update **Authentication → Email Templates → Confirm signup** to use a scanner-safe token-hash link so email link prefetchers cannot consume the single-use OTP before the user clicks:
+  `{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=signup`
 
 ---
 
@@ -58,6 +66,7 @@ Verify in Supabase Authentication settings that your production Vercel frontend 
 3. Configure **only** these public environment variables in Vercel:
    - `NEXT_PUBLIC_SUPABASE_URL`
    - `NEXT_PUBLIC_SUPABASE_ANON_KEY`
+   - `NEXT_PUBLIC_SITE_URL=https://<your-zelphi-domain>.vercel.app` *(canonical origin used for `emailRedirectTo`; falls back to `window.location.origin` / `http://localhost:3000` in local dev)*
    - `NEXT_PUBLIC_API_BASE_URL=https://your-render-api.onrender.com`
    - `NEXT_PUBLIC_MAX_UPLOAD_MB=10`
 4. Deploy and verify [`apps/web/next.config.mjs`](../apps/web/next.config.mjs) security headers (`X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`) are present.

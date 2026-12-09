@@ -3,7 +3,11 @@
 import type { User } from "@supabase/supabase-js";
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
 
-import { getSupabaseBrowserClient, isSupabaseConfigured } from "@/lib/supabase";
+import {
+  getEmailConfirmRedirectUrl,
+  getSupabaseBrowserClient,
+  isSupabaseConfigured,
+} from "@/lib/supabase";
 
 export interface AuthActionResult {
   error: string | null;
@@ -17,6 +21,7 @@ export interface AuthContextValue {
   configured: boolean;
   signIn: (email: string, password: string) => Promise<AuthActionResult>;
   signUp: (email: string, password: string, displayName?: string) => Promise<AuthActionResult>;
+  resendConfirmation?: (email: string) => Promise<AuthActionResult>;
   signOut: () => Promise<void>;
 }
 
@@ -82,10 +87,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
       const client = getSupabaseBrowserClient();
       const trimmedName = displayName?.trim();
+      const emailRedirectTo = getEmailConfirmRedirectUrl();
       const { data, error } = await client.auth.signUp({
         email,
         password,
-        options: trimmedName ? { data: { display_name: trimmedName } } : undefined,
+        options: trimmedName
+          ? { emailRedirectTo, data: { display_name: trimmedName } }
+          : { emailRedirectTo },
       });
       if (error) {
         return { error: error.message };
@@ -96,6 +104,31 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         return { error: null, requiresEmailConfirmation: false };
       }
       return { error: null, requiresEmailConfirmation: true };
+    },
+    [configured],
+  );
+
+  const resendConfirmation = useCallback(
+    async (email: string): Promise<AuthActionResult> => {
+      if (!configured) {
+        return { error: "Supabase authentication is not configured." };
+      }
+      const trimmedEmail = email.trim();
+      if (!trimmedEmail) {
+        return { error: "Please enter your email address." };
+      }
+      const client = getSupabaseBrowserClient();
+      const { error } = await client.auth.resend({
+        type: "signup",
+        email: trimmedEmail,
+        options: {
+          emailRedirectTo: getEmailConfirmRedirectUrl(),
+        },
+      });
+      if (error) {
+        return { error: error.message };
+      }
+      return { error: null };
     },
     [configured],
   );
@@ -112,7 +145,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   return (
     <AuthContext.Provider
-      value={{ user, accessToken, loading, configured, signIn, signUp, signOut }}
+      value={{
+        user,
+        accessToken,
+        loading,
+        configured,
+        signIn,
+        signUp,
+        resendConfirmation,
+        signOut,
+      }}
     >
       {children}
     </AuthContext.Provider>

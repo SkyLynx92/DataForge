@@ -136,4 +136,41 @@ describe("AuthForm", () => {
     expect(screen.getByLabelText(/^Password$/i)).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Return to Workspace" })).not.toBeInTheDocument();
   });
+
+  it("shows confirmation status and resends confirmation email after signup", async () => {
+    const signUp = vi.fn().mockResolvedValue({ error: null, requiresEmailConfirmation: true });
+    const resendConfirmation = vi.fn().mockResolvedValue({ error: null });
+    renderWithAuth({ signUp, resendConfirmation });
+
+    fireEvent.click(screen.getByRole("tab", { name: "Sign up" }));
+    fireEvent.change(screen.getByLabelText(/^Email$/i), { target: { value: "newuser@example.com" } });
+    fireEvent.change(screen.getByLabelText(/^Password$/i), { target: { value: "secret123" } });
+    fireEvent.click(screen.getByRole("button", { name: "Create account" }));
+
+    await waitFor(() => {
+      expect(screen.getByRole("status")).toHaveTextContent(/Check your email to confirm/i);
+    });
+    expect(signUp).toHaveBeenCalledWith("newuser@example.com", "secret123", "");
+
+    const resendBtn = screen.getByRole("button", { name: "Resend confirmation email" });
+    fireEvent.click(resendBtn);
+    await waitFor(() => {
+      expect(resendConfirmation).toHaveBeenCalledWith("newuser@example.com");
+    });
+    expect(screen.getByRole("status")).toHaveTextContent(
+      /Confirmation email sent to newuser@example.com/i,
+    );
+  });
+
+  it("surfaces otp_expired errors from URL hash on /auth", () => {
+    window.history.replaceState(
+      {},
+      "",
+      "/auth#error=access_denied&error_code=otp_expired&error_description=Email+link+is+invalid+or+has+expired",
+    );
+    renderWithAuth();
+
+    expect(screen.getByRole("alert")).toHaveTextContent(/expired or was already used/i);
+    window.history.replaceState({}, "", "/auth");
+  });
 });

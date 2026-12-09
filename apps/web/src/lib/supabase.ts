@@ -9,6 +9,25 @@ export function getSupabaseConfig(): { url: string; anonKey: string } {
   };
 }
 
+export function getAuthSiteUrl(): string {
+  const configured = process.env.NEXT_PUBLIC_SITE_URL?.trim();
+  if (configured && /^https?:\/\//i.test(configured)) {
+    return configured.replace(/\/+$/, "");
+  }
+  if (
+    typeof window !== "undefined" &&
+    window.location?.origin &&
+    /^https?:\/\//i.test(window.location.origin)
+  ) {
+    return window.location.origin.replace(/\/+$/, "");
+  }
+  return "http://localhost:3000";
+}
+
+export function getEmailConfirmRedirectUrl(): string {
+  return `${getAuthSiteUrl()}/auth/confirm`;
+}
+
 export function isSupabaseConfigured(): boolean {
   const { url, anonKey } = getSupabaseConfig();
   return url.length > 0 && anonKey.length > 0;
@@ -22,7 +41,18 @@ export function getSupabaseBrowserClient(): SupabaseClient {
   }
   if (!browserClient) {
     const { url, anonKey } = getSupabaseConfig();
-    browserClient = createClient(url, anonKey);
+    browserClient = createClient(url, anonKey, {
+      auth: {
+        flowType: "pkce",
+        detectSessionInUrl: true,
+        persistSession: true,
+        autoRefreshToken: true,
+      },
+    });
   }
   return browserClient;
+}
+
+export function resetSupabaseBrowserClientForTest(): void {
+  browserClient = null;
 }

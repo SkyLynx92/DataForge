@@ -2,24 +2,37 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 
 import { useAuth } from "@/components/AuthProvider";
+import { parseAuthConfirmParams } from "@/lib/authRedirect";
 
 type AuthMode = "signin" | "signup";
 
 export function AuthForm() {
   const router = useRouter();
-  const { user, loading, configured, signIn, signUp, signOut } = useAuth();
+  const { user, loading, configured, signIn, signUp, resendConfirmation, signOut } = useAuth();
 
   const [mode, setMode] = useState<AuthMode>("signin");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [displayName, setDisplayName] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [resending, setResending] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
+  const [pendingConfirmationEmail, setPendingConfirmationEmail] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [infoMessage, setInfoMessage] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (typeof window === "undefined") {
+      return;
+    }
+    const parsed = parseAuthConfirmParams(window.location.search, window.location.hash);
+    if (parsed.mode === "error") {
+      setErrorMessage(parsed.friendlyMessage);
+    }
+  }, []);
 
   async function handleSignOut() {
     setSigningOut(true);
@@ -30,10 +43,36 @@ export function AuthForm() {
     }
   }
 
+  async function handleResendConfirmation() {
+    const targetEmail = (pendingConfirmationEmail ?? email).trim();
+    if (!targetEmail) {
+      setErrorMessage("Please enter your email address first.");
+      return;
+    }
+    if (!resendConfirmation) {
+      setErrorMessage("Confirmation resend is unavailable right now.");
+      return;
+    }
+    setErrorMessage(null);
+    setInfoMessage(null);
+    setResending(true);
+    try {
+      const result = await resendConfirmation(targetEmail);
+      if (result.error) {
+        setErrorMessage(result.error);
+        return;
+      }
+      setInfoMessage(`Confirmation email sent to ${targetEmail}. Check your inbox and spam folder.`);
+    } finally {
+      setResending(false);
+    }
+  }
+
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setErrorMessage(null);
     setInfoMessage(null);
+    setPendingConfirmationEmail(null);
 
     const trimmedEmail = email.trim();
     if (!trimmedEmail) {
@@ -61,7 +100,10 @@ export function AuthForm() {
           return;
         }
         if (result.requiresEmailConfirmation) {
-          setInfoMessage("Account created. Check your email to confirm your address before signing in.");
+          setPendingConfirmationEmail(trimmedEmail);
+          setInfoMessage(
+            "Account created. Check your email to confirm your address before signing in.",
+          );
         } else {
           router.push("/projects");
         }
@@ -286,12 +328,22 @@ export function AuthForm() {
         ) : null}
 
         {infoMessage ? (
-          <p
+          <div
             role="status"
             className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-900 dark:border-emerald-800/80 dark:bg-emerald-950/60 dark:text-emerald-200"
           >
-            {infoMessage}
-          </p>
+            <p>{infoMessage}</p>
+            {pendingConfirmationEmail && resendConfirmation ? (
+              <button
+                type="button"
+                disabled={resending || !configured}
+                onClick={() => void handleResendConfirmation()}
+                className="mt-2 text-xs font-medium text-emerald-950 underline hover:no-underline disabled:cursor-not-allowed disabled:opacity-50 dark:text-emerald-100"
+              >
+                {resending ? "Sending confirmation email…" : "Resend confirmation email"}
+              </button>
+            ) : null}
+          </div>
         ) : null}
 
         <button
