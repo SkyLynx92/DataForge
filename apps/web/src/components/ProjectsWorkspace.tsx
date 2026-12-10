@@ -155,7 +155,7 @@ export function ProjectsWorkspace() {
 
   if (authLoading) {
     return (
-      <div className="rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-600 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-400">
+      <div className="rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-600 dark:border-[#2A2A2A] dark:bg-[#171717] dark:text-[#898989]">
         Checking authentication status…
       </div>
     );
@@ -163,14 +163,14 @@ export function ProjectsWorkspace() {
 
   if (!user || !accessToken) {
     return (
-      <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-        <h1 className="text-xl font-semibold text-slate-900 dark:text-slate-50">Projects</h1>
-        <p className="mt-2 text-sm text-slate-600 dark:text-slate-400">
+      <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm dark:border-[#2A2A2A] dark:bg-[#171717]">
+        <h1 className="text-xl font-semibold text-slate-900 dark:text-[#EDEDED]">Projects</h1>
+        <p className="mt-2 text-sm text-slate-600 dark:text-[#898989]">
           Sign in to create and manage your Zelphi analysis projects.
         </p>
         <Link
           href="/auth"
-          className="mt-4 inline-block rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 dark:bg-indigo-600 dark:text-white dark:hover:bg-indigo-500"
+          className="mt-4 inline-block rounded-lg border border-[#3ECF8E]/40 bg-[#006239] px-4 py-2 text-sm font-medium text-white hover:bg-[#007746] dark:border-[#3ECF8E]/40 dark:bg-[#006239] dark:text-white dark:hover:bg-[#007746]"
         >
           Go to sign in
         </Link>
@@ -180,22 +180,22 @@ export function ProjectsWorkspace() {
 
   return (
     <div className="space-y-6">
-      <header className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 pb-5 dark:border-slate-800">
+      <header className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 pb-5 dark:border-[#2A2A2A]">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-slate-900 dark:text-slate-50">
+          <h1 className="text-2xl font-semibold tracking-tight text-slate-900 dark:text-[#EDEDED]">
             Projects
           </h1>
-          <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
+          <p className="mt-1 text-sm text-slate-600 dark:text-[#898989]">
             Organize uploaded datasets and modeling experiments by project.
           </p>
         </div>
 
-        <label className="inline-flex items-center gap-2 text-sm text-slate-700 dark:text-slate-300">
+        <label className="inline-flex items-center gap-2 text-sm text-slate-700 dark:text-[#A1A1A1]">
           <input
             type="checkbox"
             checked={includeArchived}
             onChange={(e) => setIncludeArchived(e.target.checked)}
-            className="h-4 w-4 rounded border-slate-300 text-indigo-600 accent-indigo-600 focus:ring-indigo-600 dark:border-slate-600 dark:bg-slate-900 dark:accent-indigo-400"
+            className="h-4 w-4 rounded border-slate-300 text-[#006239] accent-[#006239] focus:ring-[#006239] dark:border-[#333333] dark:bg-[#171717] dark:accent-[#3ECF8E]"
           />
           <span>Show archived</span>
         </label>
@@ -203,11 +203,11 @@ export function ProjectsWorkspace() {
 
       <section
         aria-labelledby="create-project-heading"
-        className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900"
+        className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm dark:border-[#2A2A2A] dark:bg-[#171717]"
       >
         <h2
           id="create-project-heading"
-          className="text-base font-semibold text-slate-900 dark:text-slate-50"
+          className="text-base font-semibold text-slate-900 dark:text-[#EDEDED]"
         >
           Create a project
         </h2>
@@ -215,7 +215,7 @@ export function ProjectsWorkspace() {
           <div>
             <label
               htmlFor="project-name"
-              className="block text-sm font-medium text-slate-700 dark:text-slate-300"
+              className="block text-sm font-medium text-slate-700 dark:text-[#A1A1A1]"
             >
               Project name
             </label>
@@ -228,14 +228,14 @@ export function ProjectsWorkspace() {
               value={newName}
               onChange={(e) => setNewName(e.target.value)}
               placeholder="Customer Churn Baseline"
-              className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-600 focus:outline-none focus:ring-1 focus:ring-indigo-600 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:border-indigo-400 dark:focus:ring-indigo-400"
+              className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#006239] focus:outline-none focus:ring-1 focus:ring-[#006239] dark:border-[#333333] dark:bg-[#232323] dark:text-[#EDEDED] dark:placeholder:text-[#898989] dark:focus:border-[#3ECF8E] dark:focus:ring-[#3ECF8E]"
             />
           </div>
 
           <div className="md:col-span-2">
             <label
               htmlFor="project-description"
-              className="block text-sm font-medium text-slate-700 dark:text-slate-300"
+              className="block text-sm font-medium text-slate-700 dark:text-[#A1A1A1]"
             >
               Description (optional)
             </label>
@@ -248,12 +248,12 @@ export function ProjectsWorkspace() {
                 value={newDescription}
                 onChange={(e) => setNewDescription(e.target.value)}
                 placeholder="Quarterly retention dataset and baseline classifiers"
-                className="flex-1 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-600 focus:outline-none focus:ring-1 focus:ring-indigo-600 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:border-indigo-400 dark:focus:ring-indigo-400"
+                className="flex-1 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#006239] focus:outline-none focus:ring-1 focus:ring-[#006239] dark:border-[#333333] dark:bg-[#232323] dark:text-[#EDEDED] dark:placeholder:text-[#898989] dark:focus:border-[#3ECF8E] dark:focus:ring-[#3ECF8E]"
               />
               <button
                 type="submit"
                 disabled={creating}
-                className="shrink-0 rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50 dark:bg-indigo-600 dark:text-white dark:hover:bg-indigo-500"
+                className="shrink-0 rounded-lg border border-[#3ECF8E]/40 bg-[#006239] px-4 py-2 text-sm font-medium text-white hover:bg-[#007746] disabled:opacity-50 dark:border-[#3ECF8E]/40 dark:bg-[#006239] dark:text-white dark:hover:bg-[#007746]"
               >
                 {creating ? "Creating…" : "Create project"}
               </button>
@@ -274,17 +274,17 @@ export function ProjectsWorkspace() {
       <section aria-labelledby="project-list-heading" className="space-y-3">
         <h2
           id="project-list-heading"
-          className="text-base font-semibold text-slate-900 dark:text-slate-50"
+          className="text-base font-semibold text-slate-900 dark:text-[#EDEDED]"
         >
           Your projects
         </h2>
 
         {loading ? (
-          <div className="rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-600 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-400">
+          <div className="rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-600 dark:border-[#2A2A2A] dark:bg-[#171717] dark:text-[#898989]">
             Loading projects…
           </div>
         ) : projects.length === 0 ? (
-          <div className="rounded-xl border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-400">
+          <div className="rounded-xl border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-600 dark:border-[#333333] dark:bg-[#171717] dark:text-[#898989]">
             No projects yet. Create your first project above to get started.
           </div>
         ) : (
@@ -297,7 +297,7 @@ export function ProjectsWorkspace() {
               return (
                 <li
                   key={project.id}
-                  className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900"
+                  className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-[#2A2A2A] dark:bg-[#171717]"
                 >
                   {isEditing ? (
                     <form
@@ -307,7 +307,7 @@ export function ProjectsWorkspace() {
                       <div>
                         <label
                           htmlFor={`edit-name-${project.id}`}
-                          className="block text-xs font-medium text-slate-700 dark:text-slate-300"
+                          className="block text-xs font-medium text-slate-700 dark:text-[#A1A1A1]"
                         >
                           Name
                         </label>
@@ -318,13 +318,13 @@ export function ProjectsWorkspace() {
                           maxLength={120}
                           value={editName}
                           onChange={(e) => setEditName(e.target.value)}
-                          className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+                          className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-900 dark:border-[#333333] dark:bg-[#232323] dark:text-[#EDEDED]"
                         />
                       </div>
                       <div>
                         <label
                           htmlFor={`edit-desc-${project.id}`}
-                          className="block text-xs font-medium text-slate-700 dark:text-slate-300"
+                          className="block text-xs font-medium text-slate-700 dark:text-[#A1A1A1]"
                         >
                           Description
                         </label>
@@ -334,21 +334,21 @@ export function ProjectsWorkspace() {
                           maxLength={2000}
                           value={editDescription}
                           onChange={(e) => setEditDescription(e.target.value)}
-                          className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+                          className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-900 dark:border-[#333333] dark:bg-[#232323] dark:text-[#EDEDED]"
                         />
                       </div>
                       <div className="flex gap-2">
                         <button
                           type="submit"
                           disabled={isSaving}
-                          className="rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-slate-800 disabled:opacity-50 dark:bg-indigo-600 dark:text-white dark:hover:bg-indigo-500"
+                          className="rounded-lg border border-[#3ECF8E]/40 bg-[#006239] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#007746] disabled:opacity-50 dark:border-[#3ECF8E]/40 dark:bg-[#006239] dark:text-white dark:hover:bg-[#007746]"
                         >
                           {isSaving ? "Saving…" : "Save"}
                         </button>
                         <button
                           type="button"
                           onClick={() => setEditingId(null)}
-                          className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+                          className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-[#333333] dark:bg-[#232323] dark:text-[#EDEDED] dark:hover:bg-[#2C2C2C]"
                         >
                           Cancel
                         </button>
@@ -358,7 +358,7 @@ export function ProjectsWorkspace() {
                     <div className="flex h-full flex-col justify-between gap-4">
                       <div>
                         <div className="flex items-start justify-between gap-2">
-                          <h3 className="text-base font-semibold text-slate-900 dark:text-slate-50">
+                          <h3 className="text-base font-semibold text-slate-900 dark:text-[#EDEDED]">
                             {project.name}
                           </h3>
                           {isArchived ? (
@@ -367,24 +367,24 @@ export function ProjectsWorkspace() {
                             </span>
                           ) : null}
                         </div>
-                        <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
+                        <p className="mt-1 text-sm text-slate-600 dark:text-[#898989]">
                           {project.description ?? "No description"}
                         </p>
                       </div>
 
-                      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3 text-xs text-slate-500 dark:border-slate-800 dark:text-slate-400">
+                      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3 text-xs text-slate-500 dark:border-[#2A2A2A] dark:text-[#898989]">
                         <span>Updated {new Date(project.updated_at).toLocaleDateString()}</span>
                         <div className="flex gap-2">
                           <Link
                             href={`/projects/${project.id}`}
-                            className="rounded-md bg-slate-900 px-2.5 py-1 font-medium text-white hover:bg-slate-800 dark:bg-indigo-600 dark:text-white dark:hover:bg-indigo-500"
+                            className="rounded-md border border-[#3ECF8E]/40 bg-[#006239] px-2.5 py-1 font-medium text-white hover:bg-[#007746] dark:border-[#3ECF8E]/40 dark:bg-[#006239] dark:text-white dark:hover:bg-[#007746]"
                           >
                             Open project
                           </Link>
                           <button
                             type="button"
                             onClick={() => startEditing(project)}
-                            className="rounded-md border border-slate-300 bg-white px-2.5 py-1 font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+                            className="rounded-md border border-slate-300 bg-white px-2.5 py-1 font-medium text-slate-700 hover:bg-slate-50 dark:border-[#333333] dark:bg-[#232323] dark:text-[#EDEDED] dark:hover:bg-[#2C2C2C]"
                           >
                             Edit
                           </button>
@@ -392,7 +392,7 @@ export function ProjectsWorkspace() {
                             type="button"
                             disabled={isSaving}
                             onClick={() => void handleToggleArchive(project)}
-                            className="rounded-md border border-slate-300 bg-white px-2.5 py-1 font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+                            className="rounded-md border border-slate-300 bg-white px-2.5 py-1 font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50 dark:border-[#333333] dark:bg-[#232323] dark:text-[#EDEDED] dark:hover:bg-[#2C2C2C]"
                           >
                             {isArchived ? "Restore" : "Archive"}
                           </button>
@@ -403,7 +403,7 @@ export function ProjectsWorkspace() {
                               setDeleteError(null);
                               setProjectToDelete(project);
                             }}
-                            className="rounded-md border border-rose-200 bg-white px-2.5 py-1 font-medium text-rose-700 hover:bg-rose-50 disabled:opacity-50 dark:border-rose-900/60 dark:bg-slate-900 dark:text-rose-300 dark:hover:bg-rose-950/50"
+                            className="rounded-md border border-rose-200 bg-white px-2.5 py-1 font-medium text-rose-700 hover:bg-rose-50 disabled:opacity-50 dark:border-rose-900/60 dark:bg-[#171717] dark:text-rose-300 dark:hover:bg-rose-950/50"
                           >
                             Delete
                           </button>

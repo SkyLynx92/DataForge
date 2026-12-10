@@ -205,18 +205,18 @@ export function DatasetPreprocessingPanel({
 
   return (
     <section className="space-y-6">
-      <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+      <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-[#2A2A2A] dark:bg-[#171717]">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
-            <h2 className="text-base font-semibold text-slate-900 dark:text-slate-50">
+            <h2 className="text-base font-semibold text-slate-900 dark:text-[#EDEDED]">
               Data Cleaning &amp; Scikit-Learn Preprocessing
             </h2>
-            <p className="mt-1 text-xs text-slate-600 dark:text-slate-400">
+            <p className="mt-1 text-xs text-slate-600 dark:text-[#898989]">
               Original uploaded files remain immutable. Transformers fit strictly on training rows
               before evaluating held-out test rows.
             </p>
           </div>
-          <span className="rounded-full bg-emerald-50 px-3 py-1 text-xs font-medium text-emerald-800 dark:bg-emerald-950/70 dark:text-emerald-200">
+          <span className="rounded-full bg-emerald-50 px-3 py-1 text-xs font-medium text-emerald-800 dark:bg-[#006239]/15 dark:text-[#3ECF8E]">
             Leak-Free Train-Only Fit
           </span>
         </div>
@@ -233,7 +233,7 @@ export function DatasetPreprocessingPanel({
         {statusMessage ? (
           <p
             role="status"
-            className="mt-4 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-900 dark:border-emerald-800/80 dark:bg-emerald-950/60 dark:text-emerald-200"
+            className="mt-4 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-900 dark:border-[#3ECF8E]/30 dark:bg-[#006239]/15 dark:text-[#3ECF8E]"
           >
             {statusMessage}
           </p>
@@ -243,7 +243,7 @@ export function DatasetPreprocessingPanel({
           <div>
             <label
               htmlFor="prep-target"
-              className="block text-xs font-medium text-slate-700 dark:text-slate-300"
+              className="block text-xs font-medium text-slate-700 dark:text-[#A1A1A1]"
             >
               Target Column (excluded from features)
             </label>
@@ -251,7 +251,7 @@ export function DatasetPreprocessingPanel({
               id="prep-target"
               value={config.target_column ?? "__none__"}
               onChange={(e) => handleTargetChange(e.target.value)}
-              className="mt-1 w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+              className="mt-1 w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-sm text-slate-900 dark:border-[#333333] dark:bg-[#232323] dark:text-[#EDEDED]"
             >
               <option value="__none__">None (Unsupervised / All Features)</option>
               {columns.map((col) => (
@@ -265,7 +265,7 @@ export function DatasetPreprocessingPanel({
           <div>
             <label
               htmlFor="prep-missing-policy"
-              className="block text-xs font-medium text-slate-700 dark:text-slate-300"
+              className="block text-xs font-medium text-slate-700 dark:text-[#A1A1A1]"
             >
               Missing-Row Policy
             </label>
@@ -278,7 +278,7 @@ export function DatasetPreprocessingPanel({
                   missing_row_policy: e.target.value as MissingRowPolicy,
                 }))
               }
-              className="mt-1 w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+              className="mt-1 w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-sm text-slate-900 dark:border-[#333333] dark:bg-[#232323] dark:text-[#EDEDED]"
             >
               <option value="keep">Keep &amp; impute missing values</option>
               <option value="drop_any">Drop rows with any null</option>
@@ -289,14 +289,14 @@ export function DatasetPreprocessingPanel({
           </div>
 
           <div className="flex items-end pb-1">
-            <label className="flex cursor-pointer items-center gap-2 text-sm text-slate-800 dark:text-slate-200">
+            <label className="flex cursor-pointer items-center gap-2 text-sm text-slate-800 dark:text-[#EDEDED]">
               <input
                 type="checkbox"
                 checked={config.drop_duplicates}
                 onChange={(e) =>
                   setConfig((prev) => ({ ...prev, drop_duplicates: e.target.checked }))
                 }
-                className="h-4 w-4 rounded border-slate-300 accent-indigo-600 dark:border-slate-600 dark:bg-slate-900 dark:accent-indigo-400"
+                className="h-4 w-4 rounded border-slate-300 accent-[#006239] dark:border-[#333333] dark:bg-[#171717] dark:accent-[#3ECF8E]"
               />
               Remove exact duplicate rows
             </label>
@@ -305,7 +305,7 @@ export function DatasetPreprocessingPanel({
           <div>
             <label
               htmlFor="prep-num-impute"
-              className="block text-xs font-medium text-slate-700 dark:text-slate-300"
+              className="block text-xs font-medium text-slate-700 dark:text-[#A1A1A1]"
             >
               Numeric Imputation
             </label>
@@ -318,7 +318,7 @@ export function DatasetPreprocessingPanel({
                   numeric_imputation: e.target.value as NumericImputationStrategy,
                 }))
               }
-              className="mt-1 w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+              className="mt-1 w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-sm text-slate-900 dark:border-[#333333] dark:bg-[#232323] dark:text-[#EDEDED]"
             >
               <option value="median">Median (train split)</option>
               <option value="mean">Mean (train split)</option>
@@ -330,7 +330,7 @@ export function DatasetPreprocessingPanel({
           <div>
             <label
               htmlFor="prep-num-scale"
-              className="block text-xs font-medium text-slate-700 dark:text-slate-300"
+              className="block text-xs font-medium text-slate-700 dark:text-[#A1A1A1]"
             >
               Numeric Scaling
             </label>
@@ -343,7 +343,7 @@ export function DatasetPreprocessingPanel({
                   numeric_scaling: e.target.value as NumericScalingStrategy,
                 }))
               }
-              className="mt-1 w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+              className="mt-1 w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-sm text-slate-900 dark:border-[#333333] dark:bg-[#232323] dark:text-[#EDEDED]"
             >
               <option value="standard">StandardScaler (z-score)</option>
               <option value="minmax">MinMaxScaler ([0, 1])</option>
@@ -355,7 +355,7 @@ export function DatasetPreprocessingPanel({
           <div>
             <label
               htmlFor="prep-cat-impute"
-              className="block text-xs font-medium text-slate-700 dark:text-slate-300"
+              className="block text-xs font-medium text-slate-700 dark:text-[#A1A1A1]"
             >
               Categorical Imputation
             </label>
@@ -368,7 +368,7 @@ export function DatasetPreprocessingPanel({
                   categorical_imputation: e.target.value as CategoricalImputationStrategy,
                 }))
               }
-              className="mt-1 w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+              className="mt-1 w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-sm text-slate-900 dark:border-[#333333] dark:bg-[#232323] dark:text-[#EDEDED]"
             >
               <option value="most_frequent">Most Frequent</option>
               <option value="constant">Constant</option>
@@ -379,7 +379,7 @@ export function DatasetPreprocessingPanel({
           <div>
             <label
               htmlFor="prep-cat-encode"
-              className="block text-xs font-medium text-slate-700 dark:text-slate-300"
+              className="block text-xs font-medium text-slate-700 dark:text-[#A1A1A1]"
             >
               Categorical Encoding
             </label>
@@ -392,7 +392,7 @@ export function DatasetPreprocessingPanel({
                   categorical_encoding: e.target.value as CategoricalEncodingStrategy,
                 }))
               }
-              className="mt-1 w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+              className="mt-1 w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-sm text-slate-900 dark:border-[#333333] dark:bg-[#232323] dark:text-[#EDEDED]"
             >
               <option value="onehot">OneHotEncoder (ignore unseen)</option>
               <option value="ordinal">OrdinalEncoder (unseen = -1)</option>
@@ -403,7 +403,7 @@ export function DatasetPreprocessingPanel({
           <div>
             <label
               htmlFor="prep-outliers"
-              className="block text-xs font-medium text-slate-700 dark:text-slate-300"
+              className="block text-xs font-medium text-slate-700 dark:text-[#A1A1A1]"
             >
               Outlier Handling (Train IQR)
             </label>
@@ -416,7 +416,7 @@ export function DatasetPreprocessingPanel({
                   outlier_method: e.target.value as OutlierMethod,
                 }))
               }
-              className="mt-1 w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+              className="mt-1 w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-sm text-slate-900 dark:border-[#333333] dark:bg-[#232323] dark:text-[#EDEDED]"
             >
               <option value="none">None</option>
               <option value="iqr_clip">Clip to Train IQR Fences</option>
@@ -427,7 +427,7 @@ export function DatasetPreprocessingPanel({
           <div>
             <label
               htmlFor="prep-variance"
-              className="block text-xs font-medium text-slate-700 dark:text-slate-300"
+              className="block text-xs font-medium text-slate-700 dark:text-[#A1A1A1]"
             >
               VarianceThreshold (optional)
             </label>
@@ -439,14 +439,14 @@ export function DatasetPreprocessingPanel({
               placeholder="Disabled (e.g. 0.0)"
               value={varianceInput}
               onChange={(e) => setVarianceInput(e.target.value)}
-              className="mt-1 w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-sm text-slate-900 placeholder:text-slate-400 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:placeholder:text-slate-500"
+              className="mt-1 w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-sm text-slate-900 placeholder:text-slate-400 dark:border-[#333333] dark:bg-[#232323] dark:text-[#EDEDED] dark:placeholder:text-[#898989]"
             />
           </div>
 
           <div>
             <label
               htmlFor="prep-test-size"
-              className="block text-xs font-medium text-slate-700 dark:text-slate-300"
+              className="block text-xs font-medium text-slate-700 dark:text-[#A1A1A1]"
             >
               Held-out Test Ratio
             </label>
@@ -460,14 +460,14 @@ export function DatasetPreprocessingPanel({
               onChange={(e) =>
                 setConfig((prev) => ({ ...prev, test_size: Number(e.target.value) || 0.2 }))
               }
-              className="mt-1 w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+              className="mt-1 w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-sm text-slate-900 dark:border-[#333333] dark:bg-[#232323] dark:text-[#EDEDED]"
             />
           </div>
 
           <div>
             <label
               htmlFor="prep-seed"
-              className="block text-xs font-medium text-slate-700 dark:text-slate-300"
+              className="block text-xs font-medium text-slate-700 dark:text-[#A1A1A1]"
             >
               Random Seed
             </label>
@@ -479,14 +479,14 @@ export function DatasetPreprocessingPanel({
               onChange={(e) =>
                 setConfig((prev) => ({ ...prev, random_seed: Number(e.target.value) || 0 }))
               }
-              className="mt-1 w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+              className="mt-1 w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-sm text-slate-900 dark:border-[#333333] dark:bg-[#232323] dark:text-[#EDEDED]"
             />
           </div>
         </div>
 
         {columns.length > 0 ? (
           <div className="mt-5">
-            <p className="text-xs font-medium text-slate-700 dark:text-slate-300">
+            <p className="text-xs font-medium text-slate-700 dark:text-[#A1A1A1]">
               Columns to Drop Before Pipeline (check to drop)
             </p>
             <div className="mt-2 flex flex-wrap gap-2">
@@ -498,10 +498,10 @@ export function DatasetPreprocessingPanel({
                     key={col.name}
                     className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs ${
                       isTarget
-                        ? "border-slate-200 bg-slate-100 text-slate-400 dark:border-slate-800 dark:bg-slate-800/40 dark:text-slate-500"
+                        ? "border-slate-200 bg-slate-100 text-slate-400 dark:border-[#2A2A2A] dark:bg-[#1F1F1F] dark:text-[#898989]"
                         : checked
                           ? "border-rose-300 bg-rose-50 text-rose-900 dark:border-rose-800/80 dark:bg-rose-950/60 dark:text-rose-200"
-                          : "border-slate-200 bg-slate-50 text-slate-800 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                          : "border-slate-200 bg-slate-50 text-slate-800 dark:border-[#333333] dark:bg-[#232323] dark:text-[#EDEDED]"
                     }`}
                   >
                     <input
@@ -509,7 +509,7 @@ export function DatasetPreprocessingPanel({
                       disabled={isTarget}
                       checked={checked}
                       onChange={() => handleToggleDropColumn(col.name)}
-                      className="accent-indigo-600 dark:accent-indigo-400"
+                      className="accent-[#006239] dark:accent-[#3ECF8E]"
                     />
                     <span>{col.name}</span>
                   </label>
@@ -519,12 +519,12 @@ export function DatasetPreprocessingPanel({
           </div>
         ) : null}
 
-        <div className="mt-6 flex flex-wrap items-end justify-between gap-4 border-t border-slate-100 pt-4 dark:border-slate-800">
+        <div className="mt-6 flex flex-wrap items-end justify-between gap-4 border-t border-slate-100 pt-4 dark:border-[#2A2A2A]">
           <div className="flex flex-wrap items-end gap-3">
             <div>
               <label
                 htmlFor="prep-config-name"
-                className="block text-xs font-medium text-slate-700 dark:text-slate-300"
+                className="block text-xs font-medium text-slate-700 dark:text-[#A1A1A1]"
               >
                 Configuration Name
               </label>
@@ -533,15 +533,15 @@ export function DatasetPreprocessingPanel({
                 type="text"
                 value={configName}
                 onChange={(e) => setConfigName(e.target.value)}
-                className="mt-1 w-56 rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+                className="mt-1 w-56 rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-sm text-slate-900 dark:border-[#333333] dark:bg-[#232323] dark:text-[#EDEDED]"
               />
             </div>
-            <label className="mb-1.5 flex items-center gap-1.5 text-xs text-slate-700 dark:text-slate-300">
+            <label className="mb-1.5 flex items-center gap-1.5 text-xs text-slate-700 dark:text-[#A1A1A1]">
               <input
                 type="checkbox"
                 checked={isDefault}
                 onChange={(e) => setIsDefault(e.target.checked)}
-                className="accent-indigo-600 dark:accent-indigo-400"
+                className="accent-[#006239] dark:accent-[#3ECF8E]"
               />
               Set as default
             </label>
@@ -552,7 +552,7 @@ export function DatasetPreprocessingPanel({
               type="button"
               disabled={previewLoading || saving}
               onClick={() => void handlePreview()}
-              className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-800 hover:bg-slate-50 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+              className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-800 hover:bg-slate-50 disabled:opacity-50 dark:border-[#333333] dark:bg-[#232323] dark:text-[#EDEDED] dark:hover:bg-[#2C2C2C]"
             >
               {previewLoading ? "Running Preview..." : "Preview Pipeline"}
             </button>
@@ -560,7 +560,7 @@ export function DatasetPreprocessingPanel({
               type="button"
               disabled={saving || previewLoading}
               onClick={() => void handleSave()}
-              className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50 dark:bg-indigo-600 dark:text-white dark:hover:bg-indigo-500"
+              className="rounded-lg border border-[#3ECF8E]/40 bg-[#006239] px-4 py-2 text-sm font-medium text-white hover:bg-[#007746] disabled:opacity-50 dark:border-[#3ECF8E]/40 dark:bg-[#006239] dark:text-white dark:hover:bg-[#007746]"
             >
               {saving ? "Saving..." : "Save Configuration"}
             </button>
@@ -568,35 +568,35 @@ export function DatasetPreprocessingPanel({
         </div>
       </div>
 
-      <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-        <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-50">
+      <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-[#2A2A2A] dark:bg-[#171717]">
+        <h3 className="text-sm font-semibold text-slate-900 dark:text-[#EDEDED]">
           Saved Pipeline Configurations
         </h3>
         {loadingConfigs ? (
-          <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">
+          <p className="mt-2 text-xs text-slate-500 dark:text-[#898989]">
             Loading saved configurations...
           </p>
         ) : savedConfigs.length === 0 ? (
-          <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">
+          <p className="mt-2 text-xs text-slate-500 dark:text-[#898989]">
             No saved preprocessing configurations yet. Configure and save a pipeline above.
           </p>
         ) : (
-          <ul className="mt-3 divide-y divide-slate-100 dark:divide-slate-800">
+          <ul className="mt-3 divide-y divide-slate-100 dark:divide-[#2A2A2A]">
             {savedConfigs.map((item) => (
               <li key={item.id} className="flex flex-wrap items-center justify-between gap-3 py-2.5">
                 <div>
-                  <div className="flex items-center gap-2 text-sm font-medium text-slate-900 dark:text-slate-100">
+                  <div className="flex items-center gap-2 text-sm font-medium text-slate-900 dark:text-[#EDEDED]">
                     <span>{item.name}</span>
-                    <span className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[11px] text-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                    <span className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[11px] text-slate-700 dark:bg-[#232323] dark:text-[#A1A1A1]">
                       v{item.version}
                     </span>
                     {item.is_default ? (
-                      <span className="rounded bg-indigo-50 px-1.5 py-0.5 text-[11px] font-medium text-indigo-700 dark:bg-indigo-950/70 dark:text-indigo-200">
+                      <span className="rounded bg-emerald-50 px-1.5 py-0.5 text-[11px] font-medium text-[#006239] dark:bg-[#006239]/15 dark:text-[#3ECF8E]">
                         Default
                       </span>
                     ) : null}
                   </div>
-                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                  <p className="text-xs text-slate-500 dark:text-[#898989]">
                     Target: {item.config_json.target_column ?? "None"} · Num:{" "}
                     {item.config_json.numeric_imputation}/{item.config_json.numeric_scaling} · Cat:{" "}
                     {item.config_json.categorical_imputation}/{item.config_json.categorical_encoding}{" "}
@@ -607,7 +607,7 @@ export function DatasetPreprocessingPanel({
                   <button
                     type="button"
                     onClick={() => handleLoadSaved(item)}
-                    className="rounded-md border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+                    className="rounded-md border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-[#333333] dark:bg-[#232323] dark:text-[#EDEDED] dark:hover:bg-[#2C2C2C]"
                   >
                     Load
                   </button>
@@ -615,7 +615,7 @@ export function DatasetPreprocessingPanel({
                     type="button"
                     disabled={deletingId === item.id}
                     onClick={() => void handleDelete(item.id)}
-                    className="rounded-md border border-rose-200 bg-white px-2.5 py-1 text-xs font-medium text-rose-700 hover:bg-rose-50 disabled:opacity-50 dark:border-rose-800/80 dark:bg-slate-900 dark:text-rose-300 dark:hover:bg-rose-950/60"
+                    className="rounded-md border border-rose-200 bg-white px-2.5 py-1 text-xs font-medium text-rose-700 hover:bg-rose-50 disabled:opacity-50 dark:border-rose-800/80 dark:bg-[#171717] dark:text-rose-300 dark:hover:bg-rose-950/60"
                   >
                     {deletingId === item.id ? "Deleting..." : "Delete"}
                   </button>
@@ -627,40 +627,40 @@ export function DatasetPreprocessingPanel({
       </div>
 
       {preview ? (
-        <div className="space-y-4 rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+        <div className="space-y-4 rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-[#2A2A2A] dark:bg-[#171717]">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-50">
+            <h3 className="text-sm font-semibold text-slate-900 dark:text-[#EDEDED]">
               Transformed Pipeline Preview
             </h3>
-            <span className="text-xs text-slate-600 dark:text-slate-400">
+            <span className="text-xs text-slate-600 dark:text-[#898989]">
               Seed {preview.summary.random_seed} · Test ratio {preview.summary.test_size}
             </span>
           </div>
 
           <dl className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <div className="rounded-lg bg-slate-50 p-3 dark:bg-slate-800/60">
-              <dt className="text-xs text-slate-500 dark:text-slate-400">Rows (Before -&gt; Clean)</dt>
-              <dd className="mt-1 text-base font-semibold text-slate-900 dark:text-slate-100">
+            <div className="rounded-lg bg-slate-50 p-3 dark:bg-[#1F1F1F]">
+              <dt className="text-xs text-slate-500 dark:text-[#898989]">Rows (Before -&gt; Clean)</dt>
+              <dd className="mt-1 text-base font-semibold text-slate-900 dark:text-[#EDEDED]">
                 {preview.summary.rows_before} -&gt; {preview.summary.rows_after_cleaning}
               </dd>
             </div>
-            <div className="rounded-lg bg-slate-50 p-3 dark:bg-slate-800/60">
-              <dt className="text-xs text-slate-500 dark:text-slate-400">Train / Test Split Rows</dt>
-              <dd className="mt-1 text-base font-semibold text-slate-900 dark:text-slate-100">
+            <div className="rounded-lg bg-slate-50 p-3 dark:bg-[#1F1F1F]">
+              <dt className="text-xs text-slate-500 dark:text-[#898989]">Train / Test Split Rows</dt>
+              <dd className="mt-1 text-base font-semibold text-slate-900 dark:text-[#EDEDED]">
                 {preview.summary.train_rows} / {preview.summary.test_rows}
               </dd>
             </div>
-            <div className="rounded-lg bg-slate-50 p-3 dark:bg-slate-800/60">
-              <dt className="text-xs text-slate-500 dark:text-slate-400">
+            <div className="rounded-lg bg-slate-50 p-3 dark:bg-[#1F1F1F]">
+              <dt className="text-xs text-slate-500 dark:text-[#898989]">
                 Duplicates / Missing Dropped
               </dt>
-              <dd className="mt-1 text-base font-semibold text-slate-900 dark:text-slate-100">
+              <dd className="mt-1 text-base font-semibold text-slate-900 dark:text-[#EDEDED]">
                 {preview.summary.duplicates_removed} / {preview.summary.missing_rows_removed}
               </dd>
             </div>
-            <div className="rounded-lg bg-slate-50 p-3 dark:bg-slate-800/60">
-              <dt className="text-xs text-slate-500 dark:text-slate-400">Features (In -&gt; Out)</dt>
-              <dd className="mt-1 text-base font-semibold text-slate-900 dark:text-slate-100">
+            <div className="rounded-lg bg-slate-50 p-3 dark:bg-[#1F1F1F]">
+              <dt className="text-xs text-slate-500 dark:text-[#898989]">Features (In -&gt; Out)</dt>
+              <dd className="mt-1 text-base font-semibold text-slate-900 dark:text-[#EDEDED]">
                 {preview.summary.input_feature_count} -&gt; {preview.summary.output_feature_count}
               </dd>
             </div>
@@ -674,8 +674,8 @@ export function DatasetPreprocessingPanel({
             </div>
           ) : null}
 
-          <div className="rounded-lg border border-slate-100 bg-slate-50 p-3 text-xs text-slate-700 dark:border-slate-800 dark:bg-slate-800/60 dark:text-slate-300">
-            <p className="font-semibold text-slate-900 dark:text-slate-100">
+          <div className="rounded-lg border border-slate-100 bg-slate-50 p-3 text-xs text-slate-700 dark:border-[#2A2A2A] dark:bg-[#1F1F1F] dark:text-[#A1A1A1]">
+            <p className="font-semibold text-slate-900 dark:text-[#EDEDED]">
               ColumnTransformer Pipeline Steps
             </p>
             <ul className="mt-1 list-disc space-y-0.5 pl-4">
@@ -686,9 +686,9 @@ export function DatasetPreprocessingPanel({
           </div>
 
           {preview.outlier_summary.length > 0 ? (
-            <div className="overflow-x-auto rounded-lg border border-slate-200 dark:border-slate-800">
-              <table className="min-w-full divide-y divide-slate-200 text-left text-xs dark:divide-slate-800">
-                <thead className="bg-slate-50 text-slate-700 dark:bg-slate-800/70 dark:text-slate-300">
+            <div className="overflow-x-auto rounded-lg border border-slate-200 dark:border-[#2A2A2A]">
+              <table className="min-w-full divide-y divide-slate-200 text-left text-xs dark:divide-[#2A2A2A]">
+                <thead className="bg-slate-50 text-slate-700 dark:bg-[#1F1F1F] dark:text-[#A1A1A1]">
                   <tr>
                     <th className="px-3 py-2">Numeric Column</th>
                     <th className="px-3 py-2">Train Lower Fence</th>
@@ -697,22 +697,22 @@ export function DatasetPreprocessingPanel({
                     <th className="px-3 py-2">Test Outliers</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                <tbody className="divide-y divide-slate-100 dark:divide-[#2A2A2A]">
                   {preview.outlier_summary.map((item) => (
                     <tr key={item.column}>
-                      <td className="px-3 py-2 font-medium text-slate-900 dark:text-slate-100">
+                      <td className="px-3 py-2 font-medium text-slate-900 dark:text-[#EDEDED]">
                         {item.column}
                       </td>
-                      <td className="px-3 py-2 text-slate-700 dark:text-slate-300">
+                      <td className="px-3 py-2 text-slate-700 dark:text-[#A1A1A1]">
                         {item.lower_bound ?? "—"}
                       </td>
-                      <td className="px-3 py-2 text-slate-700 dark:text-slate-300">
+                      <td className="px-3 py-2 text-slate-700 dark:text-[#A1A1A1]">
                         {item.upper_bound ?? "—"}
                       </td>
-                      <td className="px-3 py-2 text-slate-700 dark:text-slate-300">
+                      <td className="px-3 py-2 text-slate-700 dark:text-[#A1A1A1]">
                         {item.train_outliers}
                       </td>
-                      <td className="px-3 py-2 text-slate-700 dark:text-slate-300">
+                      <td className="px-3 py-2 text-slate-700 dark:text-[#A1A1A1]">
                         {item.test_outliers}
                       </td>
                     </tr>
@@ -722,14 +722,14 @@ export function DatasetPreprocessingPanel({
             </div>
           ) : null}
 
-          <div className="flex gap-2 border-b border-slate-200 dark:border-slate-800">
+          <div className="flex gap-2 border-b border-slate-200 dark:border-[#2A2A2A]">
             <button
               type="button"
               onClick={() => setSplitTab("train")}
               className={`border-b-2 px-3 py-1.5 text-xs font-medium ${
                 splitTab === "train"
-                  ? "border-slate-900 text-slate-900 dark:border-indigo-400 dark:text-slate-50"
-                  : "border-transparent text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200"
+                  ? "border-[#006239] text-[#006239] dark:border-[#3ECF8E] dark:text-[#EDEDED]"
+                  : "border-transparent text-slate-500 hover:text-slate-700 dark:text-[#898989] dark:hover:text-white"
               }`}
             >
               Train Split Preview ({preview.train_preview_rows.length})
@@ -739,37 +739,37 @@ export function DatasetPreprocessingPanel({
               onClick={() => setSplitTab("test")}
               className={`border-b-2 px-3 py-1.5 text-xs font-medium ${
                 splitTab === "test"
-                  ? "border-slate-900 text-slate-900 dark:border-indigo-400 dark:text-slate-50"
-                  : "border-transparent text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200"
+                  ? "border-[#006239] text-[#006239] dark:border-[#3ECF8E] dark:text-[#EDEDED]"
+                  : "border-transparent text-slate-500 hover:text-slate-700 dark:text-[#898989] dark:hover:text-white"
               }`}
             >
               Test Split Preview ({preview.test_preview_rows.length})
             </button>
           </div>
 
-          <div className="overflow-x-auto rounded-lg border border-slate-200 dark:border-slate-800">
-            <table className="min-w-full divide-y divide-slate-200 text-left text-xs dark:divide-slate-800">
-              <thead className="bg-slate-50 dark:bg-slate-800/70">
+          <div className="overflow-x-auto rounded-lg border border-slate-200 dark:border-[#2A2A2A]">
+            <table className="min-w-full divide-y divide-slate-200 text-left text-xs dark:divide-[#2A2A2A]">
+              <thead className="bg-slate-50 dark:bg-[#1F1F1F]">
                 <tr>
                   {preview.output_columns.map((col) => (
                     <th
                       key={col}
-                      className="whitespace-nowrap px-3 py-2 font-semibold text-slate-900 dark:text-slate-100"
+                      className="whitespace-nowrap px-3 py-2 font-semibold text-slate-900 dark:text-[#EDEDED]"
                     >
                       {col}
                     </th>
                   ))}
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+              <tbody className="divide-y divide-slate-100 dark:divide-[#2A2A2A]">
                 {activeRows.map((row, rowIdx) => (
-                  <tr key={rowIdx} className="hover:bg-slate-50 dark:hover:bg-slate-800/50">
+                  <tr key={rowIdx} className="hover:bg-slate-50 dark:hover:bg-[#1F1F1F]">
                     {preview.output_columns.map((col) => {
                       const val = row[col];
                       return (
                         <td
                           key={col}
-                          className="whitespace-nowrap px-3 py-1.5 text-slate-700 dark:text-slate-300"
+                          className="whitespace-nowrap px-3 py-1.5 text-slate-700 dark:text-[#A1A1A1]"
                         >
                           {val === null || val === undefined ? "null" : String(val)}
                         </td>

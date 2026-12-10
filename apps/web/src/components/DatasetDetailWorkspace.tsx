@@ -103,7 +103,7 @@ export function DatasetDetailWorkspace({ datasetId }: { datasetId: string }) {
 
   if (authLoading) {
     return (
-      <div className="rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-600 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-400">
+      <div className="rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-600 dark:border-[#2A2A2A] dark:bg-[#171717] dark:text-[#898989]">
         Checking authentication status…
       </div>
     );
@@ -111,16 +111,16 @@ export function DatasetDetailWorkspace({ datasetId }: { datasetId: string }) {
 
   if (!user || !accessToken) {
     return (
-      <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-        <h1 className="text-xl font-semibold text-slate-900 dark:text-slate-50">
+      <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm dark:border-[#2A2A2A] dark:bg-[#171717]">
+        <h1 className="text-xl font-semibold text-slate-900 dark:text-[#EDEDED]">
           Dataset Inspection
         </h1>
-        <p className="mt-2 text-sm text-slate-600 dark:text-slate-400">
+        <p className="mt-2 text-sm text-slate-600 dark:text-[#898989]">
           Sign in to inspect dataset rows and column schemas.
         </p>
         <Link
           href="/auth"
-          className="mt-4 inline-block rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 dark:bg-indigo-600 dark:text-white dark:hover:bg-indigo-500"
+          className="mt-4 inline-block rounded-lg border border-[#3ECF8E]/40 bg-[#006239] px-4 py-2 text-sm font-medium text-white hover:bg-[#007746] dark:border-[#3ECF8E]/40 dark:bg-[#006239] dark:text-white dark:hover:bg-[#007746]"
         >
           Go to sign in
         </Link>
@@ -135,12 +135,12 @@ export function DatasetDetailWorkspace({ datasetId }: { datasetId: string }) {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
-        <Link href="/datasets" className="hover:text-slate-800 dark:hover:text-slate-200">
+      <div className="flex items-center gap-2 text-xs text-slate-500 dark:text-[#898989]">
+        <Link href="/datasets" className="hover:text-slate-800 dark:hover:text-white">
           Datasets
         </Link>
         <span>/</span>
-        <span className="font-medium text-slate-800 dark:text-slate-200">
+        <span className="font-medium text-slate-800 dark:text-[#EDEDED]">
           {dataset?.name ?? "Inspection"}
         </span>
       </div>
@@ -155,50 +155,50 @@ export function DatasetDetailWorkspace({ datasetId }: { datasetId: string }) {
       ) : null}
 
       {loading && !dataset ? (
-        <div className="rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-600 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-400">
+        <div className="rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-600 dark:border-[#2A2A2A] dark:bg-[#171717] dark:text-[#898989]">
           Loading dataset preview and schema…
         </div>
       ) : dataset ? (
         <>
-          <header className="flex flex-wrap items-start justify-between gap-4 border-b border-slate-200 pb-5 dark:border-slate-800">
+          <header className="flex flex-wrap items-start justify-between gap-4 border-b border-slate-200 pb-5 dark:border-[#2A2A2A]">
             <div>
-              <h1 className="text-2xl font-semibold tracking-tight text-slate-900 dark:text-slate-50">
+              <h1 className="text-2xl font-semibold tracking-tight text-slate-900 dark:text-[#EDEDED]">
                 {dataset.name}
               </h1>
-              <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+              <p className="mt-1 text-xs text-slate-500 dark:text-[#898989]">
                 Original file stored privately and immutably ({dataset.storage_path})
               </p>
             </div>
             <Link
               href={`/projects/${dataset.project_id}`}
-              className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+              className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-[#333333] dark:bg-[#232323] dark:text-[#EDEDED] dark:hover:bg-[#2C2C2C]"
             >
               Back to project
             </Link>
           </header>
 
           <dl className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-            <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-              <dt className="text-xs text-slate-500 dark:text-slate-400">Rows</dt>
-              <dd className="mt-1 text-lg font-semibold text-slate-900 dark:text-slate-50">
+            <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-[#2A2A2A] dark:bg-[#171717]">
+              <dt className="text-xs text-slate-500 dark:text-[#898989]">Rows</dt>
+              <dd className="mt-1 text-lg font-semibold text-slate-900 dark:text-[#EDEDED]">
                 {dataset.row_count?.toLocaleString() ?? "—"}
               </dd>
             </div>
-            <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-              <dt className="text-xs text-slate-500 dark:text-slate-400">Columns</dt>
-              <dd className="mt-1 text-lg font-semibold text-slate-900 dark:text-slate-50">
+            <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-[#2A2A2A] dark:bg-[#171717]">
+              <dt className="text-xs text-slate-500 dark:text-[#898989]">Columns</dt>
+              <dd className="mt-1 text-lg font-semibold text-slate-900 dark:text-[#EDEDED]">
                 {dataset.column_count ?? "—"}
               </dd>
             </div>
-            <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-              <dt className="text-xs text-slate-500 dark:text-slate-400">File Size</dt>
-              <dd className="mt-1 text-lg font-semibold text-slate-900 dark:text-slate-50">
+            <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-[#2A2A2A] dark:bg-[#171717]">
+              <dt className="text-xs text-slate-500 dark:text-[#898989]">File Size</dt>
+              <dd className="mt-1 text-lg font-semibold text-slate-900 dark:text-[#EDEDED]">
                 {formatBytes(dataset.file_size_bytes)}
               </dd>
             </div>
-            <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-              <dt className="text-xs text-slate-500 dark:text-slate-400">Memory Estimate</dt>
-              <dd className="mt-1 text-lg font-semibold text-slate-900 dark:text-slate-50">
+            <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-[#2A2A2A] dark:bg-[#171717]">
+              <dt className="text-xs text-slate-500 dark:text-[#898989]">Memory Estimate</dt>
+              <dd className="mt-1 text-lg font-semibold text-slate-900 dark:text-[#EDEDED]">
                 {dataset.schema_json
                   ? formatBytes(dataset.schema_json.memory_estimate_bytes)
                   : "—"}
@@ -207,7 +207,7 @@ export function DatasetDetailWorkspace({ datasetId }: { datasetId: string }) {
           </dl>
 
           <div
-            className="flex gap-2 overflow-x-auto border-b border-slate-200 dark:border-slate-800"
+            className="flex gap-2 overflow-x-auto border-b border-slate-200 dark:border-[#2A2A2A]"
             role="tablist"
             aria-label="Dataset views"
           >
@@ -218,8 +218,8 @@ export function DatasetDetailWorkspace({ datasetId }: { datasetId: string }) {
               onClick={() => setActiveTab("preview")}
               className={`whitespace-nowrap border-b-2 px-4 py-2 text-sm font-medium ${
                 activeTab === "preview"
-                  ? "border-slate-900 text-slate-900 dark:border-indigo-400 dark:text-slate-50"
-                  : "border-transparent text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200"
+                  ? "border-[#006239] text-[#006239] dark:border-[#3ECF8E] dark:text-[#EDEDED]"
+                  : "border-transparent text-slate-500 hover:text-slate-700 dark:text-[#898989] dark:hover:text-white"
               }`}
             >
               Data Preview
@@ -231,8 +231,8 @@ export function DatasetDetailWorkspace({ datasetId }: { datasetId: string }) {
               onClick={() => setActiveTab("schema")}
               className={`whitespace-nowrap border-b-2 px-4 py-2 text-sm font-medium ${
                 activeTab === "schema"
-                  ? "border-slate-900 text-slate-900 dark:border-indigo-400 dark:text-slate-50"
-                  : "border-transparent text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200"
+                  ? "border-[#006239] text-[#006239] dark:border-[#3ECF8E] dark:text-[#EDEDED]"
+                  : "border-transparent text-slate-500 hover:text-slate-700 dark:text-[#898989] dark:hover:text-white"
               }`}
             >
               Schema &amp; Types ({columns.length})
@@ -244,8 +244,8 @@ export function DatasetDetailWorkspace({ datasetId }: { datasetId: string }) {
               onClick={() => setActiveTab("profile")}
               className={`whitespace-nowrap border-b-2 px-4 py-2 text-sm font-medium ${
                 activeTab === "profile"
-                  ? "border-slate-900 text-slate-900 dark:border-indigo-400 dark:text-slate-50"
-                  : "border-transparent text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200"
+                  ? "border-[#006239] text-[#006239] dark:border-[#3ECF8E] dark:text-[#EDEDED]"
+                  : "border-transparent text-slate-500 hover:text-slate-700 dark:text-[#898989] dark:hover:text-white"
               }`}
             >
               Data Profile
@@ -257,8 +257,8 @@ export function DatasetDetailWorkspace({ datasetId }: { datasetId: string }) {
               onClick={() => setActiveTab("eda")}
               className={`whitespace-nowrap border-b-2 px-4 py-2 text-sm font-medium ${
                 activeTab === "eda"
-                  ? "border-slate-900 text-slate-900 dark:border-indigo-400 dark:text-slate-50"
-                  : "border-transparent text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200"
+                  ? "border-[#006239] text-[#006239] dark:border-[#3ECF8E] dark:text-[#EDEDED]"
+                  : "border-transparent text-slate-500 hover:text-slate-700 dark:text-[#898989] dark:hover:text-white"
               }`}
             >
               EDA Workspace
@@ -270,8 +270,8 @@ export function DatasetDetailWorkspace({ datasetId }: { datasetId: string }) {
               onClick={() => setActiveTab("preprocessing")}
               className={`whitespace-nowrap border-b-2 px-4 py-2 text-sm font-medium ${
                 activeTab === "preprocessing"
-                  ? "border-slate-900 text-slate-900 dark:border-indigo-400 dark:text-slate-50"
-                  : "border-transparent text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200"
+                  ? "border-[#006239] text-[#006239] dark:border-[#3ECF8E] dark:text-[#EDEDED]"
+                  : "border-transparent text-slate-500 hover:text-slate-700 dark:text-[#898989] dark:hover:text-white"
               }`}
             >
               Cleaning &amp; Preprocessing
@@ -283,8 +283,8 @@ export function DatasetDetailWorkspace({ datasetId }: { datasetId: string }) {
               onClick={() => setActiveTab("model_lab")}
               className={`whitespace-nowrap border-b-2 px-4 py-2 text-sm font-medium ${
                 activeTab === "model_lab"
-                  ? "border-slate-900 text-slate-900 dark:border-indigo-400 dark:text-slate-50"
-                  : "border-transparent text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200"
+                  ? "border-[#006239] text-[#006239] dark:border-[#3ECF8E] dark:text-[#EDEDED]"
+                  : "border-transparent text-slate-500 hover:text-slate-700 dark:text-[#898989] dark:hover:text-white"
               }`}
             >
               Model Lab
@@ -296,8 +296,8 @@ export function DatasetDetailWorkspace({ datasetId }: { datasetId: string }) {
               onClick={() => setActiveTab("reports")}
               className={`whitespace-nowrap border-b-2 px-4 py-2 text-sm font-medium ${
                 activeTab === "reports"
-                  ? "border-slate-900 text-slate-900 dark:border-indigo-400 dark:text-slate-50"
-                  : "border-transparent text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200"
+                  ? "border-[#006239] text-[#006239] dark:border-[#3ECF8E] dark:text-[#EDEDED]"
+                  : "border-transparent text-slate-500 hover:text-slate-700 dark:text-[#898989] dark:hover:text-white"
               }`}
             >
               Reports
@@ -306,7 +306,7 @@ export function DatasetDetailWorkspace({ datasetId }: { datasetId: string }) {
 
           {activeTab === "preview" ? (
             <section className="space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600 dark:text-slate-400">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600 dark:text-[#898989]">
                 <span>
                   Showing rows {totalRows === 0 ? 0 : offset + 1}–
                   {Math.min(offset + (preview?.rows.length ?? 0), totalRows)} of{" "}
@@ -317,7 +317,7 @@ export function DatasetDetailWorkspace({ datasetId }: { datasetId: string }) {
                     type="button"
                     disabled={!hasPrev || loading}
                     onClick={() => setOffset((prev) => Math.max(0, prev - PREVIEW_PAGE_SIZE))}
-                    className="rounded-md border border-slate-300 bg-white px-3 py-1 font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+                    className="rounded-md border border-slate-300 bg-white px-3 py-1 font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50 dark:border-[#333333] dark:bg-[#232323] dark:text-[#EDEDED] dark:hover:bg-[#2C2C2C]"
                   >
                     Previous
                   </button>
@@ -325,39 +325,39 @@ export function DatasetDetailWorkspace({ datasetId }: { datasetId: string }) {
                     type="button"
                     disabled={!hasNext || loading}
                     onClick={() => setOffset((prev) => prev + PREVIEW_PAGE_SIZE)}
-                    className="rounded-md border border-slate-300 bg-white px-3 py-1 font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+                    className="rounded-md border border-slate-300 bg-white px-3 py-1 font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50 dark:border-[#333333] dark:bg-[#232323] dark:text-[#EDEDED] dark:hover:bg-[#2C2C2C]"
                   >
                     Next
                   </button>
                 </div>
               </div>
 
-              <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
-                <table className="min-w-full divide-y divide-slate-200 text-left text-xs dark:divide-slate-800">
-                  <thead className="bg-slate-50 dark:bg-slate-800/70">
+              <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm dark:border-[#2A2A2A] dark:bg-[#171717]">
+                <table className="min-w-full divide-y divide-slate-200 text-left text-xs dark:divide-[#2A2A2A]">
+                  <thead className="bg-slate-50 dark:bg-[#1F1F1F]">
                     <tr>
                       {columns.map((col) => (
                         <th
                           key={col.name}
-                          className="whitespace-nowrap px-4 py-3 font-semibold text-slate-900 dark:text-slate-100"
+                          className="whitespace-nowrap px-4 py-3 font-semibold text-slate-900 dark:text-[#EDEDED]"
                         >
                           <div>{col.name}</div>
-                          <span className="mt-0.5 inline-block rounded bg-slate-200 px-1.5 py-0.5 text-[10px] font-medium text-slate-700 dark:bg-slate-700 dark:text-slate-200">
+                          <span className="mt-0.5 inline-block rounded bg-slate-200 px-1.5 py-0.5 text-[10px] font-medium text-slate-700 dark:bg-[#2C2C2C] dark:text-[#EDEDED]">
                             {col.effective_type}
                           </span>
                         </th>
                       ))}
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                  <tbody className="divide-y divide-slate-100 dark:divide-[#2A2A2A]">
                     {(preview?.rows ?? []).map((row, rowIdx) => (
-                      <tr key={rowIdx} className="hover:bg-slate-50 dark:hover:bg-slate-800/50">
+                      <tr key={rowIdx} className="hover:bg-slate-50 dark:hover:bg-[#1F1F1F]">
                         {columns.map((col) => {
                           const cell = row[col.name];
                           return (
                             <td
                               key={col.name}
-                              className="max-w-xs truncate whitespace-nowrap px-4 py-2 text-slate-700 dark:text-slate-300"
+                              className="max-w-xs truncate whitespace-nowrap px-4 py-2 text-slate-700 dark:text-[#A1A1A1]"
                             >
                               {cell === null || cell === undefined ? (
                                 <span className="rounded bg-amber-50 px-1.5 py-0.5 font-mono text-[10px] text-amber-800 dark:bg-amber-950/70 dark:text-amber-200">
@@ -380,15 +380,15 @@ export function DatasetDetailWorkspace({ datasetId }: { datasetId: string }) {
               {schemaMessage ? (
                 <p
                   role="status"
-                  className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-900 dark:border-emerald-800/80 dark:bg-emerald-950/60 dark:text-emerald-200"
+                  className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-900 dark:border-[#3ECF8E]/30 dark:bg-[#006239]/15 dark:text-[#3ECF8E]"
                 >
                   {schemaMessage}
                 </p>
               ) : null}
 
-              <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
-                <table className="min-w-full divide-y divide-slate-200 text-left text-sm dark:divide-slate-800">
-                  <thead className="bg-slate-50 text-xs uppercase text-slate-600 dark:bg-slate-800/70 dark:text-slate-300">
+              <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm dark:border-[#2A2A2A] dark:bg-[#171717]">
+                <table className="min-w-full divide-y divide-slate-200 text-left text-sm dark:divide-[#2A2A2A]">
+                  <thead className="bg-slate-50 text-xs uppercase text-slate-600 dark:bg-[#1F1F1F] dark:text-[#A1A1A1]">
                     <tr>
                       <th className="px-4 py-3">Column</th>
                       <th className="px-4 py-3">Safe ID</th>
@@ -398,23 +398,23 @@ export function DatasetDetailWorkspace({ datasetId }: { datasetId: string }) {
                       <th className="px-4 py-3">Override</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100 text-xs dark:divide-slate-800">
+                  <tbody className="divide-y divide-slate-100 text-xs dark:divide-[#2A2A2A]">
                     {columns.map((col) => (
-                      <tr key={col.name} className="hover:bg-slate-50 dark:hover:bg-slate-800/50">
-                        <td className="px-4 py-3 font-medium text-slate-900 dark:text-slate-100">
+                      <tr key={col.name} className="hover:bg-slate-50 dark:hover:bg-[#1F1F1F]">
+                        <td className="px-4 py-3 font-medium text-slate-900 dark:text-[#EDEDED]">
                           {col.name}
                         </td>
-                        <td className="px-4 py-3 font-mono text-slate-600 dark:text-slate-400">
+                        <td className="px-4 py-3 font-mono text-slate-600 dark:text-[#898989]">
                           {col.safe_name}
                         </td>
-                        <td className="px-4 py-3 text-slate-700 dark:text-slate-300">
+                        <td className="px-4 py-3 text-slate-700 dark:text-[#A1A1A1]">
                           {col.null_count}
                         </td>
-                        <td className="px-4 py-3 text-slate-700 dark:text-slate-300">
+                        <td className="px-4 py-3 text-slate-700 dark:text-[#A1A1A1]">
                           {col.inferred_type}
                         </td>
                         <td className="px-4 py-3">
-                          <span className="rounded bg-indigo-50 px-2 py-0.5 font-medium text-indigo-800 dark:bg-indigo-950/70 dark:text-indigo-200">
+                          <span className="rounded bg-emerald-50 px-2 py-0.5 font-medium text-emerald-800 dark:bg-[#006239]/15 dark:text-[#3ECF8E]">
                             {col.effective_type}
                           </span>
                         </td>
@@ -428,7 +428,7 @@ export function DatasetDetailWorkspace({ datasetId }: { datasetId: string }) {
                             disabled={savingCol === col.name}
                             value={col.override_type ?? "auto"}
                             onChange={(e) => void handleTypeChange(col.name, e.target.value)}
-                            className="rounded-md border border-slate-300 bg-white px-2 py-1 text-xs text-slate-800 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+                            className="rounded-md border border-slate-300 bg-white px-2 py-1 text-xs text-slate-800 dark:border-[#333333] dark:bg-[#232323] dark:text-[#EDEDED]"
                           >
                             <option value="auto">Auto ({col.inferred_type})</option>
                             {SEMANTIC_TYPES.map((typeOption) => (

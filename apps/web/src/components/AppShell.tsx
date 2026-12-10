@@ -25,32 +25,32 @@ export function AppShell({ children }: { children: ReactNode }) {
   const { user, loading, signOut } = useAuth();
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100">
+    <div className="min-h-screen bg-slate-50 text-slate-900 dark:bg-[#121212] dark:text-[#EDEDED]">
       <div className="mx-auto flex min-h-screen max-w-7xl flex-col lg:flex-row">
-        <aside className="flex flex-col justify-between border-b border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900 lg:w-64 lg:shrink-0 lg:border-b-0 lg:border-r">
+        <aside className="flex flex-col justify-between border-b border-slate-200 bg-white dark:border-[#262626] dark:bg-[#171717] lg:w-64 lg:shrink-0 lg:border-b-0 lg:border-r">
           <div>
-            <div className="flex items-center justify-between gap-2 border-b border-slate-200 px-4 py-4 dark:border-slate-800">
+            <div className="flex items-center justify-between gap-2 border-b border-slate-200 px-4 py-4 dark:border-[#262626]">
               <Link
                 href="/"
-                className="flex min-w-0 items-center gap-3 rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 dark:focus-visible:outline-blue-400"
+                className="flex min-w-0 items-center gap-3 rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#006239] dark:focus-visible:outline-[#3ECF8E]"
               >
                 <img
                   src="/brand/zelphi-logo.png"
                   alt="Zelphi logo"
                   width={40}
                   height={40}
-                  className="h-10 w-10 shrink-0 rounded-lg bg-slate-950 object-contain ring-1 ring-slate-200 dark:ring-blue-500/40"
+                  className="h-10 w-10 shrink-0 rounded-lg bg-black object-contain"
                 />
                 <div className="min-w-0">
-                  <span className="block truncate text-base font-semibold tracking-tight text-slate-900 dark:text-slate-50">
+                  <span className="block truncate text-base font-semibold tracking-tight text-slate-900 dark:text-[#EDEDED]">
                     Zelphi
                   </span>
-                  <p className="truncate text-[11px] leading-tight text-slate-500 dark:text-slate-400">
+                  <p className="truncate text-[11px] leading-tight text-slate-500 dark:text-[#898989]">
                     Beyond Data. Into Intelligence.
                   </p>
                 </div>
               </Link>
-              <span className="shrink-0 rounded-md bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700 dark:bg-slate-800 dark:text-slate-300">
+              <span className="shrink-0 rounded-md bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700 dark:bg-[#232323] dark:text-[#A1A1A1]">
                 v1.0.0
               </span>
             </div>
@@ -65,10 +65,10 @@ export function AppShell({ children }: { children: ReactNode }) {
                       <Link
                         href={item.href}
                         aria-current={isActive ? "page" : undefined}
-                        className={`flex items-center justify-between rounded-lg px-3 py-2 text-sm font-medium focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 dark:focus-visible:outline-blue-400 ${
+                        className={`flex items-center justify-between rounded-lg px-3 py-2 text-sm font-medium focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#006239] dark:focus-visible:outline-[#3ECF8E] ${
                           isActive
-                            ? "bg-slate-900 text-white dark:bg-blue-600 dark:text-white"
-                            : "text-slate-700 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
+                            ? "bg-emerald-50 text-[#006239] dark:bg-[#262626] dark:text-white"
+                            : "text-slate-700 hover:bg-slate-100 dark:text-[#898989] dark:hover:bg-[#1F1F1F] dark:hover:text-white"
                         }`}
                       >
                         <span>{item.label}</span>
@@ -80,21 +80,21 @@ export function AppShell({ children }: { children: ReactNode }) {
             </nav>
           </div>
 
-          <div className="border-t border-slate-200 px-4 py-3 text-sm dark:border-slate-800">
+          <div className="border-t border-slate-200 px-4 py-3 text-sm dark:border-[#262626]">
             {loading ? (
-              <p className="text-xs text-slate-500 dark:text-slate-400">Checking session…</p>
+              <p className="text-xs text-slate-500 dark:text-[#898989]">Checking session…</p>
             ) : user ? (
               <div className="space-y-2">
                 <div>
-                  <p className="text-xs text-slate-500 dark:text-slate-400">Signed in as</p>
-                  <p className="truncate font-medium text-slate-800 dark:text-slate-200">
+                  <p className="text-xs text-slate-500 dark:text-[#898989]">Signed in as</p>
+                  <p className="truncate font-medium text-slate-800 dark:text-[#EDEDED]">
                     {user.email ?? user.id}
                   </p>
                 </div>
                 <button
                   type="button"
                   onClick={() => void signOut()}
-                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700 dark:focus-visible:outline-indigo-400"
+                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#006239] dark:border-[#333333] dark:bg-[#232323] dark:text-[#EDEDED] dark:hover:bg-[#2C2C2C] dark:focus-visible:outline-[#3ECF8E]"
                 >
                   Sign out
                 </button>
@@ -102,7 +102,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             ) : (
               <Link
                 href="/auth"
-                className="block rounded-lg bg-blue-600 px-3 py-2 text-center text-xs font-medium text-white hover:bg-blue-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 dark:bg-blue-600 dark:hover:bg-blue-500 dark:focus-visible:outline-blue-400"
+                className="block rounded-lg border border-[#3ECF8E]/40 bg-[#006239] px-3 py-2 text-center text-xs font-medium text-white hover:bg-[#007746] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#006239] dark:border-[#3ECF8E]/40 dark:bg-[#006239] dark:text-white dark:hover:bg-[#007746] dark:focus-visible:outline-[#3ECF8E]"
               >
                 Sign in / Sign up
               </Link>
