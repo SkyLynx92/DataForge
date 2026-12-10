@@ -1083,6 +1083,56 @@ export async function createExperiment(
   return (await response.json()) as ExperimentRecord;
 }
 
+export async function listExperiments(
+  accessToken: string,
+  options?: {
+    projectId?: string;
+    datasetId?: string;
+    taskType?: TaskType;
+    status?: JobStatus;
+    limit?: number;
+    offset?: number;
+    signal?: AbortSignal;
+  },
+): Promise<ExperimentListResponse> {
+  const params = new URLSearchParams();
+  if (options?.projectId) {
+    params.set("project_id", options.projectId);
+  }
+  if (options?.datasetId) {
+    params.set("dataset_id", options.datasetId);
+  }
+  if (options?.taskType) {
+    params.set("task_type", options.taskType);
+  }
+  if (options?.status) {
+    params.set("status", options.status);
+  }
+  if (options?.limit !== undefined) {
+    params.set("limit", String(options.limit));
+  }
+  if (options?.offset !== undefined) {
+    params.set("offset", String(options.offset));
+  }
+  const query = params.toString();
+  const url = `${getApiBaseUrl()}/api/v1/experiments${query ? `?${query}` : ""}`;
+  const response = await fetch(url, {
+    method: "GET",
+    headers: {
+      Accept: "application/json",
+      Authorization: `Bearer ${accessToken}`,
+    },
+    cache: "no-store",
+    signal: options?.signal,
+  });
+
+  if (!response.ok) {
+    throw await parseError(response, `Failed to load experiments (HTTP ${response.status}).`);
+  }
+
+  return (await response.json()) as ExperimentListResponse;
+}
+
 export async function listDatasetExperiments(
   accessToken: string,
   datasetId: string,

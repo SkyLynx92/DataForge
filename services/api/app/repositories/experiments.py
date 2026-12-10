@@ -7,7 +7,7 @@ from uuid import UUID
 import httpx
 from fastapi import Depends, HTTPException, Request, status
 
-from ml.training.config import TrainingConfig
+from ml.training.config import TaskType, TrainingConfig
 from services.api.app.auth import AuthenticatedUser
 from services.api.app.config import Settings, get_settings
 from services.api.app.http_client import request_with_retry
@@ -41,6 +41,19 @@ class ExperimentRepository(Protocol):
         self, user: AuthenticatedUser, experiment_id: UUID
     ) -> ExperimentResponse | None:
         """Fetch a single experiment owned by `user`, else None."""
+
+    def list_for_user(
+        self,
+        user: AuthenticatedUser,
+        *,
+        project_id: UUID | None = None,
+        dataset_id: UUID | None = None,
+        task_type: TaskType | None = None,
+        status_filter: JobStatus | None = None,
+        limit: int = 50,
+        offset: int = 0,
+    ) -> list[ExperimentResponse]:
+        """List experiments owned by `user` with optional filters."""
 
     def list_for_dataset(
         self,
@@ -242,6 +255,46 @@ class SupabaseExperimentRepository:
             "limit": str(limit),
             "offset": str(offset),
         }
+        response = self._request("GET", f"{base_url}/experiments", headers=headers, params=params)
+        if response.status_code != status.HTTP_200_OK:
+            raise HTTPException(
+                status_code=status.HTTP_502_BAD_GATEWAY,
+                detail="Failed to list experiments.",
+            )
+        rows = response.json()
+        if not isinstance(rows, list):
+            return []
+        return [ExperimentResponse.model_validate(row) for row in rows]
+
+    def list_for_user(
+        self,
+        user: AuthenticatedUser,
+        *,
+        project_id: UUID | None = None,
+        dataset_id: UUID | None = None,
+        task_type: TaskType | None = None,
+        status_filter: JobStatus | None = None,
+        limit: int = 50,
+        offset: int = 0,
+    ) -> list[ExperimentResponse]:
+        """List experiments owned by `user` with optional filters."""
+        base_url, headers = self._base_url_and_headers(user)
+        params: dict[str, str] = {
+            "select": _EXPERIMENT_SELECT,
+            "owner_id": f"eq.{user.id}",
+            "order": "created_at.desc",
+            "limit": str(limit),
+            "offset": str(offset),
+        }
+        if project_id is not None:
+            params["project_id"] = f"eq.{project_id}"
+        if dataset_id is not None:
+            params["dataset_id"] = f"eq.{dataset_id}"
+        if task_type is not None:
+            params["task_type"] = f"eq.{task_type}"
+        if status_filter is not None:
+            params["status"] = f"eq.{status_filter}"
+
         response = self._request("GET", f"{base_url}/experiments", headers=headers, params=params)
         if response.status_code != status.HTTP_200_OK:
             raise HTTPException(

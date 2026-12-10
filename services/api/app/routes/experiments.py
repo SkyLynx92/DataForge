@@ -1,14 +1,14 @@
 """Protected API routes for target inspection, ML training experiments, and comparison."""
 
 import contextlib
-from typing import Any
+from typing import Annotated, Any
 from uuid import UUID, uuid4
 
 from fastapi import APIRouter, HTTPException, Query, Request, Response, status
 
 from ml.datasets.io import DatasetValidationError, load_dataset_dataframe
 from ml.preprocessing.config import PreprocessingConfig
-from ml.training.config import TrainingConfig
+from ml.training.config import TaskType, TrainingConfig
 from ml.training.trainer import TrainingValidationError, inspect_target_column
 from services.api.app.auth import CurrentUser
 from services.api.app.config import Settings, get_settings
@@ -25,6 +25,7 @@ from services.api.app.schemas import (
     ExperimentCreateRequest,
     ExperimentListResponse,
     ExperimentResponse,
+    JobStatus,
     TargetInspectRequest,
     TargetInspectResponse,
 )
@@ -194,6 +195,30 @@ def list_project_experiments(
             detail="Project not found.",
         )
     items = experiment_repo.list_for_project(user, project.id, limit=limit, offset=offset)
+    return ExperimentListResponse(items=items, limit=limit, offset=offset, count=len(items))
+
+
+@router.get("/experiments", response_model=ExperimentListResponse)
+def list_experiments(
+    user: CurrentUser,
+    experiment_repo: ExperimentRepo,
+    project_id: Annotated[UUID | None, Query()] = None,
+    dataset_id: Annotated[UUID | None, Query()] = None,
+    task_type: Annotated[TaskType | None, Query()] = None,
+    status_filter: Annotated[JobStatus | None, Query(alias="status")] = None,
+    limit: Annotated[int, Query(ge=1, le=100)] = 50,
+    offset: Annotated[int, Query(ge=0)] = 0,
+) -> ExperimentListResponse:
+    """List experiments owned by the caller across all projects with optional filters."""
+    items = experiment_repo.list_for_user(
+        user,
+        project_id=project_id,
+        dataset_id=dataset_id,
+        task_type=task_type,
+        status_filter=status_filter,
+        limit=limit,
+        offset=offset,
+    )
     return ExperimentListResponse(items=items, limit=limit, offset=offset, count=len(items))
 
 

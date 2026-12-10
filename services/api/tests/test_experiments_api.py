@@ -6,7 +6,7 @@ from uuid import UUID
 
 from fastapi.testclient import TestClient
 
-from ml.training.config import TrainingConfig
+from ml.training.config import TaskType, TrainingConfig
 from services.api.app.auth import AuthenticatedUser
 from services.api.app.config import Settings
 from services.api.app.main import create_app
@@ -64,6 +64,29 @@ class InMemoryExperimentRepository:
         if exp is None or exp.owner_id != user.id:
             return None
         return exp
+
+    def list_for_user(
+        self,
+        user: AuthenticatedUser,
+        *,
+        project_id: UUID | None = None,
+        dataset_id: UUID | None = None,
+        task_type: TaskType | None = None,
+        status_filter: JobStatus | None = None,
+        limit: int = 50,
+        offset: int = 0,
+    ) -> list[ExperimentResponse]:
+        items = [e for e in self._rows.values() if e.owner_id == user.id]
+        if project_id is not None:
+            items = [e for e in items if e.project_id == project_id]
+        if dataset_id is not None:
+            items = [e for e in items if e.dataset_id == dataset_id]
+        if task_type is not None:
+            items = [e for e in items if e.task_type == task_type]
+        if status_filter is not None:
+            items = [e for e in items if e.status == status_filter]
+        items.sort(key=lambda e: e.created_at, reverse=True)
+        return items[offset : offset + limit]
 
     def list_for_dataset(
         self,
@@ -331,3 +354,113 @@ def test_training_failure_on_invalid_target_sets_safe_error() -> None:
     assert fetched["status"] == "failed"
     assert fetched["error_code"] == "INVALID_TARGET"
     assert "non-numeric" in fetched["error_message_safe"].lower()
+
+
+def test_list_experiments_across_projects_filters_pagination_and_isolation() -> None:
+    """GET /api/v1/experiments returns owner-scoped experiments with filters and pagination."""
+    client, headers_a, headers_b, _ = _build_client()
+
+    # Unauthenticated request rejected
+    assert client.get("/api/v1/experiments").status_code == 401
+
+    proj_a1_id, ds_a1_id = _upload_training_csv(client, headers_a)
+    proj_a2_id, ds_a2_id = _upload_training_csv(client, headers_a)
+    _proj_b_id, ds_b_id = _upload_training_csv(client, headers_b)
+
+    # Create experiments for User A across two projects (classification, regression, failed)
+    exp_cls_resp = client.post(
+        f"/api/v1/datasets/{ds_a1_id}/experiments",
+        headers=headers_a,
+        json={
+            "name": "A1 Churn Classification",
+            "task_type": "classification",
+            "target_column": "churn",
+            "models": ["logistic_regression"],
+        },
+    )
+    assert exp_cls_resp.status_code == 202
+    exp_cls_id = exp_cls_resp.json()["id"]
+
+    exp_reg_resp = client.post(
+        f"/api/v1/datasets/{ds_a2_id}/experiments",
+        headers=headers_a,
+        json={
+            "name": "A2 Score Regression",
+            "task_type": "regression",
+            "target_column": "score",
+            "models": ["ridge_regression"],
+        },
+    )
+    assert exp_reg_resp.status_code == 202
+    exp_reg_id = exp_reg_resp.json()["id"]
+
+    exp_fail_resp = client.post(
+        f"/api/v1/datasets/{ds_a2_id}/experiments",
+        headers=headers_a,
+        json={
+            "name": "A2 Failed Run",
+            "task_type": "regression",
+            "target_column": "churn",
+            "models": ["ridge_regression"],
+        },
+    )
+    assert exp_fail_resp.status_code == 202
+    exp_fail_id = exp_fail_resp.json()["id"]
+
+    # Create experiment for User B to confirm strict owner isolation
+    exp_b_resp = client.post(
+        f"/api/v1/datasets/{ds_b_id}/experiments",
+        headers=headers_b,
+        json={
+            "name": "B1 Private Run",
+            "task_type": "classification",
+            "target_column": "churn",
+            "models": ["logistic_regression"],
+        },
+    )
+    assert exp_b_resp.status_code == 202
+    exp_b_id = exp_b_resp.json()["id"]
+
+    # Cross-project listing for User A returns only A's 3 experiments (newest first)
+    all_a = client.get("/api/v1/experiments", headers=headers_a)
+    assert all_a.status_code == 200
+    all_a_body = all_a.json()
+    assert all_a_body["count"] == 3
+    assert {item["id"] for item in all_a_body["items"]} == {exp_cls_id, exp_reg_id, exp_fail_id}
+    assert exp_b_id not in {item["id"] for item in all_a_body["items"]}
+
+    # User B only sees User B's experiment
+    all_b = client.get("/api/v1/experiments", headers=headers_b)
+    assert all_b.status_code == 200
+    assert [item["id"] for item in all_b.json()["items"]] == [exp_b_id]
+
+    # Filter by project_id
+    by_proj = client.get(f"/api/v1/experiments?project_id={proj_a1_id}", headers=headers_a)
+    assert by_proj.status_code == 200
+    assert [item["id"] for item in by_proj.json()["items"]] == [exp_cls_id]
+
+    # Filter by dataset_id + status
+    by_ds_status = client.get(
+        f"/api/v1/experiments?dataset_id={ds_a2_id}&status=failed",
+        headers=headers_a,
+    )
+    assert by_ds_status.status_code == 200
+    assert [item["id"] for item in by_ds_status.json()["items"]] == [exp_fail_id]
+
+    # Filter by task_type + status
+    by_task_status = client.get(
+        "/api/v1/experiments?task_type=regression&status=succeeded",
+        headers=headers_a,
+    )
+    assert by_task_status.status_code == 200
+    assert [item["id"] for item in by_task_status.json()["items"]] == [exp_reg_id]
+
+    # Pagination limit/offset across User A's 3 experiments
+    page_1 = client.get("/api/v1/experiments?limit=2&offset=0", headers=headers_a)
+    page_2 = client.get("/api/v1/experiments?limit=2&offset=2", headers=headers_a)
+    assert page_1.status_code == 200 and page_2.status_code == 200
+    ids_1 = [item["id"] for item in page_1.json()["items"]]
+    ids_2 = [item["id"] for item in page_2.json()["items"]]
+    assert len(ids_1) == 2
+    assert len(ids_2) == 1
+    assert set(ids_1 + ids_2) == {exp_cls_id, exp_reg_id, exp_fail_id}

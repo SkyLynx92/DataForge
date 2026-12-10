@@ -1,0 +1,718 @@
+"use client";
+
+import Link from "next/link";
+import { useCallback, useEffect, useMemo, useState } from "react";
+
+import { useAuth } from "@/components/AuthProvider";
+import { ConfirmDialog } from "@/components/ConfirmDialog";
+import {
+  compareExperiments,
+  deleteExperiment,
+  exportExperimentMetrics,
+  listExperiments,
+  listProjects,
+  type ExperimentCompareResponse,
+  type ExperimentRecord,
+  type JobStatus,
+  type Project,
+  type TaskType,
+} from "@/lib/api";
+
+type SortBy = "newest" | "metric";
+
+function triggerBlobDownload(blob: Blob, filename: string) {
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
+}
+
+function formatMetric(value: unknown): string {
+  if (typeof value !== "number" || Number.isNaN(value)) return "—";
+  return value.toFixed(4);
+}
+
+function getPrimaryMetricInfo(exp: ExperimentRecord): {
+  label: string;
+  value: number | null;
+} {
+  const isClassification = exp.task_type === "classification";
+  const label = isClassification ? "F1 (W)" : "RMSE";
+  const models = exp.metrics_json?.models ?? [];
+  const bestEntry =
+    models.find((m) => m.model_name === exp.best_model_name) ??
+    models.find((m) => !m.is_baseline) ??
+    models[0];
+  if (!bestEntry) {
+    return { label, value: null };
+  }
+  const raw = isClassification ? bestEntry.metrics.f1_weighted : bestEntry.metrics.rmse;
+  return {
+    label,
+    value: typeof raw === "number" && !Number.isNaN(raw) ? raw : null,
+  };
+}
+
+function statusBadgeClass(status: JobStatus): string {
+  switch (status) {
+    case "succeeded":
+      return "bg-emerald-100 text-emerald-900 dark:bg-emerald-950/70 dark:text-emerald-200";
+    case "running":
+    case "queued":
+      return "bg-indigo-100 text-indigo-900 dark:bg-indigo-950/70 dark:text-indigo-200";
+    case "failed":
+      return "bg-rose-100 text-rose-900 dark:bg-rose-950/70 dark:text-rose-200";
+    case "cancelled":
+    default:
+      return "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300";
+  }
+}
+
+export function ExperimentsWorkspace() {
+  const { user, accessToken, loading: authLoading } = useAuth();
+
+  const [projects, setProjects] = useState<Project[]>([]);
+  const [experiments, setExperiments] = useState<ExperimentRecord[]>([]);
+
+  const [projectFilter, setProjectFilter] = useState<string>("");
+  const [taskTypeFilter, setTaskTypeFilter] = useState<"" | TaskType>("");
+  const [statusFilter, setStatusFilter] = useState<"" | JobStatus>("");
+  const [searchQuery, setSearchQuery] = useState<string>("");
+  const [sortBy, setSortBy] = useState<SortBy>("newest");
+
+  const [loading, setLoading] = useState(false);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [statusMessage, setStatusMessage] = useState<string | null>(null);
+
+  const [compareIds, setCompareIds] = useState<string[]>([]);
+  const [comparing, setComparing] = useState(false);
+  const [comparison, setComparison] = useState<ExperimentCompareResponse | null>(null);
+
+  const [exportingId, setExportingId] = useState<string | null>(null);
+  const [experimentToDelete, setExperimentToDelete] = useState<ExperimentRecord | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+
+  const loadProjectsList = useCallback(
+    async (signal?: AbortSignal) => {
+      if (!accessToken) {
+        setProjects([]);
+        return;
+      }
+      try {
+        const result = await listProjects(accessToken, { includeArchived: true, signal });
+        setProjects(result.items);
+      } catch (error) {
+        if (error instanceof DOMException && error.name === "AbortError") {
+          return;
+        }
+        // Non-fatal: experiment list still works with fallback project IDs.
+      }
+    },
+    [accessToken],
+  );
+
+  const loadExperimentsList = useCallback(
+    async (signal?: AbortSignal) => {
+      if (!accessToken) {
+        setExperiments([]);
+        return;
+      }
+      setLoading(true);
+      setErrorMessage(null);
+      try {
+        const result = await listExperiments(accessToken, {
+          projectId: projectFilter || undefined,
+          taskType: taskTypeFilter || undefined,
+          status: statusFilter || undefined,
+          limit: 100,
+          signal,
+        });
+        setExperiments(result.items);
+      } catch (error) {
+        if (error instanceof DOMException && error.name === "AbortError") {
+          return;
+        }
+        setErrorMessage(error instanceof Error ? error.message : "Failed to load experiments.");
+      } finally {
+        setLoading(false);
+      }
+    },
+    [accessToken, projectFilter, taskTypeFilter, statusFilter],
+  );
+
+  useEffect(() => {
+    const controller = new AbortController();
+    void loadProjectsList(controller.signal);
+    return () => controller.abort();
+  }, [loadProjectsList]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    void loadExperimentsList(controller.signal);
+    return () => controller.abort();
+  }, [loadExperimentsList]);
+
+  const projectNamesById = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const proj of projects) {
+      map.set(proj.id, proj.name);
+    }
+    return map;
+  }, [projects]);
+
+  const summary = useMemo(() => {
+    let succeeded = 0;
+    let classification = 0;
+    let regression = 0;
+    for (const exp of experiments) {
+      if (exp.status === "succeeded") succeeded += 1;
+      if (exp.task_type === "classification") classification += 1;
+      if (exp.task_type === "regression") regression += 1;
+    }
+    return {
+      total: experiments.length,
+      succeeded,
+      classification,
+      regression,
+    };
+  }, [experiments]);
+
+  const visibleExperiments = useMemo(() => {
+    const needle = searchQuery.trim().toLowerCase();
+    const filtered = needle
+      ? experiments.filter((exp) => {
+          const projectName = (projectNamesById.get(exp.project_id) ?? "").toLowerCase();
+          return (
+            exp.name.toLowerCase().includes(needle) ||
+            exp.target_column.toLowerCase().includes(needle) ||
+            (exp.best_model_name ?? "").toLowerCase().includes(needle) ||
+            projectName.includes(needle)
+          );
+        })
+      : experiments;
+
+    const sorted = [...filtered];
+    if (sortBy === "newest") {
+      sorted.sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at));
+    } else {
+      sorted.sort((a, b) => {
+        const metricA = getPrimaryMetricInfo(a).value;
+        const metricB = getPrimaryMetricInfo(b).value;
+        if (metricA === null && metricB === null) {
+          return Date.parse(b.created_at) - Date.parse(a.created_at);
+        }
+        if (metricA === null) return 1;
+        if (metricB === null) return -1;
+        if (a.task_type === "regression" && b.task_type === "regression") {
+          return metricA - metricB;
+        }
+        return metricB - metricA;
+      });
+    }
+    return sorted;
+  }, [experiments, projectNamesById, searchQuery, sortBy]);
+
+  function toggleCompareId(experimentId: string) {
+    setCompareIds((prev) =>
+      prev.includes(experimentId)
+        ? prev.filter((id) => id !== experimentId)
+        : [...prev, experimentId],
+    );
+  }
+
+  async function handleCompareSelected() {
+    if (!accessToken || compareIds.length < 2) return;
+    setComparing(true);
+    setErrorMessage(null);
+    setStatusMessage(null);
+    try {
+      const result = await compareExperiments(accessToken, compareIds);
+      setComparison(result);
+    } catch (error) {
+      setErrorMessage(error instanceof Error ? error.message : "Failed to compare experiments.");
+    } finally {
+      setComparing(false);
+    }
+  }
+
+  async function handleExportMetrics(exp: ExperimentRecord, format: "csv" | "json") {
+    if (!accessToken) return;
+    setExportingId(exp.id);
+    setErrorMessage(null);
+    setStatusMessage(null);
+    try {
+      const blob = await exportExperimentMetrics(accessToken, exp.id, format);
+      const safeName = exp.name.trim().replaceAll(/\s+/g, "_") || exp.id;
+      triggerBlobDownload(blob, `${safeName}_metrics.${format}`);
+      setStatusMessage(`Exported ${format.toUpperCase()} metrics for "${exp.name}".`);
+    } catch (error) {
+      setErrorMessage(
+        error instanceof Error
+          ? error.message
+          : `Failed to export ${format.toUpperCase()} metrics.`,
+      );
+    } finally {
+      setExportingId(null);
+    }
+  }
+
+  async function handleConfirmDelete() {
+    if (!accessToken || !experimentToDelete) return;
+    const targetId = experimentToDelete.id;
+    const targetName = experimentToDelete.name;
+    setDeleting(true);
+    setDeleteError(null);
+    setStatusMessage(null);
+    try {
+      await deleteExperiment(accessToken, targetId);
+      setExperiments((prev) => prev.filter((item) => item.id !== targetId));
+      setCompareIds((prev) => prev.filter((id) => id !== targetId));
+      setComparison((prev) => {
+        if (!prev) return null;
+        const remaining = prev.items.filter((item) => item.experiment_id !== targetId);
+        return remaining.length >= 2 ? { ...prev, items: remaining } : null;
+      });
+      setExperimentToDelete(null);
+      setStatusMessage(`Deleted experiment "${targetName}".`);
+    } catch (error) {
+      setDeleteError(error instanceof Error ? error.message : "Failed to delete experiment.");
+    } finally {
+      setDeleting(false);
+    }
+  }
+
+  if (authLoading) {
+    return (
+      <div className="rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-600 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-400">
+        Checking authentication status…
+      </div>
+    );
+  }
+
+  if (!user || !accessToken) {
+    return (
+      <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+        <h1 className="text-xl font-semibold text-slate-900 dark:text-slate-50">
+          Experiments Hub
+        </h1>
+        <p className="mt-2 text-sm text-slate-600 dark:text-slate-400">
+          Sign in to inspect, filter, and compare your Zelphi machine learning experiments across
+          projects.
+        </p>
+        <Link
+          href="/auth"
+          className="mt-4 inline-block rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 dark:bg-indigo-600 dark:text-white dark:hover:bg-indigo-500"
+        >
+          Go to sign in
+        </Link>
+      </section>
+    );
+  }
+
+  return (
+    <div className="space-y-6">
+      <header className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 pb-5 dark:border-slate-800">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight text-slate-900 dark:text-slate-50">
+            Experiments Hub
+          </h1>
+          <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
+            Track, filter, compare, and export trained ML experiments across all of your projects.
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            disabled={comparing || compareIds.length < 2 || compareIds.length > 10}
+            onClick={() => void handleCompareSelected()}
+            className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50 dark:bg-indigo-600 dark:text-white dark:hover:bg-indigo-500"
+          >
+            {comparing ? "Comparing…" : `Compare Selected (${compareIds.length})`}
+          </button>
+          <Link
+            href="/datasets"
+            className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+          >
+            Open Model Lab
+          </Link>
+        </div>
+      </header>
+
+      {errorMessage ? (
+        <div
+          role="alert"
+          className="rounded-lg border border-rose-200 bg-rose-50 p-4 text-sm text-rose-900 dark:border-rose-800/80 dark:bg-rose-950/60 dark:text-rose-200"
+        >
+          {errorMessage}
+        </div>
+      ) : null}
+
+      {statusMessage ? (
+        <div
+          role="status"
+          className="rounded-lg border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-900 dark:border-emerald-800/80 dark:bg-emerald-950/60 dark:text-emerald-200"
+        >
+          {statusMessage}
+        </div>
+      ) : null}
+
+      <section aria-label="Experiment summary" className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+          <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
+            Total Experiments
+          </p>
+          <p className="mt-1 text-2xl font-semibold text-slate-900 dark:text-slate-50">
+            {summary.total}
+          </p>
+        </div>
+        <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+          <p className="text-xs font-medium text-slate-500 dark:text-slate-400">Succeeded</p>
+          <p className="mt-1 text-2xl font-semibold text-emerald-700 dark:text-emerald-300">
+            {summary.succeeded}
+          </p>
+        </div>
+        <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+          <p className="text-xs font-medium text-slate-500 dark:text-slate-400">Classification</p>
+          <p className="mt-1 text-2xl font-semibold text-slate-900 dark:text-slate-50">
+            {summary.classification}
+          </p>
+        </div>
+        <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+          <p className="text-xs font-medium text-slate-500 dark:text-slate-400">Regression</p>
+          <p className="mt-1 text-2xl font-semibold text-slate-900 dark:text-slate-50">
+            {summary.regression}
+          </p>
+        </div>
+      </section>
+
+      <section
+        aria-label="Filter experiments"
+        className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900"
+      >
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+          <div>
+            <label
+              htmlFor="exp-project-filter"
+              className="block text-xs font-medium text-slate-700 dark:text-slate-300"
+            >
+              Project
+            </label>
+            <select
+              id="exp-project-filter"
+              value={projectFilter}
+              onChange={(e) => setProjectFilter(e.target.value)}
+              className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+            >
+              <option value="">All projects</option>
+              {projects.map((proj) => (
+                <option key={proj.id} value={proj.id}>
+                  {proj.name}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div>
+            <label
+              htmlFor="exp-task-filter"
+              className="block text-xs font-medium text-slate-700 dark:text-slate-300"
+            >
+              Task type
+            </label>
+            <select
+              id="exp-task-filter"
+              value={taskTypeFilter}
+              onChange={(e) => setTaskTypeFilter(e.target.value as "" | TaskType)}
+              className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+            >
+              <option value="">All tasks</option>
+              <option value="classification">Classification</option>
+              <option value="regression">Regression</option>
+            </select>
+          </div>
+
+          <div>
+            <label
+              htmlFor="exp-status-filter"
+              className="block text-xs font-medium text-slate-700 dark:text-slate-300"
+            >
+              Status
+            </label>
+            <select
+              id="exp-status-filter"
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value as "" | JobStatus)}
+              className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+            >
+              <option value="">All statuses</option>
+              <option value="succeeded">Succeeded</option>
+              <option value="running">Running</option>
+              <option value="queued">Queued</option>
+              <option value="failed">Failed</option>
+            </select>
+          </div>
+
+          <div>
+            <label
+              htmlFor="exp-search-input"
+              className="block text-xs font-medium text-slate-700 dark:text-slate-300"
+            >
+              Search
+            </label>
+            <input
+              id="exp-search-input"
+              type="search"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Name, target, or model…"
+              className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:placeholder:text-slate-500"
+            />
+          </div>
+
+          <div>
+            <label
+              htmlFor="exp-sort-select"
+              className="block text-xs font-medium text-slate-700 dark:text-slate-300"
+            >
+              Sort by
+            </label>
+            <select
+              id="exp-sort-select"
+              value={sortBy}
+              onChange={(e) => setSortBy(e.target.value as SortBy)}
+              className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+            >
+              <option value="newest">Newest first</option>
+              <option value="metric">Primary metric</option>
+            </select>
+          </div>
+        </div>
+      </section>
+
+      {comparison ? (
+        <section
+          aria-label="Experiment comparison"
+          className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="text-base font-semibold text-slate-900 dark:text-slate-50">
+                Cross-Project Comparison
+              </h2>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                Task: {comparison.task_type} · Primary metric: {comparison.primary_metric}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setComparison(null)}
+              className="rounded-md border border-slate-300 bg-white px-3 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+            >
+              Clear comparison
+            </button>
+          </div>
+
+          <div className="mt-3 overflow-x-auto rounded-lg border border-slate-200 dark:border-slate-800">
+            <table className="min-w-full divide-y divide-slate-200 text-left text-xs dark:divide-slate-800">
+              <thead className="bg-slate-50 text-slate-700 dark:bg-slate-800/70 dark:text-slate-300">
+                <tr>
+                  <th className="px-3 py-2">Experiment</th>
+                  <th className="px-3 py-2">Target</th>
+                  <th className="px-3 py-2">Best Model</th>
+                  <th className="px-3 py-2">
+                    {comparison.task_type === "classification" ? "Best F1 (W)" : "Best RMSE"}
+                  </th>
+                  <th className="px-3 py-2">
+                    {comparison.task_type === "classification" ? "Baseline F1 (W)" : "Baseline RMSE"}
+                  </th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100 text-slate-700 dark:divide-slate-800 dark:text-slate-300">
+                {comparison.items.map((item) => (
+                  <tr key={item.experiment_id}>
+                    <td className="px-3 py-2 font-medium text-slate-900 dark:text-slate-100">
+                      {item.name}
+                    </td>
+                    <td className="px-3 py-2">{item.target_column}</td>
+                    <td className="px-3 py-2">{item.best_model_name ?? "—"}</td>
+                    <td className="px-3 py-2 font-semibold text-slate-900 dark:text-slate-100">
+                      {comparison.task_type === "classification"
+                        ? formatMetric(item.best_metrics.f1_weighted)
+                        : formatMetric(item.best_metrics.rmse)}
+                    </td>
+                    <td className="px-3 py-2">
+                      {comparison.task_type === "classification"
+                        ? formatMetric(item.baseline_metrics.f1_weighted)
+                        : formatMetric(item.baseline_metrics.rmse)}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      ) : null}
+
+      <section
+        aria-label="Experiments list"
+        className="rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900"
+      >
+        {loading ? (
+          <p className="p-6 text-sm text-slate-600 dark:text-slate-400">Loading experiments…</p>
+        ) : visibleExperiments.length === 0 ? (
+          <div className="p-6 text-sm text-slate-600 dark:text-slate-400">
+            <p>
+              {experiments.length === 0
+                ? "No experiments match these filters yet. Train a baseline model from any dataset's Model Lab."
+                : "No experiments match your current search query."}
+            </p>
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="min-w-full divide-y divide-slate-200 text-left text-sm dark:divide-slate-800">
+              <thead className="bg-slate-50 text-xs font-medium uppercase tracking-wide text-slate-600 dark:bg-slate-800/70 dark:text-slate-300">
+                <tr>
+                  <th className="px-4 py-3">Select</th>
+                  <th className="px-4 py-3">Experiment</th>
+                  <th className="px-4 py-3">Project</th>
+                  <th className="px-4 py-3">Task &amp; Target</th>
+                  <th className="px-4 py-3">Best Model</th>
+                  <th className="px-4 py-3">Primary Metric</th>
+                  <th className="px-4 py-3">Status</th>
+                  <th className="px-4 py-3">Created</th>
+                  <th className="px-4 py-3 text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100 text-slate-700 dark:divide-slate-800 dark:text-slate-300">
+                {visibleExperiments.map((exp) => {
+                  const projectName =
+                    projectNamesById.get(exp.project_id) ?? `${exp.project_id.slice(0, 8)}…`;
+                  const metric = getPrimaryMetricInfo(exp);
+                  const createdDate = new Date(exp.created_at).toLocaleDateString();
+                  return (
+                    <tr
+                      key={exp.id}
+                      className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40"
+                    >
+                      <td className="px-4 py-3">
+                        <input
+                          type="checkbox"
+                          aria-label={`Compare ${exp.name}`}
+                          checked={compareIds.includes(exp.id)}
+                          onChange={() => toggleCompareId(exp.id)}
+                          className="h-4 w-4 rounded border-slate-300 accent-indigo-600 dark:border-slate-600 dark:bg-slate-900 dark:accent-indigo-400"
+                        />
+                      </td>
+                      <td className="px-4 py-3 font-medium text-slate-900 dark:text-slate-100">
+                        {exp.name}
+                      </td>
+                      <td className="px-4 py-3 text-xs">
+                        <Link
+                          href={`/projects/${exp.project_id}`}
+                          className="font-medium text-indigo-700 hover:underline dark:text-indigo-300"
+                        >
+                          {projectName}
+                        </Link>
+                      </td>
+                      <td className="px-4 py-3 text-xs">
+                        <span className="capitalize">{exp.task_type}</span> ·{" "}
+                        <span className="font-mono text-slate-900 dark:text-slate-200">
+                          {exp.target_column}
+                        </span>
+                      </td>
+                      <td className="px-4 py-3 text-xs">{exp.best_model_name ?? "—"}</td>
+                      <td className="px-4 py-3 text-xs">
+                        <span className="text-slate-500 dark:text-slate-400">{metric.label}: </span>
+                        <span className="font-semibold text-slate-900 dark:text-slate-100">
+                          {formatMetric(metric.value)}
+                        </span>
+                      </td>
+                      <td className="px-4 py-3">
+                        <span
+                          className={`inline-block rounded px-2 py-0.5 text-[11px] font-medium uppercase ${statusBadgeClass(exp.status)}`}
+                        >
+                          {exp.status}
+                        </span>
+                      </td>
+                      <td className="px-4 py-3 text-xs text-slate-500 dark:text-slate-400">
+                        {createdDate}
+                      </td>
+                      <td className="px-4 py-3 text-right">
+                        <div className="flex flex-wrap justify-end gap-1.5">
+                          <Link
+                            href={`/datasets/${exp.dataset_id}`}
+                            className="rounded-md border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+                          >
+                            Model Lab
+                          </Link>
+                          <button
+                            type="button"
+                            disabled={exportingId === exp.id}
+                            aria-label={`Export CSV metrics for ${exp.name}`}
+                            onClick={() => void handleExportMetrics(exp, "csv")}
+                            className="rounded-md border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+                          >
+                            CSV
+                          </button>
+                          <button
+                            type="button"
+                            disabled={exportingId === exp.id}
+                            aria-label={`Export JSON metrics for ${exp.name}`}
+                            onClick={() => void handleExportMetrics(exp, "json")}
+                            className="rounded-md border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+                          >
+                            JSON
+                          </button>
+                          <button
+                            type="button"
+                            aria-label={`Delete ${exp.name}`}
+                            onClick={() => {
+                              setDeleteError(null);
+                              setExperimentToDelete(exp);
+                            }}
+                            className="rounded-md border border-rose-200 bg-white px-2.5 py-1 text-xs font-medium text-rose-700 hover:bg-rose-50 dark:border-rose-800/80 dark:bg-slate-900 dark:text-rose-300 dark:hover:bg-rose-950/60"
+                          >
+                            Delete
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+
+      <ConfirmDialog
+        open={experimentToDelete !== null}
+        title="Delete this experiment?"
+        message={
+          experimentToDelete
+            ? `Experiment "${experimentToDelete.name}" (${experimentToDelete.task_type} · ${experimentToDelete.target_column}) will be permanently removed.`
+            : ""
+        }
+        supportingText="The experiment history entry and any saved model artifact will be permanently deleted."
+        confirmLabel="Delete experiment"
+        loadingLabel="Deleting..."
+        destructive
+        loading={deleting}
+        errorMessage={deleteError}
+        onConfirm={() => void handleConfirmDelete()}
+        onCancel={() => {
+          if (!deleting) {
+            setExperimentToDelete(null);
+            setDeleteError(null);
+          }
+        }}
+      />
+    </div>
+  );
+}
