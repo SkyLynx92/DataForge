@@ -5,9 +5,12 @@ import { createContext, useCallback, useContext, useEffect, useState, type React
 
 import {
   getEmailConfirmRedirectUrl,
+  getOAuthRedirectUrl,
   getSupabaseBrowserClient,
   isSupabaseConfigured,
 } from "@/lib/supabase";
+
+export type OAuthProvider = "github";
 
 export interface AuthActionResult {
   error: string | null;
@@ -21,6 +24,7 @@ export interface AuthContextValue {
   configured: boolean;
   signIn: (email: string, password: string) => Promise<AuthActionResult>;
   signUp: (email: string, password: string, displayName?: string) => Promise<AuthActionResult>;
+  signInWithOAuth?: (provider: OAuthProvider) => Promise<AuthActionResult>;
   resendConfirmation?: (email: string) => Promise<AuthActionResult>;
   signOut: () => Promise<void>;
 }
@@ -133,6 +137,26 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [configured],
   );
 
+  const signInWithOAuth = useCallback(
+    async (provider: OAuthProvider): Promise<AuthActionResult> => {
+      if (!configured) {
+        return { error: "Supabase authentication is not configured." };
+      }
+      const client = getSupabaseBrowserClient();
+      const { error } = await client.auth.signInWithOAuth({
+        provider,
+        options: {
+          redirectTo: getOAuthRedirectUrl(),
+        },
+      });
+      if (error) {
+        return { error: error.message };
+      }
+      return { error: null };
+    },
+    [configured],
+  );
+
   const signOut = useCallback(async () => {
     if (!configured) {
       return;
@@ -152,6 +176,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         configured,
         signIn,
         signUp,
+        signInWithOAuth,
         resendConfirmation,
         signOut,
       }}

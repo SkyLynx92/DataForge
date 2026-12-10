@@ -179,4 +179,29 @@ describe("AuthForm", () => {
     expect(screen.getByRole("alert")).toHaveTextContent(/expired or was already used/i);
     window.history.replaceState({}, "", "/auth");
   });
+
+  it("renders GitHub OAuth button and surfaces OAuth errors", async () => {
+    const signInWithOAuth = vi
+      .fn()
+      .mockResolvedValueOnce({ error: null })
+      .mockResolvedValueOnce({ error: "OAuth provider error" });
+    renderWithAuth({ signInWithOAuth });
+
+    const githubBtn = screen.getByRole("button", { name: "Continue with GitHub" });
+    expect(screen.queryByRole("button", { name: /Continue with Google/i })).not.toBeInTheDocument();
+    expect(screen.getByText("or continue with email")).toBeInTheDocument();
+
+    fireEvent.click(githubBtn);
+    await waitFor(() => {
+      expect(signInWithOAuth).toHaveBeenCalledWith("github");
+    });
+
+    fireEvent.click(githubBtn);
+    expect(await screen.findByRole("alert")).toHaveTextContent("OAuth provider error");
+  });
+
+  it("disables OAuth buttons when Supabase is unconfigured", () => {
+    renderWithAuth({ configured: false });
+    expect(screen.getByRole("button", { name: "Continue with GitHub" })).toBeDisabled();
+  });
 });

@@ -1,0 +1,107 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
+
+import { useAuth } from "@/components/AuthProvider";
+import {
+  formatAuthConfirmError,
+  parseAuthConfirmParams,
+  type AuthConfirmParams,
+} from "@/lib/authRedirect";
+
+export function AuthCallbackPanel() {
+  const router = useRouter();
+  const { user, loading: authLoading } = useAuth();
+  const [parsedParams, setParsedParams] = useState<AuthConfirmParams | null>(null);
+
+  useEffect(() => {
+    if (typeof window === "undefined") {
+      return;
+    }
+    setParsedParams(parseAuthConfirmParams(window.location.search, window.location.hash));
+  }, []);
+
+  useEffect(() => {
+    if (!parsedParams || parsedParams.mode === "error" || authLoading || !user) {
+      return;
+    }
+    if (typeof window !== "undefined") {
+      window.history.replaceState({}, "", "/auth/callback");
+    }
+    router.replace("/projects");
+  }, [parsedParams, authLoading, user, router]);
+
+  if (parsedParams?.mode === "error") {
+    const errorMessage = formatAuthConfirmError(
+      parsedParams.errorCode,
+      parsedParams.errorDescription,
+    );
+    return (
+      <section className="mx-auto max-w-md rounded-xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+        <div className="border-b border-slate-200 pb-4 dark:border-slate-800">
+          <h1 className="text-xl font-semibold text-slate-900 dark:text-slate-50">
+            Sign-in Failed
+          </h1>
+          <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
+            We could not complete your social sign-in request.
+          </p>
+        </div>
+
+        <div
+          role="alert"
+          className="mt-4 rounded-lg border border-rose-200 bg-rose-50 p-4 text-sm text-rose-900 dark:border-rose-800/80 dark:bg-rose-950/60 dark:text-rose-200"
+        >
+          {errorMessage}
+        </div>
+
+        <div className="mt-5">
+          <Link
+            href="/auth"
+            className="inline-block w-full rounded-lg bg-slate-900 px-4 py-2 text-center text-sm font-medium text-white hover:bg-slate-800 dark:bg-indigo-600 dark:text-white dark:hover:bg-indigo-500"
+          >
+            Return to Sign in
+          </Link>
+        </div>
+      </section>
+    );
+  }
+
+  if (parsedParams === null || authLoading || user) {
+    return (
+      <section className="mx-auto max-w-md rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-600 shadow-sm dark:border-slate-800 dark:bg-slate-900 dark:text-slate-400">
+        Signing you in...
+      </section>
+    );
+  }
+
+  return (
+    <section className="mx-auto max-w-md rounded-xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+      <div className="border-b border-slate-200 pb-4 dark:border-slate-800">
+        <h1 className="text-xl font-semibold text-slate-900 dark:text-slate-50">
+          Sign-in Incomplete
+        </h1>
+        <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
+          No active session could be established from this callback.
+        </p>
+      </div>
+
+      <div
+        role="alert"
+        className="mt-4 rounded-lg border border-rose-200 bg-rose-50 p-4 text-sm text-rose-900 dark:border-rose-800/80 dark:bg-rose-950/60 dark:text-rose-200"
+      >
+        Your sign-in session could not be completed or has expired. Please try signing in again.
+      </div>
+
+      <div className="mt-5">
+        <Link
+          href="/auth"
+          className="inline-block w-full rounded-lg bg-slate-900 px-4 py-2 text-center text-sm font-medium text-white hover:bg-slate-800 dark:bg-indigo-600 dark:text-white dark:hover:bg-indigo-500"
+        >
+          Return to Sign in
+        </Link>
+      </div>
+    </section>
+  );
+}

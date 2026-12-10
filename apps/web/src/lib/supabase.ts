@@ -28,6 +28,10 @@ export function getEmailConfirmRedirectUrl(): string {
   return `${getAuthSiteUrl()}/auth/confirm`;
 }
 
+export function getOAuthRedirectUrl(): string {
+  return `${getAuthSiteUrl()}/auth/callback`;
+}
+
 export function isSupabaseConfigured(): boolean {
   const { url, anonKey } = getSupabaseConfig();
   return url.length > 0 && anonKey.length > 0;
