@@ -36,6 +36,15 @@ function formatMetric(value: unknown): string {
   return value.toFixed(4);
 }
 
+function formatModelName(name: string | null): string {
+  if (!name) return "—";
+  return name
+    .split("_")
+    .filter(Boolean)
+    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+    .join(" ");
+}
+
 function getPrimaryMetricInfo(exp: ExperimentRecord): {
   label: string;
   value: number | null;
@@ -218,6 +227,7 @@ export function ExperimentsWorkspace() {
   }, [experiments, projectNamesById, searchQuery, sortBy]);
 
   function toggleCompareId(experimentId: string) {
+    setErrorMessage(null);
     setCompareIds((prev) =>
       prev.includes(experimentId)
         ? prev.filter((id) => id !== experimentId)
@@ -347,9 +357,17 @@ export function ExperimentsWorkspace() {
       {errorMessage ? (
         <div
           role="alert"
-          className="rounded-lg border border-rose-200 bg-rose-50 p-4 text-sm text-rose-900 dark:border-rose-800/80 dark:bg-rose-950/60 dark:text-rose-200"
+          className="flex items-start justify-between gap-3 rounded-lg border border-rose-200 bg-rose-50 p-4 text-sm text-rose-900 dark:border-rose-800/80 dark:bg-rose-950/60 dark:text-rose-200"
         >
-          {errorMessage}
+          <span>{errorMessage}</span>
+          <button
+            type="button"
+            aria-label="Dismiss error"
+            onClick={() => setErrorMessage(null)}
+            className="shrink-0 rounded px-1.5 py-0.5 text-sm font-semibold leading-none text-rose-700 hover:bg-rose-100 dark:text-rose-300 dark:hover:bg-rose-900/60"
+          >
+            ×
+          </button>
         </div>
       ) : null}
 
@@ -540,7 +558,7 @@ export function ExperimentsWorkspace() {
                       {item.name}
                     </td>
                     <td className="px-3 py-2">{item.target_column}</td>
-                    <td className="px-3 py-2">{item.best_model_name ?? "—"}</td>
+                    <td className="px-3 py-2">{formatModelName(item.best_model_name)}</td>
                     <td className="px-3 py-2 font-semibold text-slate-900 dark:text-slate-100">
                       {comparison.task_type === "classification"
                         ? formatMetric(item.best_metrics.f1_weighted)
@@ -595,6 +613,7 @@ export function ExperimentsWorkspace() {
                     projectNamesById.get(exp.project_id) ?? `${exp.project_id.slice(0, 8)}…`;
                   const metric = getPrimaryMetricInfo(exp);
                   const createdDate = new Date(exp.created_at).toLocaleDateString();
+                  const isSucceeded = exp.status === "succeeded";
                   return (
                     <tr
                       key={exp.id}
@@ -603,10 +622,16 @@ export function ExperimentsWorkspace() {
                       <td className="px-4 py-3">
                         <input
                           type="checkbox"
+                          disabled={!isSucceeded}
+                          title={
+                            isSucceeded
+                              ? "Select for comparison"
+                              : "Only succeeded experiments can be compared"
+                          }
                           aria-label={`Compare ${exp.name}`}
                           checked={compareIds.includes(exp.id)}
                           onChange={() => toggleCompareId(exp.id)}
-                          className="h-4 w-4 rounded border-slate-300 accent-indigo-600 dark:border-slate-600 dark:bg-slate-900 dark:accent-indigo-400"
+                          className="h-4 w-4 rounded border-slate-300 accent-indigo-600 disabled:cursor-not-allowed disabled:opacity-40 dark:border-slate-600 dark:bg-slate-900 dark:accent-indigo-400"
                         />
                       </td>
                       <td className="px-4 py-3 font-medium text-slate-900 dark:text-slate-100">
@@ -626,7 +651,9 @@ export function ExperimentsWorkspace() {
                           {exp.target_column}
                         </span>
                       </td>
-                      <td className="px-4 py-3 text-xs">{exp.best_model_name ?? "—"}</td>
+                      <td className="px-4 py-3 text-xs">
+                        {formatModelName(exp.best_model_name)}
+                      </td>
                       <td className="px-4 py-3 text-xs">
                         <span className="text-slate-500 dark:text-slate-400">{metric.label}: </span>
                         <span className="font-semibold text-slate-900 dark:text-slate-100">
@@ -643,29 +670,39 @@ export function ExperimentsWorkspace() {
                       <td className="px-4 py-3 text-xs text-slate-500 dark:text-slate-400">
                         {createdDate}
                       </td>
-                      <td className="px-4 py-3 text-right">
-                        <div className="flex flex-wrap justify-end gap-1.5">
+                      <td className="whitespace-nowrap px-4 py-3 text-right">
+                        <div className="flex flex-nowrap items-center justify-end gap-1 whitespace-nowrap">
                           <Link
                             href={`/datasets/${exp.dataset_id}`}
-                            className="rounded-md border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+                            className="rounded-md border border-slate-300 bg-white px-2 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
                           >
                             Model Lab
                           </Link>
                           <button
                             type="button"
-                            disabled={exportingId === exp.id}
+                            disabled={!isSucceeded || exportingId === exp.id}
+                            title={
+                              isSucceeded
+                                ? "Export metrics as CSV"
+                                : "Only succeeded experiments can be exported"
+                            }
                             aria-label={`Export CSV metrics for ${exp.name}`}
                             onClick={() => void handleExportMetrics(exp, "csv")}
-                            className="rounded-md border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+                            className="rounded-md border border-slate-300 bg-white px-2 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
                           >
                             CSV
                           </button>
                           <button
                             type="button"
-                            disabled={exportingId === exp.id}
+                            disabled={!isSucceeded || exportingId === exp.id}
+                            title={
+                              isSucceeded
+                                ? "Export metrics as JSON"
+                                : "Only succeeded experiments can be exported"
+                            }
                             aria-label={`Export JSON metrics for ${exp.name}`}
                             onClick={() => void handleExportMetrics(exp, "json")}
-                            className="rounded-md border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+                            className="rounded-md border border-slate-300 bg-white px-2 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
                           >
                             JSON
                           </button>
@@ -676,7 +713,7 @@ export function ExperimentsWorkspace() {
                               setDeleteError(null);
                               setExperimentToDelete(exp);
                             }}
-                            className="rounded-md border border-rose-200 bg-white px-2.5 py-1 text-xs font-medium text-rose-700 hover:bg-rose-50 dark:border-rose-800/80 dark:bg-slate-900 dark:text-rose-300 dark:hover:bg-rose-950/60"
+                            className="rounded-md border border-rose-200 bg-white px-2 py-1 text-xs font-medium text-rose-700 hover:bg-rose-50 dark:border-rose-800/80 dark:bg-slate-900 dark:text-rose-300 dark:hover:bg-rose-950/60"
                           >
                             Delete
                           </button>

@@ -264,8 +264,28 @@ describe("ExperimentsWorkspace", () => {
     await screen.findByText("Churn RF Baseline");
     expect(screen.getByText("Churn GB Cross-Project")).toBeInTheDocument();
     expect(screen.getByText("Price Ridge Model")).toBeInTheDocument();
+    expect(screen.getByText("Random Forest Classifier")).toBeInTheDocument();
+    expect(screen.getByText("Hist Gradient Boosting Classifier")).toBeInTheDocument();
     expect(screen.getByText("0.8841")).toBeInTheDocument();
     expect(screen.getByText("0.9125")).toBeInTheDocument();
+
+    // Non-succeeded experiment disables compare checkbox and CSV/JSON exports with tooltips
+    const failedCheckbox = screen.getByLabelText("Compare Price Ridge Model");
+    const failedCsv = screen.getByRole("button", {
+      name: "Export CSV metrics for Price Ridge Model",
+    });
+    const failedJson = screen.getByRole("button", {
+      name: "Export JSON metrics for Price Ridge Model",
+    });
+    expect(failedCheckbox).toBeDisabled();
+    expect(failedCheckbox).toHaveAttribute(
+      "title",
+      "Only succeeded experiments can be compared",
+    );
+    expect(failedCsv).toBeDisabled();
+    expect(failedCsv).toHaveAttribute("title", "Only succeeded experiments can be exported");
+    expect(failedJson).toBeDisabled();
+    expect(failedJson).toHaveAttribute("title", "Only succeeded experiments can be exported");
 
     const summary = screen.getByRole("region", { name: "Experiment summary" });
     expect(within(summary).getByText("Total Experiments")).toBeInTheDocument();
@@ -404,5 +424,55 @@ describe("ExperimentsWorkspace", () => {
         ([url, init]) => String(url).endsWith("/api/v1/experiments/exp-1") && init?.method === "DELETE",
       ),
     ).toBe(true);
+  });
+
+  it("auto-clears comparison error on selection change and allows manual dismissal", async () => {
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+      const url = typeof input === "string" ? input : input.toString();
+      if (url.includes("/api/v1/projects")) {
+        return new Response(
+          JSON.stringify({ items: SAMPLE_PROJECTS, limit: 50, offset: 0, count: 2 }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      }
+      if (url.endsWith("/api/v1/experiments/compare") && init?.method === "POST") {
+        return new Response(
+          JSON.stringify({
+            code: "VALIDATION_ERROR",
+            message: "Cannot compare mixed task types.",
+            request_id: "req-test-1",
+          }),
+          { status: 422, headers: { "Content-Type": "application/json" } },
+        );
+      }
+      if (url.includes("/api/v1/experiments")) {
+        return new Response(
+          JSON.stringify({ items: SAMPLE_EXPERIMENTS, limit: 100, offset: 0, count: 3 }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      }
+      return new Response(JSON.stringify({ detail: "Unexpected request" }), { status: 500 });
+    });
+
+    renderWorkspace();
+    await screen.findByText("Churn RF Baseline");
+
+    fireEvent.click(screen.getByLabelText("Compare Churn RF Baseline"));
+    fireEvent.click(screen.getByLabelText("Compare Churn GB Cross-Project"));
+    fireEvent.click(screen.getByRole("button", { name: "Compare Selected (2)" }));
+
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("Cannot compare mixed task types.");
+
+    // Unchecking a selection auto-clears the comparison error banner
+    fireEvent.click(screen.getByLabelText("Compare Churn GB Cross-Project"));
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+
+    // Trigger error again and verify manual × dismiss button clears it
+    fireEvent.click(screen.getByLabelText("Compare Churn GB Cross-Project"));
+    fireEvent.click(screen.getByRole("button", { name: "Compare Selected (2)" }));
+    const secondAlert = await screen.findByRole("alert");
+    fireEvent.click(within(secondAlert).getByRole("button", { name: "Dismiss error" }));
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 });
