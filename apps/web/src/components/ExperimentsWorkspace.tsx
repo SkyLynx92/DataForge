@@ -596,15 +596,14 @@ export function ExperimentsWorkspace() {
             <table className="min-w-full divide-y divide-slate-200 text-left text-sm dark:divide-slate-800">
               <thead className="bg-slate-50 text-xs font-medium uppercase tracking-wide text-slate-600 dark:bg-slate-800/70 dark:text-slate-300">
                 <tr>
-                  <th className="px-4 py-3">Select</th>
-                  <th className="px-4 py-3">Experiment</th>
-                  <th className="px-4 py-3">Project</th>
-                  <th className="px-4 py-3">Task &amp; Target</th>
-                  <th className="px-4 py-3">Best Model</th>
-                  <th className="px-4 py-3">Primary Metric</th>
-                  <th className="px-4 py-3">Status</th>
-                  <th className="px-4 py-3">Created</th>
-                  <th className="px-4 py-3 text-right">Actions</th>
+                  <th className="px-3 py-2.5">Select</th>
+                  <th className="px-3 py-2.5">Experiment</th>
+                  <th className="px-3 py-2.5">Task &amp; Target</th>
+                  <th className="px-3 py-2.5">Best Model</th>
+                  <th className="px-3 py-2.5">Primary Metric</th>
+                  <th className="px-3 py-2.5">Status</th>
+                  <th className="px-3 py-2.5">Created</th>
+                  <th className="px-3 py-2.5 text-right">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 text-slate-700 dark:divide-slate-800 dark:text-slate-300">
@@ -619,7 +618,7 @@ export function ExperimentsWorkspace() {
                       key={exp.id}
                       className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40"
                     >
-                      <td className="px-4 py-3">
+                      <td className="px-3 py-2.5">
                         <input
                           type="checkbox"
                           disabled={!isSucceeded}
@@ -634,43 +633,45 @@ export function ExperimentsWorkspace() {
                           className="h-4 w-4 rounded border-slate-300 accent-indigo-600 disabled:cursor-not-allowed disabled:opacity-40 dark:border-slate-600 dark:bg-slate-900 dark:accent-indigo-400"
                         />
                       </td>
-                      <td className="px-4 py-3 font-medium text-slate-900 dark:text-slate-100">
-                        {exp.name}
+                      <td className="px-3 py-2.5">
+                        <div className="font-medium text-slate-900 dark:text-slate-100">
+                          {exp.name}
+                        </div>
+                        <div className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                          <Link
+                            href={`/projects/${exp.project_id}`}
+                            className="font-medium text-indigo-700 hover:underline dark:text-indigo-300"
+                          >
+                            {projectName}
+                          </Link>
+                        </div>
                       </td>
-                      <td className="px-4 py-3 text-xs">
-                        <Link
-                          href={`/projects/${exp.project_id}`}
-                          className="font-medium text-indigo-700 hover:underline dark:text-indigo-300"
-                        >
-                          {projectName}
-                        </Link>
-                      </td>
-                      <td className="px-4 py-3 text-xs">
+                      <td className="px-3 py-2.5 text-xs">
                         <span className="capitalize">{exp.task_type}</span> ·{" "}
                         <span className="font-mono text-slate-900 dark:text-slate-200">
                           {exp.target_column}
                         </span>
                       </td>
-                      <td className="px-4 py-3 text-xs">
+                      <td className="px-3 py-2.5 text-xs">
                         {formatModelName(exp.best_model_name)}
                       </td>
-                      <td className="px-4 py-3 text-xs">
+                      <td className="px-3 py-2.5 text-xs">
                         <span className="text-slate-500 dark:text-slate-400">{metric.label}: </span>
                         <span className="font-semibold text-slate-900 dark:text-slate-100">
                           {formatMetric(metric.value)}
                         </span>
                       </td>
-                      <td className="px-4 py-3">
+                      <td className="px-3 py-2.5">
                         <span
                           className={`inline-block rounded px-2 py-0.5 text-[11px] font-medium uppercase ${statusBadgeClass(exp.status)}`}
                         >
                           {exp.status}
                         </span>
                       </td>
-                      <td className="px-4 py-3 text-xs text-slate-500 dark:text-slate-400">
+                      <td className="whitespace-nowrap px-3 py-2.5 text-xs text-slate-500 dark:text-slate-400">
                         {createdDate}
                       </td>
-                      <td className="whitespace-nowrap px-4 py-3 text-right">
+                      <td className="whitespace-nowrap px-3 py-2.5 text-right">
                         <div className="flex flex-nowrap items-center justify-end gap-1 whitespace-nowrap">
                           <Link
                             href={`/datasets/${exp.dataset_id}`}

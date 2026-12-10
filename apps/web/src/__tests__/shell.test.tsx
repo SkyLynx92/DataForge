@@ -184,6 +184,10 @@ describe("Zelphi shell", () => {
       "/sample-datasets/customer_churn_demo.csv",
     );
     expect(screen.getByRole("link", { name: "Open Projects" })).toHaveAttribute("href", "/projects");
+    expect(screen.getByRole("link", { name: "Experiments Hub" })).toHaveAttribute(
+      "href",
+      "/experiments",
+    );
     expect(screen.getByRole("link", { name: "Open Reports & Exports" })).toHaveAttribute(
       "href",
       "/reports",

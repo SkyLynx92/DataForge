@@ -264,6 +264,10 @@ describe("ExperimentsWorkspace", () => {
     await screen.findByText("Churn RF Baseline");
     expect(screen.getByText("Churn GB Cross-Project")).toBeInTheDocument();
     expect(screen.getByText("Price Ridge Model")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Customer Retention" })).toHaveAttribute(
+      "href",
+      "/projects/proj-1",
+    );
     expect(screen.getByText("Random Forest Classifier")).toBeInTheDocument();
     expect(screen.getByText("Hist Gradient Boosting Classifier")).toBeInTheDocument();
     expect(screen.getByText("0.8841")).toBeInTheDocument();
