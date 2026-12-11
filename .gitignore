@@ -27,3 +27,10 @@ coverage/
 # OS / Editor
 .DS_Store
 Thumbs.db
+
+# Local artifacts & credentials
+*.joblib
+*.pem
+*.key
+*credentials*.json
+*secret*.json
