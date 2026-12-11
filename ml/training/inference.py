@@ -144,11 +144,14 @@ def extract_inference_schema(pipeline: Pipeline) -> dict[str, Any]:
 
     cat_stats: Any = None
     cat_categories: Any = None
+    cat_infrequent: Any = None
     if isinstance(cat_trans, Pipeline):
         if "imputer" in cat_trans.named_steps:
             cat_stats = getattr(cat_trans.named_steps["imputer"], "statistics_", None)
         if "encoder" in cat_trans.named_steps:
-            cat_categories = getattr(cat_trans.named_steps["encoder"], "categories_", None)
+            encoder = cat_trans.named_steps["encoder"]
+            cat_categories = getattr(encoder, "categories_", None)
+            cat_infrequent = getattr(encoder, "infrequent_categories_", None)
 
     for idx, col_name in enumerate(categorical_features):
         default_str: str | None = None
@@ -157,10 +160,29 @@ def extract_inference_schema(pipeline: Pipeline) -> dict[str, Any]:
 
         options: list[str] | None = None
         if cat_categories is not None and idx < len(cat_categories):
-            raw_opts = [str(c) for c in cat_categories[idx] if not pd.isna(c)]
-            options = raw_opts
-            if default_str is None and raw_opts:
-                default_str = raw_opts[0]
+            raw_opts = [
+                str(c)
+                for c in cat_categories[idx]
+                if c is not None and not pd.isna(c) and str(c) != "infrequent_sklearn"
+            ]
+            infreq_set: set[str] = set()
+            if (
+                cat_infrequent is not None
+                and idx < len(cat_infrequent)
+                and cat_infrequent[idx] is not None
+            ):
+                infreq_set = {
+                    str(c) for c in cat_infrequent[idx] if c is not None and not pd.isna(c)
+                }
+
+            if infreq_set:
+                frequent_opts = [opt for opt in raw_opts if opt not in infreq_set]
+                options = frequent_opts if frequent_opts else raw_opts[:25]
+            else:
+                options = raw_opts[:25] if len(raw_opts) > 25 else raw_opts
+
+            if options and (default_str is None or default_str not in options):
+                default_str = options[0]
 
         features.append(
             {

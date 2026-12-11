@@ -3,8 +3,44 @@
 from typing import Any
 
 import numpy as np
+import scipy.sparse as sp  # type: ignore[import-untyped]
 from sklearn.base import BaseEstimator, TransformerMixin
 from sklearn.utils.validation import check_is_fitted
+
+
+class Float32Transformer(BaseEstimator, TransformerMixin):  # type: ignore[misc]
+    """Cast numeric dense/sparse feature matrices to float32 and optionally densify."""
+
+    def __init__(self, to_dense: bool = False) -> None:
+        self.to_dense = to_dense
+
+    def fit(self, X: Any, y: Any = None) -> "Float32Transformer":  # noqa: N803
+        """No-op fit preserving pipeline compatibility."""
+        del X, y
+        return self
+
+    def transform(self, X: Any) -> Any:  # noqa: N803
+        """Cast numeric values to float32 while optionally converting sparse matrices to dense."""
+        if sp.issparse(X):
+            if self.to_dense:
+                return np.asarray(X.toarray(), dtype=np.float32)
+            return X.astype(np.float32, copy=False)
+        if isinstance(X, np.ndarray):
+            if np.issubdtype(X.dtype, np.number):
+                return X.astype(np.float32, copy=False)
+            return X
+        arr = np.asarray(X)
+        if np.issubdtype(arr.dtype, np.number):
+            return arr.astype(np.float32, copy=False)
+        return X
+
+    def get_feature_names_out(
+        self, input_features: Any = None
+    ) -> np.ndarray[Any, np.dtype[np.str_]]:
+        """Return input feature names unchanged."""
+        if input_features is None:
+            return np.asarray([], dtype=str)
+        return np.asarray([str(name) for name in input_features], dtype=str)
 
 
 class IQRClipper(BaseEstimator, TransformerMixin):  # type: ignore[misc]

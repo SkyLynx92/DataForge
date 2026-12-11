@@ -15,6 +15,7 @@ from ml.training import (
     inspect_target_column,
     train_and_evaluate,
 )
+from ml.training.trainer import _build_estimator
 
 
 def _classification_df() -> pd.DataFrame:
@@ -151,3 +152,82 @@ def test_training_deterministically_caps_rows_when_exceeding_max_training_rows()
     assert metrics_1["split"]["training_sampled"] is True
     assert metrics_1["split"]["train_rows"] + metrics_1["split"]["test_rows"] == 20
     assert any("Deterministically sampled 20 of 30 rows" in w for w in metrics_1["warnings"])
+
+
+def test_bounded_estimators_and_high_cardinality_rf_hgb_training() -> None:
+    """Verify bounded RAM hyperparameters and RF/HGB training with high-cardinality onehot."""
+    rf_cls = _build_estimator("random_forest_classifier", 42)
+    assert rf_cls.n_estimators == 40
+    assert rf_cls.max_depth == 12
+    assert rf_cls.min_samples_leaf == 2
+    assert rf_cls.max_features == "sqrt"
+    assert rf_cls.n_jobs == 1
+
+    rf_reg = _build_estimator("random_forest_regressor", 42)
+    assert rf_reg.n_estimators == 40
+    assert rf_reg.max_depth == 12
+    assert rf_reg.min_samples_leaf == 2
+    assert rf_reg.max_features == "sqrt"
+    assert rf_reg.n_jobs == 1
+
+    hgb_cls = _build_estimator("hist_gradient_boosting_classifier", 42)
+    assert hgb_cls.max_iter == 60
+    assert hgb_cls.max_depth == 8
+    assert hgb_cls.max_bins == 128
+
+    hgb_reg = _build_estimator("hist_gradient_boosting_regressor", 42)
+    assert hgb_reg.max_iter == 60
+    assert hgb_reg.max_depth == 8
+    assert hgb_reg.max_bins == 128
+
+    assert _build_estimator("logistic_regression", 42).max_iter == 300
+    assert _build_estimator("ridge_regression", 42).max_iter == 300
+
+    emails = [f"id_{i}@example.com" for i in range(500)] + [
+        "vip@example.com",
+        "std@example.com",
+    ] * 12
+    n = len(emails)
+    rng = np.random.default_rng(23)
+    x1 = rng.normal(0.0, 1.0, size=n)
+    x2 = rng.uniform(0.0, 10.0, size=n)
+    cls_target = np.where(x1 + (x2 - 5.0) * 0.3 > 0, "yes", "no")
+    reg_target = 2.5 * x1 + 0.8 * x2 + 5.0
+
+    cls_df = pd.DataFrame({"x1": x1, "x2": x2, "email": emails, "label": cls_target})
+    cls_cfg = TrainingConfig(
+        task_type="classification",
+        target_column="label",
+        models=["random_forest_classifier", "hist_gradient_boosting_classifier"],
+        test_size=0.2,
+        random_seed=42,
+    )
+    cls_metrics, cls_artifact = train_and_evaluate(cls_df, cls_cfg)
+    cls_names = {m["model_name"] for m in cls_metrics["models"]}
+    assert {
+        "dummy_classifier",
+        "random_forest_classifier",
+        "hist_gradient_boosting_classifier",
+    } <= cls_names
+    cls_pipe = joblib.load(io.BytesIO(cls_artifact))
+    assert "cast" in cls_pipe.named_steps
+    assert len(cls_pipe.predict(cls_df.drop(columns=["label"]).iloc[:4])) == 4
+
+    reg_df = pd.DataFrame({"x1": x1, "x2": x2, "email": emails, "price": reg_target})
+    reg_cfg = TrainingConfig(
+        task_type="regression",
+        target_column="price",
+        models=["random_forest_regressor", "hist_gradient_boosting_regressor"],
+        test_size=0.2,
+        random_seed=42,
+    )
+    reg_metrics, reg_artifact = train_and_evaluate(reg_df, reg_cfg)
+    reg_names = {m["model_name"] for m in reg_metrics["models"]}
+    assert {
+        "dummy_regressor",
+        "random_forest_regressor",
+        "hist_gradient_boosting_regressor",
+    } <= reg_names
+    reg_pipe = joblib.load(io.BytesIO(reg_artifact))
+    assert "cast" in reg_pipe.named_steps
+    assert len(reg_pipe.predict(reg_df.drop(columns=["price"]).iloc[:4])) == 4

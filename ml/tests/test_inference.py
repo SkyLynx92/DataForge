@@ -138,3 +138,60 @@ def test_inference_rejects_invalid_artifacts_and_non_numeric_inputs() -> None:
 
     with pytest.raises(InferenceValidationError, match="numeric value"):
         run_single_prediction(pipeline, "regression", {"x1": "not-a-number", "x2": 1.0})
+
+
+def test_high_cardinality_onehot_inference_schema_and_prediction() -> None:
+    """Verify capped OneHotEncoder yields clean dropdown options and handles unseen categories."""
+    emails = [f"unique_{i}@example.com" for i in range(500)] + [
+        "vip@example.com",
+        "team@example.com",
+        "support@example.com",
+    ] * 15
+    n = len(emails)
+    rng = np.random.default_rng(19)
+    score = rng.normal(0.0, 1.0, size=n)
+    target = [
+        "yes" if (em == "vip@example.com" or sc > 0.2) else "no"
+        for em, sc in zip(emails, score, strict=True)
+    ]
+    df = pd.DataFrame({"score": score, "email": emails, "converted": target})
+
+    cfg = TrainingConfig(
+        task_type="classification",
+        target_column="converted",
+        models=["logistic_regression"],
+        test_size=0.2,
+        random_seed=42,
+        preprocessing=PreprocessingConfig(
+            numeric_imputation="median",
+            numeric_scaling="standard",
+            categorical_imputation="most_frequent",
+            categorical_encoding="onehot",
+        ),
+    )
+    _, artifact_bytes = train_and_evaluate(df, cfg)
+    pipeline = load_pipeline_from_bytes(artifact_bytes)
+
+    schema = extract_inference_schema(pipeline)
+    feature_map = {item["name"]: item for item in schema["features"]}
+    email_options = feature_map["email"]["options"]
+    assert isinstance(email_options, list)
+    assert 1 <= len(email_options) <= 25
+    assert all(
+        isinstance(opt, str) and opt and opt != "infrequent_sklearn" for opt in email_options
+    )
+    assert "vip@example.com" in email_options
+
+    pred_freq = run_single_prediction(
+        pipeline,
+        "classification",
+        {"score": 1.5, "email": "vip@example.com"},
+    )
+    assert pred_freq["predicted_value"] in {"yes", "no"}
+
+    pred_unseen = run_single_prediction(
+        pipeline,
+        "classification",
+        {"score": -1.0, "email": "never_seen_before@example.com"},
+    )
+    assert pred_unseen["predicted_value"] in {"yes", "no"}

@@ -5,6 +5,7 @@ from typing import Any
 
 import numpy as np
 import pandas as pd
+import scipy.sparse as sp  # type: ignore[import-untyped]
 from sklearn.compose import ColumnTransformer
 from sklearn.feature_selection import VarianceThreshold
 from sklearn.impute import SimpleImputer
@@ -245,7 +246,12 @@ def build_preprocessing_pipeline(
             cat_steps.append(
                 (
                     "encoder",
-                    OneHotEncoder(handle_unknown="ignore", sparse_output=False),
+                    OneHotEncoder(
+                        handle_unknown="infrequent_if_exist",
+                        max_categories=25,
+                        min_frequency=2,
+                        sparse_output=True,
+                    ),
                 )
             )
         elif config.categorical_encoding == "ordinal":
@@ -340,6 +346,18 @@ def _resolve_output_column_names(
     return [f"feature_{idx}" for idx in range(transformed_width)]
 
 
+def _extract_preview_slice(
+    matrix: Any,
+    limit: int,
+) -> tuple[int, int, np.ndarray[Any, Any]]:
+    if sp.issparse(matrix):
+        rows, cols = int(matrix.shape[0]), int(matrix.shape[1])
+        preview_arr = np.asarray(matrix[:limit].toarray())
+        return rows, cols, preview_arr
+    arr = np.asarray(matrix)
+    return int(arr.shape[0]), int(arr.shape[1]), arr[:limit]
+
+
 def _rows_to_records(
     matrix: np.ndarray[Any, Any],
     output_columns: list[str],
@@ -415,14 +433,20 @@ def preview_preprocessing_pipeline(
     x_test = _prepare_feature_frame(test_df, numeric_features, categorical_features)
 
     pipeline = build_preprocessing_pipeline(numeric_features, categorical_features, config)
-    x_train_tx = np.asarray(pipeline.fit_transform(x_train))
-    x_test_tx = np.asarray(pipeline.transform(x_test))
+    train_rows, train_cols, train_preview_arr = _extract_preview_slice(
+        pipeline.fit_transform(x_train),
+        preview_limit,
+    )
+    test_rows, _test_cols, test_preview_arr = _extract_preview_slice(
+        pipeline.transform(x_test),
+        preview_limit,
+    )
 
     output_columns = _resolve_output_column_names(
         pipeline,
         numeric_features,
         categorical_features,
-        int(x_train_tx.shape[1]),
+        train_cols,
     )
 
     pipeline_steps = [
@@ -439,8 +463,8 @@ def preview_preprocessing_pipeline(
     return {
         "summary": {
             **clean_stats,
-            "train_rows": int(len(x_train_tx)),
-            "test_rows": int(len(x_test_tx)),
+            "train_rows": train_rows,
+            "test_rows": test_rows,
             "train_outliers_removed": train_outliers_removed,
             "input_feature_count": len(numeric_features) + len(categorical_features),
             "output_feature_count": len(output_columns),
@@ -453,8 +477,8 @@ def preview_preprocessing_pipeline(
         },
         "outlier_summary": outlier_summary,
         "output_columns": output_columns,
-        "train_preview_rows": _rows_to_records(x_train_tx, output_columns, preview_limit),
-        "test_preview_rows": _rows_to_records(x_test_tx, output_columns, preview_limit),
+        "train_preview_rows": _rows_to_records(train_preview_arr, output_columns, preview_limit),
+        "test_preview_rows": _rows_to_records(test_preview_arr, output_columns, preview_limit),
         "warnings": warnings,
         "pipeline_steps": pipeline_steps,
     }

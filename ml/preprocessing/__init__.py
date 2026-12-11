@@ -8,9 +8,10 @@ from ml.preprocessing.pipeline import (
     preview_preprocessing_pipeline,
     resolve_feature_groups,
 )
-from ml.preprocessing.transformers import IQRClipper
+from ml.preprocessing.transformers import Float32Transformer, IQRClipper
 
 __all__ = [
+    "Float32Transformer",
     "IQRClipper",
     "PreprocessingConfig",
     "PreprocessingValidationError",

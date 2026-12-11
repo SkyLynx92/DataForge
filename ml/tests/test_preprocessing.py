@@ -144,3 +144,39 @@ def test_ordinal_encoding_missing_policy_and_validation_errors() -> None:
 
     with pytest.raises(ValueError):
         PreprocessingConfig(target_column="y", drop_columns=["y"])
+
+
+def test_high_cardinality_onehot_caps_features_and_previews_sparse() -> None:
+    """High-cardinality categorical columns are capped to at most 25 one-hot features."""
+    emails = [f"user_{i}@example.com" for i in range(500)] + [
+        "vip@example.com",
+        "team@example.com",
+        "support@example.com",
+    ] * 10
+    n = len(emails)
+    df = pd.DataFrame(
+        {
+            "age": np.linspace(20.0, 65.0, n),
+            "email": emails,
+            "purchased": [i % 2 for i in range(n)],
+        }
+    )
+    cfg = PreprocessingConfig(
+        target_column="purchased",
+        numeric_imputation="median",
+        numeric_scaling="standard",
+        categorical_imputation="most_frequent",
+        categorical_encoding="onehot",
+        test_size=0.2,
+        random_seed=42,
+    )
+
+    pipe = build_preprocessing_pipeline(["age"], ["email"], cfg)
+    transformed = pipe.fit_transform(df[["age", "email"]])
+    # 1 numeric column + at most 25 one-hot columns
+    assert transformed.shape[1] <= 26
+
+    preview = preview_preprocessing_pipeline(df, cfg)
+    assert preview["summary"]["output_feature_count"] <= 26
+    assert len(preview["output_columns"]) == preview["summary"]["output_feature_count"]
+    assert len(preview["train_preview_rows"]) == 25

@@ -1,5 +1,6 @@
 """Leak-free scikit-learn supervised ML training and target inspection engine."""
 
+import gc
 import io
 import math
 from typing import Any
@@ -28,6 +29,7 @@ from ml.preprocessing.pipeline import (
     build_preprocessing_pipeline,
     resolve_feature_groups,
 )
+from ml.preprocessing.transformers import Float32Transformer
 from ml.training.config import TaskType, TrainingConfig
 
 
@@ -70,20 +72,63 @@ def _build_estimator(model_name: str, random_seed: int) -> Any:
     if model_name == "dummy_classifier":
         return DummyClassifier(strategy="most_frequent", random_state=random_seed)
     if model_name == "logistic_regression":
-        return LogisticRegression(max_iter=1000, random_state=random_seed)
+        return LogisticRegression(max_iter=300, random_state=random_seed)
     if model_name == "random_forest_classifier":
-        return RandomForestClassifier(n_estimators=100, random_state=random_seed, n_jobs=1)
+        return RandomForestClassifier(
+            n_estimators=40,
+            max_depth=12,
+            min_samples_leaf=2,
+            max_features="sqrt",
+            random_state=random_seed,
+            n_jobs=1,
+        )
     if model_name == "hist_gradient_boosting_classifier":
-        return HistGradientBoostingClassifier(random_state=random_seed)
+        return HistGradientBoostingClassifier(
+            max_iter=60,
+            max_depth=8,
+            max_bins=128,
+            random_state=random_seed,
+        )
     if model_name == "dummy_regressor":
         return DummyRegressor(strategy="mean")
     if model_name == "ridge_regression":
-        return Ridge(random_state=random_seed)
+        return Ridge(max_iter=300, random_state=random_seed)
     if model_name == "random_forest_regressor":
-        return RandomForestRegressor(n_estimators=100, random_state=random_seed, n_jobs=1)
+        return RandomForestRegressor(
+            n_estimators=40,
+            max_depth=12,
+            min_samples_leaf=2,
+            max_features="sqrt",
+            random_state=random_seed,
+            n_jobs=1,
+        )
     if model_name == "hist_gradient_boosting_regressor":
-        return HistGradientBoostingRegressor(random_state=random_seed)
+        return HistGradientBoostingRegressor(
+            max_iter=60,
+            max_depth=8,
+            max_bins=128,
+            random_state=random_seed,
+        )
     raise TrainingValidationError("UNSUPPORTED_MODEL", f"Unsupported model: {model_name}.")
+
+
+def _model_rank_key(
+    task_type: TaskType,
+    metrics: dict[str, Any],
+    is_baseline: bool,
+) -> tuple[Any, ...]:
+    if task_type == "classification":
+        return (
+            float(metrics.get("f1_weighted") or -1.0),
+            float(metrics.get("accuracy") or -1.0),
+            not is_baseline,
+        )
+    rmse_val = metrics.get("rmse")
+    mae_val = metrics.get("mae")
+    return (
+        -(float(rmse_val) if rmse_val is not None else 1e18),
+        -(float(mae_val) if mae_val is not None else 1e18),
+    )
 
 
 def inspect_target_column(
@@ -414,9 +459,16 @@ def train_and_evaluate(
 
     x_train = _prepare_feature_frame(train_df, numeric_features, categorical_features)
     x_test = _prepare_feature_frame(test_df, numeric_features, categorical_features)
+    for col in numeric_features:
+        x_train[col] = x_train[col].astype(np.float32)
+        x_test[col] = x_test[col].astype(np.float32)
+
+    rows_after_cleaning = int(len(cleaned_df))
+    del working, cleaned_df, train_df, test_df
 
     results: list[dict[str, Any]] = []
-    fitted_pipelines: dict[str, Pipeline] = {}
+    best_rank_key: tuple[Any, ...] | None = None
+    best_artifact_bytes = b""
     class_labels = (
         sorted(str(v) for v in y_train.unique()) if config.task_type == "classification" else None
     )
@@ -428,10 +480,21 @@ def train_and_evaluate(
             config.preprocessing,
         )
         estimator = _build_estimator(model_name, config.random_seed)
-        full_pipe = Pipeline(steps=[("preprocessing", prep_pipe), ("model", estimator)])
+        needs_dense = model_name in (
+            "hist_gradient_boosting_classifier",
+            "hist_gradient_boosting_regressor",
+        )
+        full_pipe = Pipeline(
+            steps=[
+                ("preprocessing", prep_pipe),
+                ("cast", Float32Transformer(to_dense=needs_dense)),
+                ("model", estimator),
+            ]
+        )
         full_pipe.fit(x_train, y_train)
         y_pred = full_pipe.predict(x_test)
 
+        y_proba: Any = None
         if config.task_type == "classification":
             y_proba = (
                 full_pipe.predict_proba(x_test) if hasattr(full_pipe, "predict_proba") else None
@@ -445,46 +508,40 @@ def train_and_evaluate(
         else:
             metrics = evaluate_regression(y_test, y_pred)
 
+        is_baseline = model_name in ("dummy_classifier", "dummy_regressor")
         results.append(
             {
                 "model_name": model_name,
                 "display_name": _display_model_name(model_name),
-                "is_baseline": model_name in ("dummy_classifier", "dummy_regressor"),
+                "is_baseline": is_baseline,
                 "metrics": metrics,
             }
         )
-        fitted_pipelines[model_name] = full_pipe
 
-    if config.task_type == "classification":
-        results.sort(
-            key=lambda item: (
-                float(item["metrics"].get("f1_weighted") or -1.0),
-                float(item["metrics"].get("accuracy") or -1.0),
-                not bool(item["is_baseline"]),
-            ),
-            reverse=True,
-        )
-        primary_metric = "f1_weighted"
-    else:
-        results.sort(
-            key=lambda item: (
-                float(
-                    item["metrics"].get("rmse") if item["metrics"].get("rmse") is not None else 1e18
-                ),
-                float(
-                    item["metrics"].get("mae") if item["metrics"].get("mae") is not None else 1e18
-                ),
-            )
-        )
-        primary_metric = "rmse"
+        rank_key = _model_rank_key(config.task_type, metrics, is_baseline)
+        if best_rank_key is None or rank_key > best_rank_key:
+            buffer = io.BytesIO()
+            joblib.dump(full_pipe, buffer, compress=3)
+            best_artifact_bytes = buffer.getvalue()
+            buffer.close()
+            best_rank_key = rank_key
+
+        del full_pipe, y_pred, y_proba
+        gc.collect()
+
+    results.sort(
+        key=lambda item: _model_rank_key(
+            config.task_type,
+            item["metrics"],
+            bool(item["is_baseline"]),
+        ),
+        reverse=True,
+    )
+    primary_metric = "f1_weighted" if config.task_type == "classification" else "rmse"
 
     best_entry = results[0]
     best_model_name = str(best_entry["model_name"])
     baseline_entry = next((r for r in results if r["is_baseline"]), results[-1])
-
-    buffer = io.BytesIO()
-    joblib.dump(fitted_pipelines[best_model_name], buffer)
-    artifact_bytes = buffer.getvalue()
 
     metrics_payload: dict[str, Any] = {
         "task_type": config.task_type,
@@ -495,7 +552,7 @@ def train_and_evaluate(
         "baseline_model_name": baseline_entry["model_name"],
         "split": {
             "rows_before_cleaning": clean_stats["rows_before"],
-            "rows_after_cleaning": int(len(cleaned_df)),
+            "rows_after_cleaning": rows_after_cleaning,
             "train_rows": int(len(x_train)),
             "test_rows": int(len(x_test)),
             "train_outliers_removed": train_outliers_removed,
@@ -514,4 +571,4 @@ def train_and_evaluate(
             "on training data. Performance depends on dataset size, seed, and feature quality."
         ),
     }
-    return metrics_payload, artifact_bytes
+    return metrics_payload, best_artifact_bytes

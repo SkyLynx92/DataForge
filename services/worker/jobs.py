@@ -1,5 +1,6 @@
 """Background worker execution for profiling and EDA jobs."""
 
+import gc
 import logging
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime
@@ -167,6 +168,8 @@ def _execute_analysis_job(
             error_code="ANALYSIS_FAILED",
             safe_message="Analysis failed due to an unexpected processing error.",
         )
+    finally:
+        gc.collect()
 
 
 def _mark_job_failed(
@@ -225,6 +228,7 @@ def _execute_training_job(
 
         max_bytes = settings.max_upload_mb * 1024 * 1024
         df = load_dataset_dataframe(raw_bytes, dataset.file_type, max_bytes=max_bytes)
+        del raw_bytes
         job_repo.update_job(user, job_id, progress=50)
 
         schema_cols: list[dict[str, Any]] | None = None
@@ -237,6 +241,7 @@ def _execute_training_job(
             schema_columns=schema_cols,
             max_training_rows=settings.max_training_rows,
         )
+        del df
         job_repo.update_job(user, job_id, progress=80)
 
         artifact_path = f"{user.id}/experiments/{experiment_id}/best_model.joblib"
@@ -246,6 +251,7 @@ def _execute_training_job(
             artifact_bytes,
             "application/octet-stream",
         )
+        del artifact_bytes
 
         finished = datetime.now(UTC)
         best_model_name = str(metrics_payload["best_model_name"])
@@ -315,6 +321,8 @@ def _execute_training_job(
             error_code="TRAINING_FAILED",
             safe_message="Model training failed due to an unexpected processing error.",
         )
+    finally:
+        gc.collect()
 
 
 def _mark_training_failed(
