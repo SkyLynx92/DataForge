@@ -16,6 +16,7 @@ const NAV_ITEMS: NavItem[] = [
   { label: "Projects", href: "/projects" },
   { label: "Datasets", href: "/datasets" },
   { label: "Experiments", href: "/experiments" },
+  { label: "Playground", href: "/playground" },
   { label: "Reports", href: "/reports" },
   { label: "Settings", href: "/settings" },
 ];

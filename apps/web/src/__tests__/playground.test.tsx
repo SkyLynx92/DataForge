@@ -1,0 +1,287 @@
+import type { User } from "@supabase/supabase-js";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import { AuthContext, type AuthContextValue } from "@/components/AuthProvider";
+import { PlaygroundWorkspace } from "@/components/PlaygroundWorkspace";
+import type { ExperimentRecord, PreprocessingConfig } from "@/lib/api";
+
+let mockSearchParams = new URLSearchParams();
+
+vi.mock("next/navigation", () => ({
+  useSearchParams: () => mockSearchParams,
+}));
+
+const MOCK_USER = {
+  id: "11111111-1111-1111-1111-111111111111",
+  email: "alice@example.com",
+} as User;
+
+const BASE_PREPROCESSING: PreprocessingConfig = {
+  target_column: null,
+  drop_columns: [],
+  selected_features: null,
+  drop_duplicates: true,
+  missing_row_policy: "keep",
+  numeric_imputation: "median",
+  numeric_fill_value: 0,
+  categorical_imputation: "most_frequent",
+  categorical_fill_value: "missing",
+  numeric_scaling: "standard",
+  categorical_encoding: "onehot",
+  outlier_method: "none",
+  outlier_iqr_multiplier: 1.5,
+  variance_threshold: null,
+  test_size: 0.2,
+  random_seed: 42,
+};
+
+const SUCCEEDED_EXPERIMENTS: ExperimentRecord[] = [
+  {
+    id: "exp-cls-1",
+    project_id: "proj-1",
+    dataset_id: "ds-1",
+    preprocessing_config_id: null,
+    job_id: "job-1",
+    owner_id: MOCK_USER.id,
+    name: "Churn Classifier",
+    task_type: "classification",
+    target_column: "churn",
+    status: "succeeded",
+    config_json: {
+      task_type: "classification",
+      target_column: "churn",
+      models: ["logistic_regression"],
+      test_size: 0.2,
+      random_seed: 42,
+      stratify: true,
+      preprocessing: BASE_PREPROCESSING,
+    },
+    metrics_json: null,
+    best_model_name: "logistic_regression",
+    artifact_path: "u-1/experiments/exp-cls-1/best_model.joblib",
+    error_code: null,
+    error_message_safe: null,
+    created_at: "2026-12-10T10:00:00Z",
+    started_at: "2026-12-10T10:00:01Z",
+    finished_at: "2026-12-10T10:00:05Z",
+  },
+  {
+    id: "exp-reg-2",
+    project_id: "proj-1",
+    dataset_id: "ds-2",
+    preprocessing_config_id: null,
+    job_id: "job-2",
+    owner_id: MOCK_USER.id,
+    name: "Revenue Regressor",
+    task_type: "regression",
+    target_column: "revenue",
+    status: "succeeded",
+    config_json: {
+      task_type: "regression",
+      target_column: "revenue",
+      models: ["ridge_regression"],
+      test_size: 0.2,
+      random_seed: 42,
+      stratify: false,
+      preprocessing: BASE_PREPROCESSING,
+    },
+    metrics_json: null,
+    best_model_name: "ridge_regression",
+    artifact_path: "u-1/experiments/exp-reg-2/best_model.joblib",
+    error_code: null,
+    error_message_safe: null,
+    created_at: "2026-12-09T10:00:00Z",
+    started_at: "2026-12-09T10:00:01Z",
+    finished_at: "2026-12-09T10:00:05Z",
+  },
+];
+
+function renderPlayground(overrides: Partial<AuthContextValue> = {}) {
+  const value: AuthContextValue = {
+    user: MOCK_USER,
+    accessToken: "jwt-alice",
+    loading: false,
+    configured: true,
+    signIn: vi.fn(),
+    signUp: vi.fn(),
+    signOut: vi.fn(),
+    ...overrides,
+  };
+  return render(
+    <AuthContext.Provider value={value}>
+      <PlaygroundWorkspace />
+    </AuthContext.Provider>,
+  );
+}
+
+describe("PlaygroundWorkspace", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    mockSearchParams = new URLSearchParams();
+  });
+
+  it("renders loading, auth gate, and empty state cleanly", async () => {
+    const { unmount } = renderPlayground({ loading: true, user: null, accessToken: null });
+    expect(screen.getByText(/Checking authentication status/i)).toBeInTheDocument();
+    unmount();
+
+    const { unmount: unmountUnauth } = renderPlayground({
+      loading: false,
+      user: null,
+      accessToken: null,
+    });
+    expect(
+      screen.getByRole("heading", { name: "Interactive Inference Playground" }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Go to sign in/i })).toHaveAttribute("href", "/auth");
+    unmountUnauth();
+
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+      new Response(JSON.stringify({ items: [], limit: 100, offset: 0, count: 0 }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      }),
+    );
+
+    renderPlayground();
+    expect(
+      await screen.findByText(/No trained models ready for inference yet/i),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Open Projects" })).toHaveAttribute("href", "/projects");
+  });
+
+  it("loads schema defaults, resets defaults, and runs classification prediction with probability bars", async () => {
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+      const url = typeof input === "string" ? input : input.toString();
+      if (url.includes("/api/v1/experiments?")) {
+        return new Response(
+          JSON.stringify({ items: SUCCEEDED_EXPERIMENTS, limit: 100, offset: 0, count: 2 }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      }
+      if (url.endsWith("/api/v1/experiments/exp-cls-1/inference-schema")) {
+        return new Response(
+          JSON.stringify({
+            experiment_id: "exp-cls-1",
+            experiment_name: "Churn Classifier",
+            task_type: "classification",
+            target_column: "churn",
+            best_model_name: "logistic_regression",
+            features: [
+              { name: "tenure", kind: "numeric", default_value: 12.5, options: null },
+              { name: "plan", kind: "categorical", default_value: "pro", options: ["free", "pro"] },
+            ],
+            classes: ["no", "yes"],
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      }
+      if (url.endsWith("/api/v1/experiments/exp-cls-1/predict") && init?.method === "POST") {
+        return new Response(
+          JSON.stringify({
+            experiment_id: "exp-cls-1",
+            task_type: "classification",
+            target_column: "churn",
+            best_model_name: "logistic_regression",
+            predicted_value: "yes",
+            probabilities: [
+              { label: "yes", probability: 0.842 },
+              { label: "no", probability: 0.158 },
+            ],
+            warnings: [],
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      }
+      return new Response(JSON.stringify({ detail: "Unexpected call" }), { status: 500 });
+    });
+
+    renderPlayground();
+
+    const tenureInput = (await screen.findByLabelText(/tenure/i)) as HTMLInputElement;
+    const planSelect = screen.getByLabelText(/plan/i) as HTMLSelectElement;
+    expect(tenureInput.value).toBe("12.5");
+    expect(planSelect.value).toBe("pro");
+    expect(screen.getByText("Logistic Regression")).toBeInTheDocument();
+
+    // Edit input then reset to defaults
+    fireEvent.change(tenureInput, { target: { value: "36" } });
+    expect(tenureInput.value).toBe("36");
+    fireEvent.click(screen.getByRole("button", { name: "Reset to Defaults" }));
+    expect(tenureInput.value).toBe("12.5");
+
+    // Submit prediction
+    fireEvent.change(tenureInput, { target: { value: "24" } });
+    fireEvent.click(screen.getByRole("button", { name: "Run Prediction" }));
+
+    const resultSection = screen.getByRole("region", { name: "Prediction result" });
+    await waitFor(() => {
+      expect(within(resultSection).getByText("84.2%")).toBeInTheDocument();
+    });
+    expect(within(resultSection).getByText("15.8%")).toBeInTheDocument();
+    expect(within(resultSection).getByText("Class Probabilities")).toBeInTheDocument();
+    expect(
+      fetchSpy.mock.calls.some(([url]) =>
+        String(url).endsWith("/api/v1/experiments/exp-cls-1/predict"),
+      ),
+    ).toBe(true);
+  });
+
+  it("pre-selects experiment from ?experimentId= and runs regression prediction", async () => {
+    mockSearchParams = new URLSearchParams("experimentId=exp-reg-2");
+
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+      const url = typeof input === "string" ? input : input.toString();
+      if (url.includes("/api/v1/experiments?")) {
+        return new Response(
+          JSON.stringify({ items: SUCCEEDED_EXPERIMENTS, limit: 100, offset: 0, count: 2 }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      }
+      if (url.endsWith("/api/v1/experiments/exp-reg-2/inference-schema")) {
+        return new Response(
+          JSON.stringify({
+            experiment_id: "exp-reg-2",
+            experiment_name: "Revenue Regressor",
+            task_type: "regression",
+            target_column: "revenue",
+            best_model_name: "ridge_regression",
+            features: [{ name: "seats", kind: "numeric", default_value: 5, options: null }],
+            classes: null,
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      }
+      if (url.endsWith("/api/v1/experiments/exp-reg-2/predict") && init?.method === "POST") {
+        return new Response(
+          JSON.stringify({
+            experiment_id: "exp-reg-2",
+            task_type: "regression",
+            target_column: "revenue",
+            best_model_name: "ridge_regression",
+            predicted_value: 4250.75,
+            probabilities: null,
+            warnings: [],
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      }
+      return new Response(JSON.stringify({ detail: "Unexpected call" }), { status: 500 });
+    });
+
+    renderPlayground();
+
+    const modelSelect = (await screen.findByLabelText("Trained Experiment")) as HTMLSelectElement;
+    expect(modelSelect.value).toBe("exp-reg-2");
+
+    await screen.findByLabelText(/seats/i);
+    fireEvent.click(screen.getByRole("button", { name: "Run Prediction" }));
+
+    const resultSection = screen.getByRole("region", { name: "Prediction result" });
+    await waitFor(() => {
+      expect(within(resultSection).getByText("4,250.75")).toBeInTheDocument();
+    });
+    expect(within(resultSection).queryByText("Class Probabilities")).not.toBeInTheDocument();
+  });
+});

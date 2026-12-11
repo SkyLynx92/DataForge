@@ -5,13 +5,21 @@ from typing import Annotated, Any
 from uuid import UUID, uuid4
 
 from fastapi import APIRouter, HTTPException, Query, Request, Response, status
+from sklearn.pipeline import Pipeline
 
 from ml.datasets.io import DatasetValidationError, load_dataset_dataframe
 from ml.preprocessing.config import PreprocessingConfig
 from ml.training.config import TaskType, TrainingConfig
+from ml.training.inference import (
+    InferenceValidationError,
+    extract_inference_schema,
+    load_pipeline_from_bytes,
+    run_single_prediction,
+)
 from ml.training.trainer import TrainingValidationError, inspect_target_column
-from services.api.app.auth import CurrentUser
+from services.api.app.auth import AuthenticatedUser, CurrentUser
 from services.api.app.config import Settings, get_settings
+from services.api.app.experiment_lifecycle import recover_if_stale
 from services.api.app.rate_limit import enforce_user_rate_limit
 from services.api.app.repositories.datasets import DatasetRepo
 from services.api.app.repositories.experiments import ExperimentRepo
@@ -25,11 +33,16 @@ from services.api.app.schemas import (
     ExperimentCreateRequest,
     ExperimentListResponse,
     ExperimentResponse,
+    InferenceFeatureSchema,
+    InferenceSchemaResponse,
     JobStatus,
+    PredictionProbability,
+    PredictRequest,
+    PredictResponse,
     TargetInspectRequest,
     TargetInspectResponse,
 )
-from services.api.app.storage import ArtifactStorageDep, DatasetStorageDep
+from services.api.app.storage import ArtifactObjectStorage, ArtifactStorageDep, DatasetStorageDep
 from services.worker.jobs import JobRunnerDep
 
 router = APIRouter(prefix="/api/v1", tags=["experiments"])
@@ -174,7 +187,10 @@ def list_dataset_experiments(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Dataset not found.",
         )
-    items = experiment_repo.list_for_dataset(user, dataset.id, limit=limit, offset=offset)
+    items = [
+        recover_if_stale(user, item, experiment_repo)
+        for item in experiment_repo.list_for_dataset(user, dataset.id, limit=limit, offset=offset)
+    ]
     return ExperimentListResponse(items=items, limit=limit, offset=offset, count=len(items))
 
 
@@ -194,7 +210,10 @@ def list_project_experiments(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Project not found.",
         )
-    items = experiment_repo.list_for_project(user, project.id, limit=limit, offset=offset)
+    items = [
+        recover_if_stale(user, item, experiment_repo)
+        for item in experiment_repo.list_for_project(user, project.id, limit=limit, offset=offset)
+    ]
     return ExperimentListResponse(items=items, limit=limit, offset=offset, count=len(items))
 
 
@@ -210,14 +229,22 @@ def list_experiments(
     offset: Annotated[int, Query(ge=0)] = 0,
 ) -> ExperimentListResponse:
     """List experiments owned by the caller across all projects with optional filters."""
-    items = experiment_repo.list_for_user(
-        user,
-        project_id=project_id,
-        dataset_id=dataset_id,
-        task_type=task_type,
-        status_filter=status_filter,
-        limit=limit,
-        offset=offset,
+    recovered = [
+        recover_if_stale(user, item, experiment_repo)
+        for item in experiment_repo.list_for_user(
+            user,
+            project_id=project_id,
+            dataset_id=dataset_id,
+            task_type=task_type,
+            status_filter=status_filter,
+            limit=limit,
+            offset=offset,
+        )
+    ]
+    items = (
+        [item for item in recovered if item.status == status_filter]
+        if status_filter is not None
+        else recovered
     )
     return ExperimentListResponse(items=items, limit=limit, offset=offset, count=len(items))
 
@@ -315,7 +342,7 @@ def get_experiment(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Experiment not found.",
         )
-    return item
+    return recover_if_stale(user, item, experiment_repo)
 
 
 @router.delete("/experiments/{experiment_id}", status_code=status.HTTP_204_NO_CONTENT)
@@ -342,3 +369,116 @@ def delete_experiment(
         with contextlib.suppress(HTTPException):
             artifact_storage.delete_object(user, existing.artifact_path)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+def _load_owned_experiment_pipeline(
+    user: AuthenticatedUser,
+    experiment_id: UUID,
+    experiment_repo: ExperimentRepo,
+    artifact_storage: ArtifactObjectStorage,
+) -> tuple[ExperimentResponse, Pipeline]:
+    """Load an owned succeeded experiment's fitted Pipeline without caching across requests."""
+    experiment = experiment_repo.get_for_user(user, experiment_id)
+    if experiment is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Experiment not found.",
+        )
+    if experiment.status != "succeeded" or not experiment.artifact_path:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail="Only succeeded experiments with a saved model artifact support inference.",
+        )
+    if not experiment.artifact_path.startswith(f"{user.id}/"):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Not authorized to access this model artifact.",
+        )
+
+    artifact_bytes = artifact_storage.download_bytes(user, experiment.artifact_path)
+    try:
+        pipeline = load_pipeline_from_bytes(artifact_bytes)
+    except InferenceValidationError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail=exc.message,
+        ) from exc
+    return experiment, pipeline
+
+
+@router.get(
+    "/experiments/{experiment_id}/inference-schema",
+    response_model=InferenceSchemaResponse,
+)
+def get_experiment_inference_schema(
+    experiment_id: UUID,
+    request: Request,
+    user: CurrentUser,
+    experiment_repo: ExperimentRepo,
+    artifact_storage: ArtifactStorageDep,
+) -> InferenceSchemaResponse:
+    """Extract interactive input feature schema and defaults from a trained model."""
+    enforce_user_rate_limit(request, user, bucket="read_heavy")
+    experiment, pipeline = _load_owned_experiment_pipeline(
+        user, experiment_id, experiment_repo, artifact_storage
+    )
+    try:
+        schema = extract_inference_schema(pipeline)
+    except InferenceValidationError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail=exc.message,
+        ) from exc
+
+    features = [InferenceFeatureSchema.model_validate(item) for item in schema["features"]]
+    return InferenceSchemaResponse(
+        experiment_id=experiment.id,
+        experiment_name=experiment.name,
+        task_type=experiment.task_type,
+        target_column=experiment.target_column,
+        best_model_name=experiment.best_model_name,
+        features=features,
+        classes=schema["classes"],
+    )
+
+
+@router.post(
+    "/experiments/{experiment_id}/predict",
+    response_model=PredictResponse,
+)
+def predict_with_experiment(
+    experiment_id: UUID,
+    payload: PredictRequest,
+    request: Request,
+    user: CurrentUser,
+    experiment_repo: ExperimentRepo,
+    artifact_storage: ArtifactStorageDep,
+) -> PredictResponse:
+    """Run single-row inference using a trained model's persisted preprocessing + estimator."""
+    enforce_user_rate_limit(request, user, bucket="compute")
+    experiment, pipeline = _load_owned_experiment_pipeline(
+        user, experiment_id, experiment_repo, artifact_storage
+    )
+    try:
+        result = run_single_prediction(pipeline, experiment.task_type, payload.inputs)
+    except InferenceValidationError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail=exc.message,
+        ) from exc
+
+    raw_probs = result["probabilities"]
+    probabilities = (
+        [PredictionProbability.model_validate(entry) for entry in raw_probs]
+        if isinstance(raw_probs, list)
+        else None
+    )
+    return PredictResponse(
+        experiment_id=experiment.id,
+        task_type=experiment.task_type,
+        target_column=experiment.target_column,
+        best_model_name=experiment.best_model_name,
+        predicted_value=result["predicted_value"],
+        probabilities=probabilities,
+        warnings=list(result["warnings"]),
+    )

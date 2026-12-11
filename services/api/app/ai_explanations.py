@@ -222,8 +222,72 @@ def _extract_chat_completion_text(payload: dict[str, Any]) -> str:
     return ""
 
 
+def _decode_json_string_fragment(raw: str) -> str:
+    """Decode a potentially truncated JSON string body without raising on incomplete escapes."""
+    safe = raw.rstrip()
+    if safe.endswith("\\") and not safe.endswith("\\\\"):
+        safe = safe[:-1]
+    try:
+        decoded = json.loads(f'"{safe}"')
+        return str(decoded).strip()
+    except json.JSONDecodeError:
+        return (
+            safe.replace('\\"', '"')
+            .replace("\\n", " ")
+            .replace("\\t", " ")
+            .replace("\\\\", "\\")
+            .strip()
+        )
+
+
+def _extract_quoted_array_items(section: str) -> list[str]:
+    items: list[str] = []
+    for match in re.findall(r'"((?:[^"\\]|\\.)*)"', section):
+        decoded = _decode_json_string_fragment(match)
+        if decoded:
+            items.append(decoded)
+    return items
+
+
+def _extract_partial_json_explanation(raw_text: str) -> tuple[str, list[str], list[str]] | None:
+    """Recover narrative and complete bullet items when LLM JSON output is truncated."""
+    cleaned = raw_text.strip()
+    cleaned = re.sub(r"^```(?:json)?\s*", "", cleaned, flags=re.IGNORECASE)
+    cleaned = re.sub(r"\s*```$", "", cleaned).strip()
+
+    narrative_match = re.search(
+        r'"narrative"\s*:\s*"((?:[^"\\]|\\.)*)(?:"|$)',
+        cleaned,
+        flags=re.DOTALL,
+    )
+    if narrative_match is None:
+        return None
+
+    narrative = _decode_json_string_fragment(narrative_match.group(1))
+    if not narrative:
+        return None
+
+    key_points: list[str] = []
+    kp_match = re.search(r'"key_points"\s*:\s*\[(.*)$', cleaned, flags=re.DOTALL)
+    if kp_match:
+        kp_body = kp_match.group(1)
+        cav_split = re.split(r'"caveats"\s*:', kp_body, maxsplit=1)
+        key_points = _extract_quoted_array_items(cav_split[0])[:6]
+
+    caveats: list[str] = []
+    cav_match = re.search(r'"caveats"\s*:\s*\[(.*)$', cleaned, flags=re.DOTALL)
+    if cav_match:
+        caveats = _extract_quoted_array_items(cav_match.group(1))[:6]
+
+    for default_caveat in _DEFAULT_CAVEATS:
+        if len(caveats) < 5 and default_caveat not in caveats:
+            caveats.append(default_caveat)
+
+    return narrative, key_points, caveats
+
+
 def _parse_structured_explanation(raw_text: str) -> tuple[str, list[str], list[str]]:
-    """Parse JSON explanation payload, gracefully falling back to plain text narrative."""
+    """Parse JSON explanation payload, recovering truncated JSON before plain-text fallback."""
     cleaned = raw_text.strip()
     fence_match = re.match(
         r"^```(?:json)?\s*(.*?)\s*```$", cleaned, flags=re.DOTALL | re.IGNORECASE
@@ -234,7 +298,12 @@ def _parse_structured_explanation(raw_text: str) -> tuple[str, list[str], list[s
     try:
         parsed = json.loads(cleaned)
     except json.JSONDecodeError:
-        return raw_text.strip(), [], list(_DEFAULT_CAVEATS)
+        recovered = _extract_partial_json_explanation(cleaned)
+        if recovered is not None:
+            return recovered
+        plain = re.sub(r"^```(?:json)?\s*", "", cleaned, flags=re.IGNORECASE)
+        plain = re.sub(r"\s*```$", "", plain).strip()
+        return plain, [], list(_DEFAULT_CAVEATS)
 
     if not isinstance(parsed, dict):
         return raw_text.strip(), [], list(_DEFAULT_CAVEATS)
@@ -323,6 +392,7 @@ class GroqExplanationService:
         request_body = {
             "model": model_name,
             "temperature": 0.2,
+            "max_tokens": 1024,
             "messages": [
                 {"role": "system", "content": _SYSTEM_PROMPT},
                 {"role": "user", "content": user_prompt},

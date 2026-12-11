@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   CartesianGrid,
   ResponsiveContainer,
@@ -12,6 +13,7 @@ import {
 } from "recharts";
 
 import { AiExplanationCard } from "@/components/AiExplanationCard";
+import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { useTheme } from "@/components/ThemeProvider";
 import {
   compareExperiments,
@@ -115,6 +117,11 @@ export function DatasetModelLabPanel({
   const [exportingModel, setExportingModel] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
+  const [refreshingActive, setRefreshingActive] = useState(false);
+  const detailCardRef = useRef<HTMLDivElement | null>(null);
+  const [experimentToDelete, setExperimentToDelete] = useState<ExperimentRecord | null>(null);
+  const [deletingExperiment, setDeletingExperiment] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!targetColumn && columns.length > 0) {
@@ -268,18 +275,51 @@ export function DatasetModelLabPanel({
     }
   }
 
-  async function handleDeleteExperiment(expId: string) {
+  function handleSelectExperiment(exp: ExperimentRecord) {
+    setActiveExperiment(exp);
+    setAckModelWarning(false);
+    window.setTimeout(() => {
+      detailCardRef.current?.scrollIntoView?.({ behavior: "smooth", block: "start" });
+    }, 0);
+  }
+
+  async function handleRefreshActiveExperiment() {
+    if (!activeExperiment) return;
+    setRefreshingActive(true);
     setErrorMessage(null);
     try {
-      await deleteExperiment(accessToken, expId);
-      setCompareIds((prev) => prev.filter((id) => id !== expId));
-      if (activeExperiment?.id === expId) {
+      const fresh = await getExperiment(accessToken, activeExperiment.id);
+      setActiveExperiment(fresh);
+      setExperiments((prev) => prev.map((item) => (item.id === fresh.id ? fresh : item)));
+    } catch (error) {
+      setErrorMessage(
+        error instanceof Error ? error.message : "Failed to refresh experiment status.",
+      );
+    } finally {
+      setRefreshingActive(false);
+    }
+  }
+
+  async function handleConfirmDeleteExperiment() {
+    if (!experimentToDelete) return;
+    const targetId = experimentToDelete.id;
+    const targetName = experimentToDelete.name;
+    setDeletingExperiment(true);
+    setDeleteError(null);
+    setErrorMessage(null);
+    try {
+      await deleteExperiment(accessToken, targetId);
+      setCompareIds((prev) => prev.filter((id) => id !== targetId));
+      if (activeExperiment?.id === targetId) {
         setActiveExperiment(null);
       }
-      setStatusMessage("Deleted experiment.");
+      setExperimentToDelete(null);
+      setStatusMessage(`Deleted experiment "${targetName}".`);
       await loadWorkspaceData();
     } catch (error) {
-      setErrorMessage(error instanceof Error ? error.message : "Failed to delete experiment.");
+      setDeleteError(error instanceof Error ? error.message : "Failed to delete experiment.");
+    } finally {
+      setDeletingExperiment(false);
     }
   }
 
@@ -529,8 +569,10 @@ export function DatasetModelLabPanel({
         </div>
       </div>
 
-      {activeExperiment && activeMetrics ? (
-        <div className="space-y-4 rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-[#2A2A2A] dark:bg-[#171717]">
+      {activeExperiment ? (
+        <div ref={detailCardRef}>
+          {activeExperiment.status === "succeeded" && activeMetrics ? (
+            <div className="space-y-4 rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-[#2A2A2A] dark:bg-[#171717]">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h3 className="text-sm font-semibold text-slate-900 dark:text-[#EDEDED]">
@@ -790,6 +832,14 @@ export function DatasetModelLabPanel({
             >
               Export Metrics JSON
             </button>
+            {activeExperiment.status === "succeeded" && activeExperiment.artifact_path ? (
+              <Link
+                href={`/playground?experimentId=${activeExperiment.id}`}
+                className="rounded-lg border border-[#3ECF8E]/40 bg-[#006239] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#007746] dark:border-[#3ECF8E]/40 dark:bg-[#006239] dark:text-white dark:hover:bg-[#007746]"
+              >
+                Try in Playground
+              </Link>
+            ) : null}
           </div>
 
           {activeExperiment.artifact_path ? (
@@ -843,6 +893,57 @@ export function DatasetModelLabPanel({
             experimentId={activeExperiment.id}
             title="AI Experiment Interpretation"
           />
+            </div>
+          ) : activeExperiment.status === "running" || activeExperiment.status === "queued" ? (
+            <div className="space-y-3 rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-[#2A2A2A] dark:bg-[#171717]">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h3 className="text-sm font-semibold text-slate-900 dark:text-[#EDEDED]">
+                    Experiment in progress: {activeExperiment.name}
+                  </h3>
+                  <p className="mt-1 text-xs text-slate-600 dark:text-[#898989]">
+                    {activeExperiment.task_type} · target: {activeExperiment.target_column} ·
+                    status: <span className="uppercase">{activeExperiment.status}</span>
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  disabled={refreshingActive}
+                  onClick={() => void handleRefreshActiveExperiment()}
+                  className="rounded-lg border border-[#3ECF8E]/40 bg-[#006239] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#007746] disabled:opacity-50 dark:border-[#3ECF8E]/40 dark:bg-[#006239] dark:text-white dark:hover:bg-[#007746]"
+                >
+                  {refreshingActive ? "Refreshing..." : "Refresh Status"}
+                </button>
+              </div>
+              <p className="rounded bg-slate-50 px-3 py-2 text-xs text-slate-600 dark:bg-[#1F1F1F] dark:text-[#A1A1A1]">
+                Training is still running in the background worker. Click Refresh Status to check
+                for completion or updated metrics.
+              </p>
+            </div>
+          ) : (
+            <div className="space-y-3 rounded-xl border border-rose-200 bg-white p-5 shadow-sm dark:border-rose-800/80 dark:bg-[#171717]">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h3 className="text-sm font-semibold text-slate-900 dark:text-[#EDEDED]">
+                    Experiment failed: {activeExperiment.name}
+                  </h3>
+                  <p className="mt-1 text-xs text-slate-600 dark:text-[#898989]">
+                    {activeExperiment.task_type} · target: {activeExperiment.target_column}
+                  </p>
+                </div>
+                <span className="rounded bg-rose-100 px-2 py-0.5 text-[11px] font-medium uppercase text-rose-800 dark:bg-rose-950/70 dark:text-rose-200">
+                  {activeExperiment.status}
+                </span>
+              </div>
+              <p
+                role="alert"
+                className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-900 dark:border-rose-800/80 dark:bg-rose-950/60 dark:text-rose-200"
+              >
+                {activeExperiment.error_message_safe ??
+                  "This experiment did not complete successfully. Please check your configuration and run it again."}
+              </p>
+            </div>
+          )}
         </div>
       ) : null}
 
@@ -870,53 +971,66 @@ export function DatasetModelLabPanel({
             No training experiments yet. Configure a target and click Start Training above.
           </p>
         ) : (
-          <ul className="mt-3 divide-y divide-slate-100 dark:divide-[#2A2A2A]">
-            {experiments.map((exp) => (
-              <li key={exp.id} className="flex flex-wrap items-center justify-between gap-3 py-2.5">
-                <label className="flex items-center gap-2.5 text-sm text-slate-900 dark:text-[#EDEDED]">
-                  <input
-                    type="checkbox"
-                    checked={compareIds.includes(exp.id)}
-                    onChange={() =>
-                      setCompareIds((prev) =>
-                        prev.includes(exp.id)
-                          ? prev.filter((id) => id !== exp.id)
-                          : [...prev, exp.id],
-                      )
-                    }
-                    className="accent-[#006239] dark:accent-[#3ECF8E]"
-                  />
-                  <div>
-                    <div className="font-medium">
-                      {exp.name}{" "}
-                      <span className="ml-1 rounded bg-slate-100 px-1.5 py-0.5 text-[10px] uppercase text-slate-700 dark:bg-[#232323] dark:text-[#A1A1A1]">
-                        {exp.status}
-                      </span>
+          <ul className="mt-3 space-y-2">
+            {experiments.map((exp) => {
+              const isSelected = activeExperiment?.id === exp.id;
+              return (
+                <li
+                  key={exp.id}
+                  className={`flex flex-wrap items-center justify-between gap-3 rounded-lg border px-3 py-2.5 ${
+                    isSelected
+                      ? "border-[#3ECF8E]/50 bg-emerald-50/40 dark:border-[#3ECF8E]/40 dark:bg-[#006239]/10"
+                      : "border-transparent hover:border-slate-200 dark:hover:border-[#2A2A2A]"
+                  }`}
+                >
+                  <label className="flex items-center gap-2.5 text-sm text-slate-900 dark:text-[#EDEDED]">
+                    <input
+                      type="checkbox"
+                      checked={compareIds.includes(exp.id)}
+                      onChange={() =>
+                        setCompareIds((prev) =>
+                          prev.includes(exp.id)
+                            ? prev.filter((id) => id !== exp.id)
+                            : [...prev, exp.id],
+                        )
+                      }
+                      className="accent-[#006239] dark:accent-[#3ECF8E]"
+                    />
+                    <div>
+                      <div className="font-medium">
+                        {exp.name}{" "}
+                        <span className="ml-1 rounded bg-slate-100 px-1.5 py-0.5 text-[10px] uppercase text-slate-700 dark:bg-[#232323] dark:text-[#A1A1A1]">
+                          {exp.status}
+                        </span>
+                      </div>
+                      <p className="text-xs text-slate-500 dark:text-[#898989]">
+                        {exp.task_type} · target: {exp.target_column}
+                        {exp.best_model_name ? ` · best: ${exp.best_model_name}` : ""}
+                      </p>
                     </div>
-                    <p className="text-xs text-slate-500 dark:text-[#898989]">
-                      {exp.task_type} · target: {exp.target_column}
-                      {exp.best_model_name ? ` · best: ${exp.best_model_name}` : ""}
-                    </p>
+                  </label>
+                  <div className="flex gap-2">
+                    <button
+                      type="button"
+                      onClick={() => handleSelectExperiment(exp)}
+                      className="rounded-md border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-[#333333] dark:bg-[#232323] dark:text-[#EDEDED] dark:hover:bg-[#2C2C2C]"
+                    >
+                      View
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setDeleteError(null);
+                        setExperimentToDelete(exp);
+                      }}
+                      className="rounded-md border border-rose-200 bg-white px-2.5 py-1 text-xs font-medium text-rose-700 hover:bg-rose-50 dark:border-rose-800/80 dark:bg-[#171717] dark:text-rose-300 dark:hover:bg-rose-950/60"
+                    >
+                      Delete
+                    </button>
                   </div>
-                </label>
-                <div className="flex gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setActiveExperiment(exp)}
-                    className="rounded-md border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-[#333333] dark:bg-[#232323] dark:text-[#EDEDED] dark:hover:bg-[#2C2C2C]"
-                  >
-                    View
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => void handleDeleteExperiment(exp.id)}
-                    className="rounded-md border border-rose-200 bg-white px-2.5 py-1 text-xs font-medium text-rose-700 hover:bg-rose-50 dark:border-rose-800/80 dark:bg-[#171717] dark:text-rose-300 dark:hover:bg-rose-950/60"
-                  >
-                    Delete
-                  </button>
-                </div>
-              </li>
-            ))}
+                </li>
+              );
+            })}
           </ul>
         )}
 
@@ -961,6 +1075,29 @@ export function DatasetModelLabPanel({
           </div>
         ) : null}
       </div>
+
+      <ConfirmDialog
+        open={experimentToDelete !== null}
+        title="Delete this experiment?"
+        message={
+          experimentToDelete
+            ? `Experiment "${experimentToDelete.name}" (${experimentToDelete.task_type} · ${experimentToDelete.target_column}) will be permanently removed.`
+            : ""
+        }
+        supportingText="The experiment history entry and any saved model artifact will be permanently deleted."
+        confirmLabel="Delete experiment"
+        loadingLabel="Deleting..."
+        destructive
+        loading={deletingExperiment}
+        errorMessage={deleteError}
+        onConfirm={() => void handleConfirmDeleteExperiment()}
+        onCancel={() => {
+          if (!deletingExperiment) {
+            setExperimentToDelete(null);
+            setDeleteError(null);
+          }
+        }}
+      />
     </section>
   );
 }

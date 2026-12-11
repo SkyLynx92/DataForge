@@ -112,14 +112,6 @@ export function AiExplanationCard({
         <div className="mt-4 space-y-3 border-t border-slate-100 pt-4 text-xs dark:border-[#2A2A2A]">
           <div className="flex flex-wrap items-center gap-2 text-[11px] text-slate-600 dark:text-[#898989]">
             <span className="font-semibold text-slate-800 dark:text-[#EDEDED]">{result.label}</span>
-            {result.model_name ? (
-              <span className="rounded bg-slate-100 px-2 py-0.5 font-mono dark:bg-[#232323] dark:text-[#A1A1A1]">
-                model: {result.model_name}
-              </span>
-            ) : null}
-            <span className="rounded bg-slate-100 px-2 py-0.5 font-mono dark:bg-[#232323] dark:text-[#A1A1A1]">
-              prompt: {result.prompt_version}
-            </span>
           </div>
 
           {result.fallback_used && result.fallback_reason ? (

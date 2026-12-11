@@ -41,6 +41,7 @@ describe("Zelphi shell", () => {
       "Projects",
       "Datasets",
       "Experiments",
+      "Playground",
       "Reports",
       "Settings",
     ]) {
@@ -54,6 +55,7 @@ describe("Zelphi shell", () => {
       "href",
       "/experiments",
     );
+    expect(screen.getByRole("link", { name: "Playground" })).toHaveAttribute("href", "/playground");
     expect(screen.getByRole("link", { name: "Reports" })).toHaveAttribute("href", "/reports");
     expect(screen.getByRole("link", { name: "Settings" })).toHaveAttribute("href", "/settings");
   });
@@ -290,6 +292,7 @@ describe("Zelphi shell", () => {
       "Projects",
       "Datasets",
       "Experiments",
+      "Playground",
       "Reports",
       "Settings",
     ]) {

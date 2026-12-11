@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { DatasetModelLabPanel } from "@/components/DatasetModelLabPanel";
@@ -288,5 +288,257 @@ describe("DatasetModelLabPanel", () => {
     fireEvent.click(screen.getByRole("button", { name: /Compare Selected \(2\)/i }));
     await screen.findByText("0.9200");
     expect(screen.getByText("0.8500")).toBeInTheDocument();
+  });
+
+  it("opens ConfirmDialog on experiment Delete and calls delete only after confirmation", async () => {
+    const expA = {
+      id: "exp-del-1",
+      project_id: "proj-1",
+      dataset_id: "ds-1",
+      preprocessing_config_id: null,
+      job_id: "job-a",
+      owner_id: "user-a",
+      name: "Run To Delete",
+      task_type: "classification",
+      target_column: "churn",
+      status: "succeeded",
+      config_json: {
+        task_type: "classification",
+        target_column: "churn",
+        models: ["logistic_regression"],
+        test_size: 0.2,
+        random_seed: 42,
+        stratify: true,
+        preprocessing: {},
+      },
+      metrics_json: null,
+      best_model_name: "logistic_regression",
+      artifact_path: null,
+      error_code: null,
+      error_message_safe: null,
+      created_at: "2026-12-05T00:00:00Z",
+      started_at: "2026-12-05T00:00:01Z",
+      finished_at: "2026-12-05T00:00:02Z",
+    };
+
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+      const url = typeof input === "string" ? input : input.toString();
+      if (url.includes("/preprocessing")) {
+        return new Response(JSON.stringify({ items: [], limit: 50, offset: 0, count: 0 }), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        });
+      }
+      if (url.endsWith("/api/v1/experiments/exp-del-1") && init?.method === "DELETE") {
+        return new Response(null, { status: 204 });
+      }
+      if (url.includes("/api/v1/datasets/ds-1/experiments")) {
+        const deleted = fetchSpy.mock.calls.some(
+          ([u, i]) => String(u).endsWith("/api/v1/experiments/exp-del-1") && i?.method === "DELETE",
+        );
+        return new Response(
+          JSON.stringify({
+            items: deleted ? [] : [expA],
+            limit: 50,
+            offset: 0,
+            count: deleted ? 0 : 1,
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      }
+      return new Response(JSON.stringify({ detail: "Unexpected request" }), { status: 500 });
+    });
+
+    render(
+      <DatasetModelLabPanel
+        datasetId="ds-1"
+        accessToken="token-user-a"
+        columns={COLUMNS}
+      />,
+    );
+
+    await screen.findByText("Run To Delete");
+
+    // Clicking Delete opens ConfirmDialog; Cancel avoids calling DELETE
+    fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+    const dialog = screen.getByRole("dialog");
+    expect(within(dialog).getByText("Delete this experiment?")).toBeInTheDocument();
+    expect(within(dialog).getByText(/Run To Delete/i)).toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(
+      fetchSpy.mock.calls.some(([, i]) => i?.method === "DELETE"),
+    ).toBe(false);
+
+    // Confirming calls DELETE and refreshes list
+    fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+    fireEvent.click(
+      within(screen.getByRole("dialog")).getByRole("button", { name: "Delete experiment" }),
+    );
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+      expect(screen.queryByText("Run To Delete")).not.toBeInTheDocument();
+    });
+    expect(
+      fetchSpy.mock.calls.some(
+        ([u, i]) => String(u).endsWith("/api/v1/experiments/exp-del-1") && i?.method === "DELETE",
+      ),
+    ).toBe(true);
+  });
+
+  it("renders status-specific detail cards and Refresh Status when clicking View", async () => {
+    const runningExp = {
+      id: "exp-run-1",
+      project_id: "proj-1",
+      dataset_id: "ds-1",
+      preprocessing_config_id: null,
+      job_id: "job-run",
+      owner_id: "user-a",
+      name: "In Progress Run",
+      task_type: "classification",
+      target_column: "churn",
+      status: "running",
+      config_json: {
+        task_type: "classification",
+        target_column: "churn",
+        models: ["logistic_regression"],
+        test_size: 0.2,
+        random_seed: 42,
+        stratify: true,
+        preprocessing: {},
+      },
+      metrics_json: null,
+      best_model_name: null,
+      artifact_path: null,
+      error_code: null,
+      error_message_safe: null,
+      created_at: "2026-12-05T00:00:00Z",
+      started_at: "2026-12-05T00:00:01Z",
+      finished_at: null,
+    };
+
+    const failedExp = {
+      ...runningExp,
+      id: "exp-fail-2",
+      name: "Failed Run",
+      status: "failed",
+      error_code: "WORKER_INTERRUPTED",
+      error_message_safe:
+        "Training was interrupted or timed out before completion. Please run the experiment again.",
+    };
+
+    const succeededExp = {
+      ...runningExp,
+      id: "exp-ok-3",
+      name: "Completed Run",
+      status: "succeeded",
+      best_model_name: "logistic_regression",
+      artifact_path: "user-a/experiments/exp-ok-3/best_model.joblib",
+      metrics_json: {
+        task_type: "classification",
+        target_column: "churn",
+        primary_metric: "f1_weighted",
+        best_model_name: "logistic_regression",
+        best_model_display_name: "Logistic Regression",
+        baseline_model_name: "dummy_classifier",
+        split: {
+          rows_before_cleaning: 20,
+          rows_after_cleaning: 20,
+          train_rows: 16,
+          test_rows: 4,
+          train_outliers_removed: 0,
+          test_size: 0.2,
+          random_seed: 42,
+          stratified: true,
+          fitted_on_train_only: true,
+        },
+        class_distribution: [],
+        models: [
+          {
+            model_name: "logistic_regression",
+            display_name: "Logistic Regression",
+            is_baseline: false,
+            metrics: {
+              accuracy: 0.9,
+              precision_weighted: 0.9,
+              recall_weighted: 0.9,
+              f1_macro: 0.89,
+              f1_weighted: 0.9,
+              roc_auc: 0.95,
+            },
+          },
+        ],
+        warnings: [],
+        disclosure: "Held-out evaluation complete.",
+      },
+    };
+
+    const refreshedRunningExp = {
+      ...runningExp,
+      status: "failed",
+      error_code: "WORKER_INTERRUPTED",
+      error_message_safe: "Refreshed failure notice.",
+    };
+
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+      const url = typeof input === "string" ? input : input.toString();
+      if (url.includes("/preprocessing")) {
+        return new Response(JSON.stringify({ items: [], limit: 50, offset: 0, count: 0 }), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        });
+      }
+      if (url.endsWith("/api/v1/experiments/exp-run-1")) {
+        return new Response(JSON.stringify(refreshedRunningExp), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        });
+      }
+      if (url.includes("/api/v1/datasets/ds-1/experiments")) {
+        return new Response(
+          JSON.stringify({
+            items: [runningExp, failedExp, succeededExp],
+            limit: 50,
+            offset: 0,
+            count: 3,
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      }
+      return new Response(JSON.stringify({ detail: "Unexpected request" }), { status: 500 });
+    });
+
+    render(
+      <DatasetModelLabPanel
+        datasetId="ds-1"
+        accessToken="token-user-a"
+        columns={COLUMNS}
+      />,
+    );
+
+    await screen.findByText("In Progress Run");
+    const viewButtons = screen.getAllByRole("button", { name: "View" });
+
+    // Clicking View on failed experiment shows failure details card
+    fireEvent.click(viewButtons[1]!);
+    expect(await screen.findByText("Experiment failed: Failed Run")).toBeInTheDocument();
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      /Training was interrupted or timed out before completion/i,
+    );
+
+    // Clicking View on succeeded experiment shows evaluation metrics + Try in Playground
+    fireEvent.click(viewButtons[2]!);
+    expect(await screen.findByText("Evaluation: Completed Run")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Try in Playground" })).toHaveAttribute(
+      "href",
+      "/playground?experimentId=exp-ok-3",
+    );
+
+    // Clicking View on running experiment shows progress card and Refresh Status updates it
+    fireEvent.click(viewButtons[0]!);
+    expect(await screen.findByText("Experiment in progress: In Progress Run")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Refresh Status" }));
+    expect(await screen.findByText("Experiment failed: In Progress Run")).toBeInTheDocument();
+    expect(screen.getByRole("alert")).toHaveTextContent("Refreshed failure notice.");
   });
 });

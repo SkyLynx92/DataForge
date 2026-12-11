@@ -482,6 +482,52 @@ class ExperimentCompareResponse(BaseModel):
     items: list[ExperimentComparisonEntry]
 
 
+class InferenceFeatureSchema(BaseModel):
+    """Single input feature specification extracted from a fitted model pipeline."""
+
+    name: str
+    kind: Literal["numeric", "categorical"]
+    default_value: float | str | None = None
+    options: list[str] | None = None
+
+
+class InferenceSchemaResponse(BaseModel):
+    """Input form metadata for interactive single-row inference."""
+
+    experiment_id: UUID
+    experiment_name: str
+    task_type: TaskType
+    target_column: str
+    best_model_name: str | None = None
+    features: list[InferenceFeatureSchema]
+    classes: list[str] | None = None
+
+
+class PredictRequest(BaseModel):
+    """Payload containing raw feature values keyed by column name."""
+
+    inputs: dict[str, Any] = Field(default_factory=dict)
+
+
+class PredictionProbability(BaseModel):
+    """Class probability entry for classification predictions."""
+
+    label: str
+    probability: float
+
+
+class PredictResponse(BaseModel):
+    """Single-row prediction output returned by the Interactive Inference Playground."""
+
+    experiment_id: UUID
+    task_type: TaskType
+    target_column: str
+    best_model_name: str | None = None
+    predicted_value: str | float
+    probabilities: list[PredictionProbability] | None = None
+    warnings: list[str] = Field(default_factory=list)
+
+
 ExplanationScope = Literal["profile", "eda", "experiment", "dataset_overview"]
 ReportType = Literal["full", "profile_eda", "experiment"]
 

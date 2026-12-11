@@ -596,3 +596,61 @@ def test_report_preview_handles_existing_missing_and_corrupted_pdfs() -> None:
     app.state.artifact_storage.objects.pop(storage_path, None)
     missing_resp = client.get(f"/api/v1/reports/{legacy_report_id}/preview", headers=headers_a)
     assert missing_resp.status_code == 404
+
+
+def test_parse_structured_explanation_recovers_truncated_json_and_sets_max_tokens() -> None:
+    """Truncated JSON responses extract clean narrative/key points without exposing raw JSON."""
+    from services.api.app.ai_explanations import (
+        GroqExplanationService,
+        _parse_structured_explanation,
+    )
+    from services.api.app.config import Settings
+
+    truncated = (
+        '```json\n{"narrative": "The dataset has 40 rows and 0% missingness.", '
+        '"key_points": ["Strong correlation between age and score", '
+        '"Logistic regression leads'
+    )
+    narrative, key_points, caveats = _parse_structured_explanation(truncated)
+    assert narrative == "The dataset has 40 rows and 0% missingness."
+    assert key_points == ["Strong correlation between age and score"]
+    assert "{" not in narrative and '"narrative"' not in narrative
+    assert len(caveats) >= 1
+
+    # Even when narrative itself is truncated mid-sentence without closing quote
+    truncated_narrative = '{"narrative": "Model achieved 0.91 F1 score before reaching limit'
+    rec_narrative, rec_points, _ = _parse_structured_explanation(truncated_narrative)
+    assert rec_narrative == "Model achieved 0.91 F1 score before reaching limit"
+    assert rec_points == []
+    assert "{" not in rec_narrative
+
+    # Confirm GroqExplanationService sends max_tokens >= 1024
+    captured_payload: dict[str, Any] = {}
+
+    def _capture_handler(request: httpx.Request) -> httpx.Response:
+        import json
+
+        captured_payload.update(json.loads(request.content.decode("utf-8")))
+        return httpx.Response(
+            200,
+            json={
+                "choices": [
+                    {
+                        "message": {
+                            "content": (
+                                '{"narrative": "Clean response.", '
+                                '"key_points": ["Point A"], "caveats": []}'
+                            )
+                        }
+                    }
+                ]
+            },
+        )
+
+    service = GroqExplanationService(
+        Settings(_env_file=None, groq_api_key="test-key"),
+        client=httpx.Client(transport=httpx.MockTransport(_capture_handler)),
+    )
+    out = service.explain(scope="eda", grounded_summary={"dataset": {"name": "demo.csv"}})
+    assert out.is_ai_assisted is True
+    assert int(captured_payload.get("max_tokens", 0)) >= 1024

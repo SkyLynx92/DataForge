@@ -673,6 +673,23 @@ export function ExperimentsWorkspace() {
                       </td>
                       <td className="whitespace-nowrap px-3 py-2.5 text-right">
                         <div className="flex flex-nowrap items-center justify-end gap-1 whitespace-nowrap">
+                          {isSucceeded && exp.artifact_path ? (
+                            <Link
+                              href={`/playground?experimentId=${exp.id}`}
+                              title="Open Interactive Inference Playground"
+                              className="rounded-md border border-[#3ECF8E]/40 bg-emerald-50 px-2 py-1 text-xs font-medium text-[#006239] hover:bg-emerald-100 dark:bg-[#006239]/15 dark:text-[#3ECF8E] dark:hover:bg-[#006239]/25"
+                            >
+                              Predict
+                            </Link>
+                          ) : (
+                            <span
+                              aria-disabled="true"
+                              title="Only succeeded experiments can run predictions"
+                              className="cursor-not-allowed rounded-md border border-slate-200 bg-white px-2 py-1 text-xs font-medium text-slate-400 opacity-50 dark:border-[#333333] dark:bg-[#232323] dark:text-[#898989]"
+                            >
+                              Predict
+                            </span>
+                          )}
                           <Link
                             href={`/datasets/${exp.dataset_id}`}
                             className="rounded-md border border-slate-300 bg-white px-2 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-[#333333] dark:bg-[#232323] dark:text-[#EDEDED] dark:hover:bg-[#2C2C2C]"

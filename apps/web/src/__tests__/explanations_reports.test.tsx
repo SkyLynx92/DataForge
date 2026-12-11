@@ -93,8 +93,8 @@ describe("Milestone 6 explanations, reports, and model export security", () => {
     await waitFor(() => {
       expect(screen.getByText("AI-Assisted")).toBeInTheDocument();
     });
-    expect(screen.getByText(/model: openai\/gpt-oss-20b/i)).toBeInTheDocument();
-    expect(screen.getByText(/prompt: v1.0.0/i)).toBeInTheDocument();
+    expect(screen.queryByText(/model:/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/prompt:/i)).not.toBeInTheDocument();
     expect(screen.getByText(/Dataset has 200 rows and 0.5% missingness/i)).toBeInTheDocument();
     expect(screen.getByText(/No constant columns detected/i)).toBeInTheDocument();
     expect(screen.getByText(/"raw_rows_included": false/i)).toBeInTheDocument();

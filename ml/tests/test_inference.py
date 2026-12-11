@@ -1,0 +1,140 @@
+"""Unit tests for safe ML artifact loading, schema extraction, and single-row inference."""
+
+import io
+
+import joblib
+import numpy as np
+import pandas as pd
+import pytest
+
+from ml.preprocessing import PreprocessingConfig
+from ml.training import (
+    InferenceValidationError,
+    TrainingConfig,
+    extract_inference_schema,
+    load_pipeline_from_bytes,
+    run_single_prediction,
+    train_and_evaluate,
+)
+
+
+def _classification_df() -> pd.DataFrame:
+    rng = np.random.default_rng(11)
+    n = 40
+    x1 = rng.normal(0.0, 1.0, size=n)
+    x2 = np.where(x1 > 0, rng.normal(2.5, 0.4, size=n), rng.normal(-2.5, 0.4, size=n))
+    city = np.where(np.arange(n) % 2 == 0, "NYC", "LA")
+    target = np.where(x1 + 0.5 * x2 > 0, "yes", "no")
+    return pd.DataFrame({"x1": x1, "x2": x2, "city": city, "purchased": target})
+
+
+def _regression_df() -> pd.DataFrame:
+    x1 = np.linspace(1.0, 20.0, num=30)
+    x2 = (np.arange(30) % 3).astype(float)
+    cat = ["A", "B", "C"] * 10
+    y = 3.0 * x1 - 2.0 * x2 + 10.0
+    return pd.DataFrame({"x1": x1, "x2": x2, "group": cat, "price": y})
+
+
+def test_classification_schema_extraction_and_prediction() -> None:
+    """Verify classification schema extraction, sorted probabilities, and missing handling."""
+    cfg = TrainingConfig(
+        task_type="classification",
+        target_column="purchased",
+        models=["logistic_regression"],
+        test_size=0.25,
+        random_seed=42,
+        preprocessing=PreprocessingConfig(
+            numeric_imputation="median",
+            numeric_scaling="standard",
+            categorical_imputation="most_frequent",
+            categorical_encoding="onehot",
+        ),
+    )
+    _, artifact_bytes = train_and_evaluate(_classification_df(), cfg)
+    pipeline = load_pipeline_from_bytes(artifact_bytes)
+
+    schema = extract_inference_schema(pipeline)
+    assert schema["classes"] == ["no", "yes"]
+    feature_map = {item["name"]: item for item in schema["features"]}
+    assert set(feature_map) == {"x1", "x2", "city"}
+    assert feature_map["x1"]["kind"] == "numeric"
+    assert isinstance(feature_map["x1"]["default_value"], float)
+    assert feature_map["city"]["kind"] == "categorical"
+    assert feature_map["city"]["options"] == ["LA", "NYC"]
+    assert feature_map["city"]["default_value"] in {"LA", "NYC"}
+
+    # High positive values should predict "yes" with valid sorted probabilities
+    pred = run_single_prediction(
+        pipeline,
+        "classification",
+        {"x1": 2.5, "x2": 3.0, "city": "NYC"},
+    )
+    assert pred["predicted_value"] in {"yes", "no"}
+    assert pred["warnings"] == []
+    probs = pred["probabilities"]
+    assert isinstance(probs, list) and len(probs) == 2
+    assert probs[0]["probability"] >= probs[1]["probability"]
+    assert abs(sum(p["probability"] for p in probs) - 1.0) < 1e-4
+
+    # Blank/missing inputs are imputed cleanly; unknown keys emit warning
+    missing_pred = run_single_prediction(
+        pipeline,
+        "classification",
+        {"x1": "", "x2": None, "city": "", "unused_col": 99},
+    )
+    assert missing_pred["predicted_value"] in {"yes", "no"}
+    assert any("unused_col" in w for w in missing_pred["warnings"])
+
+
+def test_regression_schema_extraction_and_prediction() -> None:
+    """Verify regression pipeline extracts defaults/options and predicts finite float."""
+    cfg = TrainingConfig(
+        task_type="regression",
+        target_column="price",
+        models=["ridge_regression"],
+        test_size=0.2,
+        random_seed=42,
+        preprocessing=PreprocessingConfig(
+            numeric_imputation="mean",
+            numeric_scaling="standard",
+            categorical_imputation="most_frequent",
+            categorical_encoding="ordinal",
+        ),
+    )
+    _, artifact_bytes = train_and_evaluate(_regression_df(), cfg)
+    pipeline = load_pipeline_from_bytes(artifact_bytes)
+
+    schema = extract_inference_schema(pipeline)
+    assert schema["classes"] is None
+    feature_map = {item["name"]: item for item in schema["features"]}
+    assert feature_map["group"]["options"] == ["A", "B", "C"]
+
+    pred = run_single_prediction(pipeline, "regression", {"x1": 10.0, "x2": 1.0, "group": "B"})
+    assert isinstance(pred["predicted_value"], float)
+    assert pred["probabilities"] is None
+
+
+def test_inference_rejects_invalid_artifacts_and_non_numeric_inputs() -> None:
+    """Verify invalid/oversized artifacts and non-numeric inputs raise InferenceValidationError."""
+    with pytest.raises(InferenceValidationError, match="empty"):
+        load_pipeline_from_bytes(b"")
+
+    with pytest.raises(InferenceValidationError, match="limit"):
+        load_pipeline_from_bytes(b"0" * 1024, max_bytes=512)
+
+    bad_buf = io.BytesIO()
+    joblib.dump({"not": "a pipeline"}, bad_buf)
+    with pytest.raises(InferenceValidationError, match="Pipeline"):
+        load_pipeline_from_bytes(bad_buf.getvalue())
+
+    cfg = TrainingConfig(
+        task_type="regression",
+        target_column="price",
+        models=["ridge_regression"],
+    )
+    _, artifact_bytes = train_and_evaluate(_regression_df(), cfg)
+    pipeline = load_pipeline_from_bytes(artifact_bytes)
+
+    with pytest.raises(InferenceValidationError, match="numeric value"):
+        run_single_prediction(pipeline, "regression", {"x1": "not-a-number", "x2": 1.0})

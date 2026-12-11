@@ -1,9 +1,10 @@
 """API tests for Milestone 5 ML training, evaluation, comparison, and isolation."""
 
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any
-from uuid import UUID
+from uuid import UUID, uuid4
 
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from ml.training.config import TaskType, TrainingConfig
@@ -464,3 +465,153 @@ def test_list_experiments_across_projects_filters_pagination_and_isolation() -> 
     assert len(ids_1) == 2
     assert len(ids_2) == 1
     assert set(ids_1 + ids_2) == {exp_cls_id, exp_reg_id, exp_fail_id}
+
+
+def test_stale_running_and_queued_experiments_auto_recover_to_failed() -> None:
+    """Experiments stuck in queued/running beyond timeout auto-transition to failed on read."""
+    from typing import cast
+
+    from services.api.app.experiment_lifecycle import parse_utc_timestamp
+
+    # Verify Supabase ISO string parsing ('Z', '+00:00' with microseconds, naive)
+    parsed_z = parse_utc_timestamp("2026-12-11T06:19:00Z")
+    parsed_offset = parse_utc_timestamp("2026-12-11T06:19:00.123456+00:00")
+    parsed_naive = parse_utc_timestamp(datetime(2026, 12, 11, 6, 19, 0))
+    assert parsed_z is not None and parsed_z.tzinfo == UTC
+    assert (
+        parsed_offset is not None
+        and parsed_offset.tzinfo == UTC
+        and parsed_offset.microsecond == 123456
+    )
+    assert parsed_naive is not None and parsed_naive.tzinfo == UTC
+
+    client, headers_a, _headers_b, _ = _build_client()
+    proj_id, ds_id = _upload_training_csv(client, headers_a)
+    app = cast(FastAPI, client.app)
+    exp_repo: InMemoryExperimentRepository = app.state.experiment_repository
+
+    user_a = AuthenticatedUser(
+        id=UUID("11111111-1111-1111-1111-111111111111"),
+        email="alice@example.com",
+        display_name="Alice",
+        access_token="token-user-a",
+    )
+    cfg = TrainingConfig(
+        task_type="classification",
+        target_column="churn",
+        models=["logistic_regression"],
+    )
+
+    stale_time = datetime.now(UTC) - timedelta(minutes=50)
+    fresh_time = datetime.now(UTC) - timedelta(minutes=2)
+
+    # 1. Stale RUNNING experiment recovered via dataset-scoped list (Model Lab load path)
+    ds_stale_running_id = uuid4()
+    ds_stale_running = exp_repo.create_experiment(
+        user_a,
+        experiment_id=ds_stale_running_id,
+        project_id=UUID(proj_id),
+        dataset_id=UUID(ds_id),
+        preprocessing_config_id=None,
+        job_id=None,
+        name="Dataset Stuck Running 50m",
+        config=cfg,
+    )
+    stale_iso_z = ExperimentResponse.model_validate(
+        {
+            **ds_stale_running.model_dump(mode="json"),
+            "status": "running",
+            "created_at": stale_time.strftime("%Y-%m-%dT%H:%M:%SZ"),
+            "started_at": stale_time.strftime("%Y-%m-%dT%H:%M:%S.%f+00:00"),
+        }
+    )
+    exp_repo._rows[ds_stale_running_id] = stale_iso_z
+
+    # 2. Stale QUEUED experiment recovered via dataset-scoped list
+    stale_queued_id = uuid4()
+    stale_queued = exp_repo.create_experiment(
+        user_a,
+        experiment_id=stale_queued_id,
+        project_id=UUID(proj_id),
+        dataset_id=UUID(ds_id),
+        preprocessing_config_id=None,
+        job_id=None,
+        name="Stuck Queued Job",
+        config=cfg,
+    )
+    exp_repo._rows[stale_queued_id] = stale_queued.model_copy(
+        update={"status": "queued", "created_at": stale_time, "started_at": None}
+    )
+
+    # 3. Fresh RUNNING experiment (2m old) stays running
+    fresh_running_id = uuid4()
+    fresh_running = exp_repo.create_experiment(
+        user_a,
+        experiment_id=fresh_running_id,
+        project_id=UUID(proj_id),
+        dataset_id=UUID(ds_id),
+        preprocessing_config_id=None,
+        job_id=None,
+        name="Active Fresh Job",
+        config=cfg,
+    )
+    exp_repo._rows[fresh_running_id] = fresh_running.model_copy(
+        update={"status": "running", "created_at": fresh_time, "started_at": fresh_time}
+    )
+
+    listed = client.get(f"/api/v1/datasets/{ds_id}/experiments", headers=headers_a)
+    assert listed.status_code == 200
+    by_id = {item["id"]: item for item in listed.json()["items"]}
+    assert by_id[str(ds_stale_running_id)]["status"] == "failed"
+    assert by_id[str(ds_stale_running_id)]["error_code"] == "WORKER_INTERRUPTED"
+    assert (
+        "interrupted or timed out" in by_id[str(ds_stale_running_id)]["error_message_safe"].lower()
+    )
+    assert by_id[str(stale_queued_id)]["status"] == "failed"
+    assert by_id[str(stale_queued_id)]["error_code"] == "WORKER_INTERRUPTED"
+    assert by_id[str(fresh_running_id)]["status"] == "running"
+
+    # Confirm persisted in repository even on subsequent single fetch
+    persisted = exp_repo.get_for_user(user_a, ds_stale_running_id)
+    assert persisted is not None and persisted.status == "failed"
+
+    # 4. Stale RUNNING experiment recovered on direct GET /api/v1/experiments/{id}
+    direct_stale_id = uuid4()
+    direct_stale = exp_repo.create_experiment(
+        user_a,
+        experiment_id=direct_stale_id,
+        project_id=UUID(proj_id),
+        dataset_id=UUID(ds_id),
+        preprocessing_config_id=None,
+        job_id=None,
+        name="Direct Fetch Stuck Run",
+        config=cfg,
+    )
+    exp_repo._rows[direct_stale_id] = direct_stale.model_copy(
+        update={"status": "running", "created_at": stale_time, "started_at": stale_time}
+    )
+    fetched = client.get(f"/api/v1/experiments/{direct_stale_id}", headers=headers_a)
+    assert fetched.status_code == 200
+    assert fetched.json()["status"] == "failed"
+    assert fetched.json()["error_code"] == "WORKER_INTERRUPTED"
+
+    # 5. Stale RUNNING experiment recovered on global GET /api/v1/experiments
+    global_stale_id = uuid4()
+    global_stale = exp_repo.create_experiment(
+        user_a,
+        experiment_id=global_stale_id,
+        project_id=UUID(proj_id),
+        dataset_id=UUID(ds_id),
+        preprocessing_config_id=None,
+        job_id=None,
+        name="Global List Stuck Run",
+        config=cfg,
+    )
+    exp_repo._rows[global_stale_id] = global_stale.model_copy(
+        update={"status": "running", "created_at": stale_time, "started_at": stale_time}
+    )
+    global_listed = client.get("/api/v1/experiments", headers=headers_a)
+    assert global_listed.status_code == 200
+    global_by_id = {item["id"]: item for item in global_listed.json()["items"]}
+    assert global_by_id[str(global_stale_id)]["status"] == "failed"
+    assert global_by_id[str(global_stale_id)]["error_code"] == "WORKER_INTERRUPTED"

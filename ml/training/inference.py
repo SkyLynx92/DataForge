@@ -1,0 +1,290 @@
+"""Safe model-artifact loading, schema extraction, and single-row inference."""
+
+import io
+import math
+from typing import Any
+
+import joblib
+import numpy as np
+import pandas as pd
+from sklearn.compose import ColumnTransformer
+from sklearn.pipeline import Pipeline
+
+from ml.preprocessing.pipeline import _prepare_feature_frame
+
+MAX_MODEL_ARTIFACT_BYTES = 50 * 1024 * 1024
+
+
+class InferenceValidationError(Exception):
+    """Domain validation error raised during artifact loading or inference."""
+
+    def __init__(self, code: str, message: str) -> None:
+        super().__init__(message)
+        self.code = code
+        self.message = message
+
+
+def load_pipeline_from_bytes(
+    artifact_bytes: bytes,
+    max_bytes: int = MAX_MODEL_ARTIFACT_BYTES,
+) -> Pipeline:
+    """Validate artifact bounds, deserialize via joblib, and verify Pipeline structure."""
+    if not artifact_bytes:
+        raise InferenceValidationError("INVALID_ARTIFACT", "Model artifact is empty.")
+    if len(artifact_bytes) > max_bytes:
+        raise InferenceValidationError(
+            "ARTIFACT_TOO_LARGE",
+            f"Model artifact exceeds the {max_bytes // (1024 * 1024)} MB safety limit.",
+        )
+
+    try:
+        loaded: Any = joblib.load(io.BytesIO(artifact_bytes))
+    except Exception as exc:
+        raise InferenceValidationError(
+            "INVALID_ARTIFACT",
+            "Model artifact could not be loaded as a valid scikit-learn pipeline.",
+        ) from exc
+
+    if not isinstance(loaded, Pipeline):
+        raise InferenceValidationError(
+            "INVALID_ARTIFACT",
+            "Model artifact must be a fitted scikit-learn Pipeline.",
+        )
+    if "preprocessing" not in loaded.named_steps or "model" not in loaded.named_steps:
+        raise InferenceValidationError(
+            "INVALID_ARTIFACT",
+            "Model pipeline is missing required preprocessing or estimator steps.",
+        )
+    return loaded
+
+
+def _extract_feature_groups(
+    pipeline: Pipeline,
+) -> tuple[list[str], list[str], Any, Any]:
+    prep_pipe = pipeline.named_steps.get("preprocessing")
+    if not isinstance(prep_pipe, Pipeline) or "preprocessor" not in prep_pipe.named_steps:
+        raise InferenceValidationError(
+            "INVALID_ARTIFACT",
+            "Model pipeline preprocessing step is missing its ColumnTransformer.",
+        )
+
+    col_transformer = prep_pipe.named_steps["preprocessor"]
+    if not isinstance(col_transformer, ColumnTransformer) or not hasattr(
+        col_transformer, "transformers_"
+    ):
+        raise InferenceValidationError(
+            "INVALID_ARTIFACT",
+            "Model ColumnTransformer is not fitted.",
+        )
+
+    numeric_features: list[str] = []
+    categorical_features: list[str] = []
+    numeric_transformer: Any = None
+    categorical_transformer: Any = None
+
+    for name, transformer, cols in col_transformer.transformers_:
+        if cols == "drop" or transformer == "drop":
+            continue
+        col_list = [str(c) for c in cols] if isinstance(cols, (list, tuple)) else []
+        if name == "numeric":
+            numeric_features = col_list
+            numeric_transformer = transformer
+        elif name == "categorical":
+            categorical_features = col_list
+            categorical_transformer = transformer
+
+    if not numeric_features and not categorical_features:
+        raise InferenceValidationError(
+            "INVALID_ARTIFACT",
+            "No input features were found inside the trained pipeline.",
+        )
+
+    return numeric_features, categorical_features, numeric_transformer, categorical_transformer
+
+
+def _to_native_float(value: Any) -> float | None:
+    if value is None or isinstance(value, bool):
+        return None
+    try:
+        num = float(value)
+    except (TypeError, ValueError):
+        return None
+    if not math.isfinite(num):
+        return None
+    return round(num, 6)
+
+
+def _to_native_str(value: Any) -> str | None:
+    if value is None or pd.isna(value):
+        return None
+    return str(value)
+
+
+def extract_inference_schema(pipeline: Pipeline) -> dict[str, Any]:
+    """Extract ordered feature schemas, defaults, categorical options, and target classes."""
+    numeric_features, categorical_features, num_trans, cat_trans = _extract_feature_groups(pipeline)
+    features: list[dict[str, Any]] = []
+
+    num_stats: Any = None
+    if isinstance(num_trans, Pipeline) and "imputer" in num_trans.named_steps:
+        num_stats = getattr(num_trans.named_steps["imputer"], "statistics_", None)
+
+    for idx, col_name in enumerate(numeric_features):
+        default_val: float | None = None
+        if num_stats is not None and idx < len(num_stats):
+            default_val = _to_native_float(num_stats[idx])
+        features.append(
+            {
+                "name": col_name,
+                "kind": "numeric",
+                "default_value": default_val,
+                "options": None,
+            }
+        )
+
+    cat_stats: Any = None
+    cat_categories: Any = None
+    if isinstance(cat_trans, Pipeline):
+        if "imputer" in cat_trans.named_steps:
+            cat_stats = getattr(cat_trans.named_steps["imputer"], "statistics_", None)
+        if "encoder" in cat_trans.named_steps:
+            cat_categories = getattr(cat_trans.named_steps["encoder"], "categories_", None)
+
+    for idx, col_name in enumerate(categorical_features):
+        default_str: str | None = None
+        if cat_stats is not None and idx < len(cat_stats):
+            default_str = _to_native_str(cat_stats[idx])
+
+        options: list[str] | None = None
+        if cat_categories is not None and idx < len(cat_categories):
+            raw_opts = [str(c) for c in cat_categories[idx] if not pd.isna(c)]
+            options = raw_opts
+            if default_str is None and raw_opts:
+                default_str = raw_opts[0]
+
+        features.append(
+            {
+                "name": col_name,
+                "kind": "categorical",
+                "default_value": default_str,
+                "options": options,
+            }
+        )
+
+    raw_classes = getattr(pipeline, "classes_", None)
+    classes = [str(c) for c in raw_classes] if raw_classes is not None else None
+    return {
+        "features": features,
+        "classes": classes,
+    }
+
+
+def _normalize_single_input_value(col_name: str, raw_value: Any, *, is_numeric: bool) -> Any:
+    if raw_value is None:
+        return np.nan
+    if isinstance(raw_value, str):
+        stripped = raw_value.strip()
+        if not stripped:
+            return np.nan
+        if is_numeric:
+            try:
+                num = float(stripped)
+            except ValueError as exc:
+                raise InferenceValidationError(
+                    "INVALID_INPUT",
+                    f"Feature '{col_name}' expects a numeric value.",
+                ) from exc
+            if not math.isfinite(num):
+                raise InferenceValidationError(
+                    "INVALID_INPUT",
+                    f"Feature '{col_name}' must be a finite number.",
+                )
+            return num
+        return stripped
+    if is_numeric:
+        if isinstance(raw_value, bool):
+            raise InferenceValidationError(
+                "INVALID_INPUT",
+                f"Feature '{col_name}' expects a numeric value.",
+            )
+        try:
+            num = float(raw_value)
+        except (TypeError, ValueError) as exc:
+            raise InferenceValidationError(
+                "INVALID_INPUT",
+                f"Feature '{col_name}' expects a numeric value.",
+            ) from exc
+        if not math.isfinite(num):
+            raise InferenceValidationError(
+                "INVALID_INPUT",
+                f"Feature '{col_name}' must be a finite number.",
+            )
+        return num
+    return str(raw_value)
+
+
+def run_single_prediction(
+    pipeline: Pipeline,
+    task_type: str,
+    inputs: dict[str, Any],
+) -> dict[str, Any]:
+    """Run a single-row prediction using exact training preprocessing parity."""
+    numeric_features, categorical_features, _, _ = _extract_feature_groups(pipeline)
+    expected_features = [*numeric_features, *categorical_features]
+    expected_set = set(expected_features)
+
+    warnings: list[str] = []
+    extra_keys = sorted(str(k) for k in inputs if k not in expected_set)
+    if extra_keys:
+        warnings.append(f"Ignored unknown input field(s): {', '.join(extra_keys)}.")
+
+    row_values: dict[str, Any] = {}
+    for col in numeric_features:
+        row_values[col] = _normalize_single_input_value(col, inputs.get(col), is_numeric=True)
+    for col in categorical_features:
+        row_values[col] = _normalize_single_input_value(col, inputs.get(col), is_numeric=False)
+
+    row_df = pd.DataFrame([row_values])
+    x_input = _prepare_feature_frame(row_df, numeric_features, categorical_features)
+
+    try:
+        preds = pipeline.predict(x_input)
+    except Exception as exc:
+        raise InferenceValidationError(
+            "PREDICTION_FAILED",
+            "Model prediction failed for the provided input values.",
+        ) from exc
+
+    if task_type == "classification":
+        predicted_value: str | float = str(preds[0])
+        probabilities: list[dict[str, Any]] | None = None
+        if hasattr(pipeline, "predict_proba"):
+            raw_classes = getattr(pipeline, "classes_", None)
+            proba_matrix = pipeline.predict_proba(x_input)
+            if raw_classes is not None and len(proba_matrix) > 0:
+                proba_row = proba_matrix[0]
+                probabilities = sorted(
+                    [
+                        {"label": str(label), "probability": round(float(prob), 6)}
+                        for label, prob in zip(raw_classes, proba_row, strict=True)
+                    ],
+                    key=lambda item: float(item["probability"]),
+                    reverse=True,
+                )
+        return {
+            "predicted_value": predicted_value,
+            "probabilities": probabilities,
+            "warnings": warnings,
+        }
+
+    reg_value = _to_native_float(preds[0])
+    if reg_value is None:
+        raise InferenceValidationError(
+            "PREDICTION_FAILED",
+            "Model returned a non-finite regression prediction.",
+        )
+    return {
+        "predicted_value": reg_value,
+        "probabilities": None,
+        "warnings": warnings,
+    }

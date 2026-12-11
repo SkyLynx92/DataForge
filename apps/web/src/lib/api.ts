@@ -1237,6 +1237,88 @@ export async function deleteExperiment(accessToken: string, experimentId: string
   }
 }
 
+export type InferenceFeatureSchema = {
+  name: string;
+  kind: "numeric" | "categorical";
+  default_value: number | string | null;
+  options: string[] | null;
+};
+
+export type InferenceSchemaResponse = {
+  experiment_id: string;
+  experiment_name: string;
+  task_type: TaskType;
+  target_column: string;
+  best_model_name: string | null;
+  features: InferenceFeatureSchema[];
+  classes: string[] | null;
+};
+
+export type PredictionProbability = {
+  label: string;
+  probability: number;
+};
+
+export type PredictResponse = {
+  experiment_id: string;
+  task_type: TaskType;
+  target_column: string;
+  best_model_name: string | null;
+  predicted_value: string | number;
+  probabilities: PredictionProbability[] | null;
+  warnings: string[];
+};
+
+export async function getExperimentInferenceSchema(
+  accessToken: string,
+  experimentId: string,
+  signal?: AbortSignal,
+): Promise<InferenceSchemaResponse> {
+  const response = await fetch(
+    `${getApiBaseUrl()}/api/v1/experiments/${experimentId}/inference-schema`,
+    {
+      method: "GET",
+      headers: {
+        Accept: "application/json",
+        Authorization: `Bearer ${accessToken}`,
+      },
+      cache: "no-store",
+      signal,
+    },
+  );
+
+  if (!response.ok) {
+    throw await parseError(
+      response,
+      `Failed to load inference schema (HTTP ${response.status}).`,
+    );
+  }
+
+  return (await response.json()) as InferenceSchemaResponse;
+}
+
+export async function predictWithExperiment(
+  accessToken: string,
+  experimentId: string,
+  inputs: Record<string, string | number | null>,
+): Promise<PredictResponse> {
+  const response = await fetch(`${getApiBaseUrl()}/api/v1/experiments/${experimentId}/predict`, {
+    method: "POST",
+    headers: {
+      Accept: "application/json",
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${accessToken}`,
+    },
+    body: JSON.stringify({ inputs }),
+  });
+
+  if (!response.ok) {
+    throw await parseError(response, `Failed to run prediction (HTTP ${response.status}).`);
+  }
+
+  return (await response.json()) as PredictResponse;
+}
+
 export type ExplanationScope = "profile" | "eda" | "experiment" | "dataset_overview";
 export type ReportType = "full" | "profile_eda" | "experiment";
 
