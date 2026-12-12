@@ -482,6 +482,80 @@ export function PlaygroundWorkspace() {
                     </div>
                   ) : null}
 
+                  {prediction.contributions && prediction.contributions.length > 0 ? (
+                    <div className="space-y-3 border-t border-slate-100 pt-4 dark:border-[#2A2A2A]">
+                      <div>
+                        <p className="text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-[#A1A1A1]">
+                          Top Prediction Drivers
+                        </p>
+                        <p className="text-[11px] text-slate-500 dark:text-[#898989]">
+                          Why this prediction? Impact vs. training baseline default.
+                        </p>
+                      </div>
+                      {(() => {
+                        const maxAbs = Math.max(
+                          ...prediction.contributions.map((c) => Math.abs(c.impact)),
+                          1e-6,
+                        );
+                        return (
+                          <ul className="space-y-2.5">
+                            {prediction.contributions.map((driver) => {
+                              const isPositive = driver.impact >= 0;
+                              const pctWidth = Math.max(
+                                4,
+                                Math.min(100, (Math.abs(driver.impact) / maxAbs) * 100),
+                              );
+                              const formattedImpact =
+                                prediction.task_type === "classification"
+                                  ? `${isPositive ? "+" : ""}${(driver.impact * 100).toFixed(1)}%`
+                                  : `${isPositive ? "+" : ""}${driver.impact.toFixed(2)}`;
+                              const inputVal =
+                                driver.value === null ? "Missing" : String(driver.value);
+                              const baselineVal =
+                                driver.baseline_value === null
+                                  ? "Missing"
+                                  : String(driver.baseline_value);
+
+                              return (
+                                <li key={driver.feature} className="space-y-1">
+                                  <div className="flex items-center justify-between gap-2 text-xs">
+                                    <div className="min-w-0 truncate">
+                                      <span className="font-mono font-medium text-slate-900 dark:text-[#EDEDED]">
+                                        {driver.feature}
+                                      </span>
+                                      <span className="ml-1.5 text-[11px] text-slate-500 dark:text-[#898989]">
+                                        {inputVal} vs. {baselineVal}
+                                      </span>
+                                    </div>
+                                    <span
+                                      className={`shrink-0 rounded px-1.5 py-0.5 font-mono text-[11px] font-semibold ${
+                                        isPositive
+                                          ? "bg-emerald-50 text-[#006239] dark:bg-[#006239]/15 dark:text-[#3ECF8E]"
+                                          : "bg-rose-50 text-rose-700 dark:bg-rose-950/60 dark:text-rose-400"
+                                      }`}
+                                    >
+                                      {formattedImpact}
+                                    </span>
+                                  </div>
+                                  <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-[#232323]">
+                                    <div
+                                      className={`h-full rounded-full transition-all ${
+                                        isPositive
+                                          ? "bg-[#006239] dark:bg-[#3ECF8E]"
+                                          : "bg-rose-600 dark:bg-rose-400"
+                                      }`}
+                                      style={{ width: `${pctWidth.toFixed(1)}%` }}
+                                    />
+                                  </div>
+                                </li>
+                              );
+                            })}
+                          </ul>
+                        );
+                      })()}
+                    </div>
+                  ) : null}
+
                   {prediction.warnings.length > 0 ? (
                     <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-950 dark:border-amber-800/80 dark:bg-amber-950/60 dark:text-amber-200">
                       {prediction.warnings.map((w) => (

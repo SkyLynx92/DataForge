@@ -11,8 +11,11 @@ from sklearn.compose import ColumnTransformer
 from sklearn.pipeline import Pipeline
 
 from ml.preprocessing.pipeline import _prepare_feature_frame
+from ml.training.explainability import extract_feature_importances
 
 MAX_MODEL_ARTIFACT_BYTES = 50 * 1024 * 1024
+_MAX_LOCAL_CONTRIBUTION_FEATURES = 40
+_TOP_LOCAL_CONTRIBUTIONS = 8
 
 
 class InferenceValidationError(Exception):
@@ -195,9 +198,12 @@ def extract_inference_schema(pipeline: Pipeline) -> dict[str, Any]:
 
     raw_classes = getattr(pipeline, "classes_", None)
     classes = [str(c) for c in raw_classes] if raw_classes is not None else None
+    feature_importances, feature_importance_method = extract_feature_importances(pipeline)
     return {
         "features": features,
         "classes": classes,
+        "feature_importances": feature_importances,
+        "feature_importance_method": feature_importance_method,
     }
 
 
@@ -245,6 +251,94 @@ def _normalize_single_input_value(col_name: str, raw_value: Any, *, is_numeric: 
     return str(raw_value)
 
 
+def _extract_defaults_map(pipeline: Pipeline) -> dict[str, float | str | None]:
+    numeric_features, categorical_features, num_trans, cat_trans = _extract_feature_groups(pipeline)
+    defaults: dict[str, float | str | None] = {}
+
+    num_stats: Any = None
+    if isinstance(num_trans, Pipeline) and "imputer" in num_trans.named_steps:
+        num_stats = getattr(num_trans.named_steps["imputer"], "statistics_", None)
+    for idx, col_name in enumerate(numeric_features):
+        defaults[col_name] = (
+            _to_native_float(num_stats[idx])
+            if num_stats is not None and idx < len(num_stats)
+            else None
+        )
+
+    cat_stats: Any = None
+    if isinstance(cat_trans, Pipeline) and "imputer" in cat_trans.named_steps:
+        cat_stats = getattr(cat_trans.named_steps["imputer"], "statistics_", None)
+    for idx, col_name in enumerate(categorical_features):
+        defaults[col_name] = (
+            _to_native_str(cat_stats[idx])
+            if cat_stats is not None and idx < len(cat_stats)
+            else None
+        )
+
+    return defaults
+
+
+def _format_display_value(raw_value: Any, *, is_numeric: bool) -> float | str | None:
+    if raw_value is None or pd.isna(raw_value):
+        return None
+    if is_numeric:
+        return _to_native_float(raw_value)
+    return str(raw_value)
+
+
+def _compute_contributions_from_scores(
+    scores: np.ndarray[Any, Any],
+    target_features: list[str],
+    row_values: dict[str, Any],
+    defaults_by_feature: dict[str, float | str | None],
+    numeric_set: set[str],
+) -> list[dict[str, Any]]:
+    if scores.size < 1 + len(target_features):
+        return []
+    actual_score = float(scores[0])
+    if not math.isfinite(actual_score):
+        return []
+
+    contributions: list[dict[str, Any]] = []
+    for idx, feat in enumerate(target_features):
+        baseline_score = float(scores[idx + 1])
+        if not math.isfinite(baseline_score):
+            continue
+        impact = round(float(actual_score - baseline_score), 6)
+        if not math.isfinite(impact) or abs(impact) <= 1e-6:
+            continue
+        direction = "positive" if impact > 0 else "negative"
+        contributions.append(
+            {
+                "feature": feat,
+                "value": _format_display_value(
+                    row_values.get(feat),
+                    is_numeric=feat in numeric_set,
+                ),
+                "baseline_value": defaults_by_feature.get(feat),
+                "impact": impact,
+                "direction": direction,
+            }
+        )
+
+    contributions.sort(key=lambda item: (-abs(float(item["impact"])), str(item["feature"])))
+    return contributions[:_TOP_LOCAL_CONTRIBUTIONS]
+
+
+def _build_perturbation_frame(
+    row_values: dict[str, Any],
+    numeric_features: list[str],
+    categorical_features: list[str],
+    target_features: list[str],
+) -> pd.DataFrame:
+    batch_rows: list[dict[str, Any]] = [row_values]
+    for feat in target_features:
+        perturbed = dict(row_values)
+        perturbed[feat] = np.nan
+        batch_rows.append(perturbed)
+    return _prepare_feature_frame(pd.DataFrame(batch_rows), numeric_features, categorical_features)
+
+
 def run_single_prediction(
     pipeline: Pipeline,
     task_type: str,
@@ -254,6 +348,7 @@ def run_single_prediction(
     numeric_features, categorical_features, _, _ = _extract_feature_groups(pipeline)
     expected_features = [*numeric_features, *categorical_features]
     expected_set = set(expected_features)
+    numeric_set = set(numeric_features)
 
     warnings: list[str] = []
     extra_keys = sorted(str(k) for k in inputs if k not in expected_set)
@@ -266,8 +361,13 @@ def run_single_prediction(
     for col in categorical_features:
         row_values[col] = _normalize_single_input_value(col, inputs.get(col), is_numeric=False)
 
-    row_df = pd.DataFrame([row_values])
-    x_input = _prepare_feature_frame(row_df, numeric_features, categorical_features)
+    defaults_by_feature = _extract_defaults_map(pipeline)
+    target_features = expected_features[:_MAX_LOCAL_CONTRIBUTION_FEATURES]
+    x_input = _prepare_feature_frame(
+        pd.DataFrame([row_values]),
+        numeric_features,
+        categorical_features,
+    )
 
     try:
         preds = pipeline.predict(x_input)
@@ -280,11 +380,22 @@ def run_single_prediction(
     if task_type == "classification":
         predicted_value: str | float = str(preds[0])
         probabilities: list[dict[str, Any]] | None = None
+        contributions: list[dict[str, Any]] = []
         if hasattr(pipeline, "predict_proba"):
             raw_classes = getattr(pipeline, "classes_", None)
-            proba_matrix = pipeline.predict_proba(x_input)
-            if raw_classes is not None and len(proba_matrix) > 0:
-                proba_row = proba_matrix[0]
+            x_batch = _build_perturbation_frame(
+                row_values,
+                numeric_features,
+                categorical_features,
+                target_features,
+            )
+            try:
+                proba_batch = np.asarray(pipeline.predict_proba(x_batch), dtype=float)
+            except Exception:
+                proba_batch = np.asarray(pipeline.predict_proba(x_input), dtype=float)
+
+            if raw_classes is not None and len(proba_batch) > 0:
+                proba_row = proba_batch[0]
                 probabilities = sorted(
                     [
                         {"label": str(label), "probability": round(float(prob), 6)}
@@ -293,9 +404,20 @@ def run_single_prediction(
                     key=lambda item: float(item["probability"]),
                     reverse=True,
                 )
+                class_strs = [str(label) for label in raw_classes]
+                if predicted_value in class_strs and len(proba_batch) == 1 + len(target_features):
+                    pred_idx = class_strs.index(predicted_value)
+                    contributions = _compute_contributions_from_scores(
+                        proba_batch[:, pred_idx],
+                        target_features,
+                        row_values,
+                        defaults_by_feature,
+                        numeric_set,
+                    )
         return {
             "predicted_value": predicted_value,
             "probabilities": probabilities,
+            "contributions": contributions,
             "warnings": warnings,
         }
 
@@ -305,8 +427,30 @@ def run_single_prediction(
             "PREDICTION_FAILED",
             "Model returned a non-finite regression prediction.",
         )
+
+    reg_contributions: list[dict[str, Any]] = []
+    if target_features:
+        x_batch = _build_perturbation_frame(
+            row_values,
+            numeric_features,
+            categorical_features,
+            target_features,
+        )
+        try:
+            reg_scores = np.asarray(pipeline.predict(x_batch), dtype=float).ravel()
+            reg_contributions = _compute_contributions_from_scores(
+                reg_scores,
+                target_features,
+                row_values,
+                defaults_by_feature,
+                numeric_set,
+            )
+        except Exception:
+            reg_contributions = []
+
     return {
         "predicted_value": reg_value,
         "probabilities": None,
+        "contributions": reg_contributions,
         "warnings": warnings,
     }

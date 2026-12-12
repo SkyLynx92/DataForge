@@ -1028,6 +1028,20 @@ export type TrainedModelResult = {
   };
 };
 
+export type FeatureImportanceItem = {
+  feature: string;
+  importance: number;
+  normalized_importance: number;
+};
+
+export type PredictionContributionItem = {
+  feature: string;
+  value: string | number | null;
+  baseline_value: string | number | null;
+  impact: number;
+  direction: "positive" | "negative" | "neutral";
+};
+
 export type ExperimentMetricsPayload = {
   task_type: TaskType;
   target_column: string;
@@ -1048,6 +1062,8 @@ export type ExperimentMetricsPayload = {
   };
   class_distribution: { label: string; count: number; ratio: number }[];
   models: TrainedModelResult[];
+  feature_importances?: FeatureImportanceItem[];
+  feature_importance_method?: string | null;
   warnings: string[];
   disclosure: string;
 };
@@ -1332,6 +1348,8 @@ export type InferenceSchemaResponse = {
   best_model_name: string | null;
   features: InferenceFeatureSchema[];
   classes: string[] | null;
+  feature_importances?: FeatureImportanceItem[];
+  feature_importance_method?: string | null;
 };
 
 export type PredictionProbability = {
@@ -1346,6 +1364,7 @@ export type PredictResponse = {
   best_model_name: string | null;
   predicted_value: string | number;
   probabilities: PredictionProbability[] | null;
+  contributions?: PredictionContributionItem[];
   warnings: string[];
 };
 

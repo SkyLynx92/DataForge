@@ -1,6 +1,7 @@
 """Zelphi Milestone 5 supervised ML training & target inspection engine."""
 
 from ml.training.config import CLASSIFICATION_MODELS, REGRESSION_MODELS, TaskType, TrainingConfig
+from ml.training.explainability import extract_feature_importances
 from ml.training.inference import (
     MAX_MODEL_ARTIFACT_BYTES,
     InferenceValidationError,
@@ -22,6 +23,7 @@ __all__ = [
     "TaskType",
     "TrainingConfig",
     "TrainingValidationError",
+    "extract_feature_importances",
     "extract_inference_schema",
     "inspect_target_column",
     "load_pipeline_from_bytes",

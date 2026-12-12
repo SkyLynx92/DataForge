@@ -673,6 +673,54 @@ export function DatasetModelLabPanel({
             )}
           </div>
 
+          {activeMetrics.feature_importances && activeMetrics.feature_importances.length > 0 ? (
+            <div className="space-y-3 rounded-lg border border-slate-200 bg-slate-50/70 p-4 dark:border-[#2A2A2A] dark:bg-[#1F1F1F]">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <p className="text-xs font-semibold text-slate-900 dark:text-[#EDEDED]">
+                    Top Feature Importances
+                  </p>
+                  <p className="text-[11px] text-slate-500 dark:text-[#898989]">
+                    Aggregated back to original input columns for {activeMetrics.best_model_display_name}.
+                  </p>
+                </div>
+                {activeMetrics.feature_importance_method ? (
+                  <span className="rounded bg-emerald-50 px-2 py-0.5 text-[11px] font-medium capitalize text-[#006239] dark:bg-[#006239]/15 dark:text-[#3ECF8E]">
+                    {activeMetrics.feature_importance_method}
+                  </span>
+                ) : null}
+              </div>
+
+              <ul className="space-y-2.5">
+                {activeMetrics.feature_importances.map((item) => {
+                  const pct = Math.max(0, Math.min(100, item.normalized_importance * 100));
+                  return (
+                    <li key={item.feature} className="space-y-1">
+                      <div className="flex items-center justify-between gap-2 text-xs">
+                        <span className="truncate font-mono text-slate-800 dark:text-[#EDEDED]">
+                          {item.feature}
+                        </span>
+                        <span className="font-mono text-slate-600 dark:text-[#A1A1A1]">
+                          {pct.toFixed(1)}%
+                        </span>
+                      </div>
+                      <div className="h-2 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-[#232323]">
+                        <div
+                          className="h-full rounded-full bg-[#006239] transition-all dark:bg-[#3ECF8E]"
+                          style={{ width: `${Math.max(2, pct).toFixed(1)}%` }}
+                        />
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          ) : (
+            <p className="text-xs text-slate-500 dark:text-[#898989]">
+              Global feature importances are unavailable for baseline or legacy experiments.
+            </p>
+          )}
+
           {activeExperiment.task_type === "classification" &&
           bestModelEntry?.metrics.confusion_matrix ? (
             <div className="space-y-2">

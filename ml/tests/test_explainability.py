@@ -1,0 +1,198 @@
+"""Unit tests for global feature importances and local single-prediction drivers."""
+
+import numpy as np
+import pandas as pd
+
+from ml.preprocessing import PreprocessingConfig
+from ml.training import (
+    TrainingConfig,
+    extract_feature_importances,
+    extract_inference_schema,
+    load_pipeline_from_bytes,
+    run_single_prediction,
+    train_and_evaluate,
+)
+
+
+def _classification_df() -> pd.DataFrame:
+    rng = np.random.default_rng(7)
+    n = 80
+    x1 = rng.normal(0.0, 1.0, size=n)
+    x2 = np.where(x1 > 0, rng.normal(2.2, 0.4, size=n), rng.normal(-2.2, 0.4, size=n))
+    city = np.where(np.arange(n) % 2 == 0, "NYC", "LA")
+    target = np.where(x1 + 0.6 * x2 > 0, "yes", "no")
+    return pd.DataFrame({"x1": x1, "x2": x2, "city": city, "purchased": target})
+
+
+def _regression_df() -> pd.DataFrame:
+    rng = np.random.default_rng(13)
+    n = 60
+    x1 = np.linspace(1.0, 30.0, num=n)
+    x2 = rng.uniform(0.0, 4.0, size=n)
+    cat = ["A", "B", "C"] * 20
+    bonus = np.where(np.array(cat) == "A", 12.0, 0.0)
+    y = 3.5 * x1 - 1.5 * x2 + bonus + 10.0
+    return pd.DataFrame({"x1": x1, "x2": x2, "group": cat, "price": y})
+
+
+def test_global_importances_rollup_across_linear_tree_and_permutation_models() -> None:
+    """Verify coefficients, impurity, permutation, and dummy baseline extraction."""
+    cls_df = _classification_df()
+    reg_df = _regression_df()
+    prep_cfg = PreprocessingConfig(
+        numeric_imputation="median",
+        numeric_scaling="standard",
+        categorical_imputation="most_frequent",
+        categorical_encoding="onehot",
+    )
+
+    # 1. LogisticRegression -> coefficients rolled up to original features
+    lr_metrics, lr_bytes = train_and_evaluate(
+        cls_df,
+        TrainingConfig(
+            task_type="classification",
+            target_column="purchased",
+            models=["logistic_regression"],
+            preprocessing=prep_cfg,
+        ),
+    )
+    assert lr_metrics["feature_importance_method"] == "coefficients"
+    lr_imps = lr_metrics["feature_importances"]
+    assert {item["feature"] for item in lr_imps} <= {"x1", "x2", "city"}
+    assert abs(sum(item["normalized_importance"] for item in lr_imps) - 1.0) < 1e-4
+    # On-demand extraction from artifact bytes matches coefficients
+    lr_pipe = load_pipeline_from_bytes(lr_bytes)
+    schema_imps, schema_method = extract_feature_importances(lr_pipe)
+    assert schema_method == "coefficients"
+    assert len(schema_imps) == len(lr_imps)
+
+    # 2. RandomForestClassifier -> impurity rolled up to original features
+    rf_metrics, rf_bytes = train_and_evaluate(
+        cls_df,
+        TrainingConfig(
+            task_type="classification",
+            target_column="purchased",
+            models=["random_forest_classifier"],
+            preprocessing=prep_cfg,
+        ),
+    )
+    assert rf_metrics["feature_importance_method"] == "impurity"
+    rf_imps = rf_metrics["feature_importances"]
+    assert {item["feature"] for item in rf_imps} <= {"x1", "x2", "city"}
+    assert abs(sum(item["normalized_importance"] for item in rf_imps) - 1.0) < 1e-4
+    rf_schema = extract_inference_schema(load_pipeline_from_bytes(rf_bytes))
+    assert rf_schema["feature_importance_method"] == "impurity"
+    assert len(rf_schema["feature_importances"]) >= 1
+
+    # 3. Ridge -> regression coefficients
+    ridge_metrics, _ = train_and_evaluate(
+        reg_df,
+        TrainingConfig(
+            task_type="regression",
+            target_column="price",
+            models=["ridge_regression"],
+            preprocessing=prep_cfg,
+        ),
+    )
+    assert ridge_metrics["feature_importance_method"] == "coefficients"
+    assert {item["feature"] for item in ridge_metrics["feature_importances"]} <= {
+        "x1",
+        "x2",
+        "group",
+    }
+
+    # 4. HistGradientBoostingClassifier & Regressor -> permutation importance
+    hgb_cls_metrics, _ = train_and_evaluate(
+        cls_df,
+        TrainingConfig(
+            task_type="classification",
+            target_column="purchased",
+            models=["hist_gradient_boosting_classifier"],
+            preprocessing=prep_cfg,
+        ),
+    )
+    assert hgb_cls_metrics["feature_importance_method"] == "permutation"
+    assert {item["feature"] for item in hgb_cls_metrics["feature_importances"]} <= {
+        "x1",
+        "x2",
+        "city",
+    }
+
+    hgb_reg_metrics, _ = train_and_evaluate(
+        reg_df,
+        TrainingConfig(
+            task_type="regression",
+            target_column="price",
+            models=["hist_gradient_boosting_regressor"],
+            preprocessing=prep_cfg,
+        ),
+    )
+    assert hgb_reg_metrics["feature_importance_method"] == "permutation"
+    assert {item["feature"] for item in hgb_reg_metrics["feature_importances"]} <= {
+        "x1",
+        "x2",
+        "group",
+    }
+
+    # 5. Dummy baseline -> empty importances, None method
+    dummy_metrics, dummy_bytes = train_and_evaluate(
+        cls_df,
+        TrainingConfig(
+            task_type="classification",
+            target_column="purchased",
+            models=["dummy_classifier"],
+            preprocessing=prep_cfg,
+        ),
+    )
+    assert dummy_metrics["feature_importances"] == []
+    assert dummy_metrics["feature_importance_method"] is None
+    assert extract_feature_importances(load_pipeline_from_bytes(dummy_bytes)) == ([], None)
+
+
+def test_local_batched_contributions_for_classification_and_regression() -> None:
+    """Verify single-row batched local contributions compute signed baseline shifts."""
+    cls_cfg = TrainingConfig(
+        task_type="classification",
+        target_column="purchased",
+        models=["logistic_regression"],
+    )
+    _, cls_bytes = train_and_evaluate(_classification_df(), cls_cfg)
+    cls_pipe = load_pipeline_from_bytes(cls_bytes)
+
+    cls_pred = run_single_prediction(
+        cls_pipe,
+        "classification",
+        {"x1": 3.0, "x2": 3.5, "city": "NYC"},
+    )
+    assert cls_pred["predicted_value"] == "yes"
+    cls_contribs = cls_pred["contributions"]
+    assert len(cls_contribs) >= 2
+    # High x1 and x2 push positively toward "yes"
+    by_feat = {c["feature"]: c for c in cls_contribs}
+    assert by_feat["x2"]["direction"] == "positive"
+    assert by_feat["x2"]["impact"] > 0
+    assert by_feat["x2"]["baseline_value"] is not None
+    # Ordered by descending abs(impact)
+    abs_impacts = [abs(c["impact"]) for c in cls_contribs]
+    assert abs_impacts == sorted(abs_impacts, reverse=True)
+
+    # Regression contributions (large x1 should have strong positive impact over baseline)
+    reg_cfg = TrainingConfig(
+        task_type="regression",
+        target_column="price",
+        models=["ridge_regression"],
+    )
+    _, reg_bytes = train_and_evaluate(_regression_df(), reg_cfg)
+    reg_pipe = load_pipeline_from_bytes(reg_bytes)
+    reg_pred = run_single_prediction(
+        reg_pipe,
+        "regression",
+        {"x1": 29.0, "x2": 3.8, "group": "C"},
+    )
+    reg_contribs = reg_pred["contributions"]
+    assert len(reg_contribs) >= 2
+    reg_map = {c["feature"]: c for c in reg_contribs}
+    assert reg_map["x1"]["direction"] == "positive"
+    assert reg_map["x1"]["impact"] > 0
+    assert reg_map["x2"]["direction"] == "negative"
+    assert reg_map["x2"]["impact"] < 0

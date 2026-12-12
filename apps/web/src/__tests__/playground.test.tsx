@@ -189,6 +189,22 @@ describe("PlaygroundWorkspace", () => {
               { label: "yes", probability: 0.842 },
               { label: "no", probability: 0.158 },
             ],
+            contributions: [
+              {
+                feature: "tenure",
+                value: 24,
+                baseline_value: 12.5,
+                impact: 0.184,
+                direction: "positive",
+              },
+              {
+                feature: "plan",
+                value: "pro",
+                baseline_value: "free",
+                impact: -0.052,
+                direction: "negative",
+              },
+            ],
             warnings: [],
           }),
           { status: 200, headers: { "Content-Type": "application/json" } },
@@ -221,6 +237,9 @@ describe("PlaygroundWorkspace", () => {
     });
     expect(within(resultSection).getByText("15.8%")).toBeInTheDocument();
     expect(within(resultSection).getByText("Class Probabilities")).toBeInTheDocument();
+    expect(within(resultSection).getByText("Top Prediction Drivers")).toBeInTheDocument();
+    expect(within(resultSection).getByText("+18.4%")).toBeInTheDocument();
+    expect(within(resultSection).getByText("-5.2%")).toBeInTheDocument();
     expect(
       fetchSpy.mock.calls.some(([url]) =>
         String(url).endsWith("/api/v1/experiments/exp-cls-1/predict"),
@@ -262,6 +281,15 @@ describe("PlaygroundWorkspace", () => {
             best_model_name: "ridge_regression",
             predicted_value: 4250.75,
             probabilities: null,
+            contributions: [
+              {
+                feature: "seats",
+                value: 12,
+                baseline_value: 5,
+                impact: 1250.25,
+                direction: "positive",
+              },
+            ],
             warnings: [],
           }),
           { status: 200, headers: { "Content-Type": "application/json" } },
@@ -283,5 +311,7 @@ describe("PlaygroundWorkspace", () => {
       expect(within(resultSection).getByText("4,250.75")).toBeInTheDocument();
     });
     expect(within(resultSection).queryByText("Class Probabilities")).not.toBeInTheDocument();
+    expect(within(resultSection).getByText("Top Prediction Drivers")).toBeInTheDocument();
+    expect(within(resultSection).getByText("+1250.25")).toBeInTheDocument();
   });
 });

@@ -31,6 +31,7 @@ from ml.preprocessing.pipeline import (
 )
 from ml.preprocessing.transformers import Float32Transformer
 from ml.training.config import TaskType, TrainingConfig
+from ml.training.explainability import extract_feature_importances
 
 
 class TrainingValidationError(Exception):
@@ -469,6 +470,8 @@ def train_and_evaluate(
     results: list[dict[str, Any]] = []
     best_rank_key: tuple[Any, ...] | None = None
     best_artifact_bytes = b""
+    best_feature_importances: list[dict[str, Any]] = []
+    best_feature_importance_method: str | None = None
     class_labels = (
         sorted(str(v) for v in y_train.unique()) if config.task_type == "classification" else None
     )
@@ -525,6 +528,15 @@ def train_and_evaluate(
             best_artifact_bytes = buffer.getvalue()
             buffer.close()
             best_rank_key = rank_key
+            best_feature_importances, best_feature_importance_method = extract_feature_importances(
+                full_pipe,
+                X_eval=x_test,
+                y_eval=y_test,
+                random_state=config.random_seed,
+                top_k=15,
+            )
+            if best_feature_importance_method == "permutation":
+                gc.collect()
 
         del full_pipe, y_pred, y_proba
         gc.collect()
@@ -565,6 +577,8 @@ def train_and_evaluate(
         "class_distribution": class_distribution,
         "outlier_summary": outlier_summary,
         "models": results,
+        "feature_importances": best_feature_importances,
+        "feature_importance_method": best_feature_importance_method,
         "warnings": warnings,
         "disclosure": (
             "All metrics are evaluated on held-out test rows after fitting preprocessing strictly "

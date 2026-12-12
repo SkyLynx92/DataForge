@@ -491,6 +491,24 @@ class InferenceFeatureSchema(BaseModel):
     options: list[str] | None = None
 
 
+class FeatureImportanceItem(BaseModel):
+    """Normalized global feature importance entry mapped to an original column."""
+
+    feature: str
+    importance: float
+    normalized_importance: float
+
+
+class PredictionContributionItem(BaseModel):
+    """Signed local feature contribution relative to training imputer baseline."""
+
+    feature: str
+    value: float | str | None = None
+    baseline_value: float | str | None = None
+    impact: float
+    direction: Literal["positive", "negative", "neutral"]
+
+
 class InferenceSchemaResponse(BaseModel):
     """Input form metadata for interactive single-row inference."""
 
@@ -501,6 +519,8 @@ class InferenceSchemaResponse(BaseModel):
     best_model_name: str | None = None
     features: list[InferenceFeatureSchema]
     classes: list[str] | None = None
+    feature_importances: list[FeatureImportanceItem] = Field(default_factory=list)
+    feature_importance_method: str | None = None
 
 
 class PredictRequest(BaseModel):
@@ -525,6 +545,7 @@ class PredictResponse(BaseModel):
     best_model_name: str | None = None
     predicted_value: str | float
     probabilities: list[PredictionProbability] | None = None
+    contributions: list[PredictionContributionItem] = Field(default_factory=list)
     warnings: list[str] = Field(default_factory=list)
 
 

@@ -92,6 +92,9 @@ def test_inference_schema_and_predict_classification_and_regression() -> None:
     assert schema_body["task_type"] == "classification"
     assert schema_body["target_column"] == "churn"
     assert schema_body["classes"] == ["no", "yes"]
+    assert schema_body["feature_importance_method"] == "coefficients"
+    assert isinstance(schema_body["feature_importances"], list)
+    assert len(schema_body["feature_importances"]) >= 1
     feature_map = {f["name"]: f for f in schema_body["features"]}
     assert set(feature_map) == {"age", "salary", "city", "score"}
     assert feature_map["city"]["kind"] == "categorical"
@@ -108,6 +111,11 @@ def test_inference_schema_and_predict_classification_and_regression() -> None:
     assert pred_body["predicted_value"] in {"yes", "no"}
     assert isinstance(pred_body["probabilities"], list)
     assert abs(sum(p["probability"] for p in pred_body["probabilities"]) - 1.0) < 1e-4
+    assert isinstance(pred_body["contributions"], list)
+    assert len(pred_body["contributions"]) >= 1
+    assert {"feature", "value", "baseline_value", "impact", "direction"} <= set(
+        pred_body["contributions"][0]
+    )
 
     # Invalid numeric value returns 422
     bad_input_resp = client.post(
@@ -121,6 +129,8 @@ def test_inference_schema_and_predict_classification_and_regression() -> None:
     reg_schema = client.get(f"/api/v1/experiments/{reg_id}/inference-schema", headers=headers_a)
     assert reg_schema.status_code == 200
     assert reg_schema.json()["classes"] is None
+    assert reg_schema.json()["feature_importance_method"] == "coefficients"
+    assert len(reg_schema.json()["feature_importances"]) >= 1
 
     reg_pred = client.post(
         f"/api/v1/experiments/{reg_id}/predict",
@@ -131,3 +141,4 @@ def test_inference_schema_and_predict_classification_and_regression() -> None:
     reg_body = reg_pred.json()
     assert isinstance(reg_body["predicted_value"], (int, float))
     assert reg_body["probabilities"] is None
+    assert isinstance(reg_body["contributions"], list)

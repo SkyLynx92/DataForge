@@ -94,6 +94,11 @@ describe("DatasetModelLabPanel", () => {
           },
         ],
         warnings: [],
+        feature_importances: [
+          { feature: "age", importance: 1.42, normalized_importance: 0.72 },
+          { feature: "city", importance: 0.55, normalized_importance: 0.28 },
+        ],
+        feature_importance_method: "coefficients",
         disclosure: "Evaluated strictly on held-out test rows.",
       },
       best_model_name: "logistic_regression",
@@ -186,6 +191,10 @@ describe("DatasetModelLabPanel", () => {
       expect(screen.getByText(/Evaluation: Classification \(churn\)/i)).toBeInTheDocument();
     });
     expect(screen.getByText("0.9500")).toBeInTheDocument();
+    expect(screen.getByText("Top Feature Importances")).toBeInTheDocument();
+    expect(screen.getByText("coefficients")).toBeInTheDocument();
+    expect(screen.getByText("72.0%")).toBeInTheDocument();
+    expect(screen.getByText("28.0%")).toBeInTheDocument();
     expect(screen.getByText(/Confusion Matrix/i)).toBeInTheDocument();
   });
 

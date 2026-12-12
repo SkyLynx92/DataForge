@@ -33,9 +33,11 @@ from services.api.app.schemas import (
     ExperimentCreateRequest,
     ExperimentListResponse,
     ExperimentResponse,
+    FeatureImportanceItem,
     InferenceFeatureSchema,
     InferenceSchemaResponse,
     JobStatus,
+    PredictionContributionItem,
     PredictionProbability,
     PredictRequest,
     PredictResponse,
@@ -431,6 +433,15 @@ def get_experiment_inference_schema(
         ) from exc
 
     features = [InferenceFeatureSchema.model_validate(item) for item in schema["features"]]
+    raw_importances = schema.get("feature_importances") or []
+    importance_method = schema.get("feature_importance_method")
+    if not raw_importances and isinstance(experiment.metrics_json, dict):
+        stored_imp = experiment.metrics_json.get("feature_importances")
+        if isinstance(stored_imp, list):
+            raw_importances = stored_imp
+            stored_method = experiment.metrics_json.get("feature_importance_method")
+            importance_method = str(stored_method) if stored_method else importance_method
+    feature_importances = [FeatureImportanceItem.model_validate(item) for item in raw_importances]
     return InferenceSchemaResponse(
         experiment_id=experiment.id,
         experiment_name=experiment.name,
@@ -439,6 +450,8 @@ def get_experiment_inference_schema(
         best_model_name=experiment.best_model_name,
         features=features,
         classes=schema["classes"],
+        feature_importances=feature_importances,
+        feature_importance_method=importance_method,
     )
 
 
@@ -473,6 +486,9 @@ def predict_with_experiment(
         if isinstance(raw_probs, list)
         else None
     )
+    contributions = [
+        PredictionContributionItem.model_validate(item) for item in result.get("contributions", [])
+    ]
     return PredictResponse(
         experiment_id=experiment.id,
         task_type=experiment.task_type,
@@ -480,5 +496,6 @@ def predict_with_experiment(
         best_model_name=experiment.best_model_name,
         predicted_value=result["predicted_value"],
         probabilities=probabilities,
+        contributions=contributions,
         warnings=list(result["warnings"]),
     )
