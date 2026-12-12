@@ -550,4 +550,46 @@ describe("DatasetModelLabPanel", () => {
     expect(await screen.findByText("Experiment failed: In Progress Run")).toBeInTheDocument();
     expect(screen.getByRole("alert")).toHaveTextContent("Refreshed failure notice.");
   });
+
+  it("renders Extra Trees, SGD, and ElasticNet options unchecked by default", async () => {
+    vi.spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ items: [], limit: 50, offset: 0, count: 0 }), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        }),
+      )
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ items: [], limit: 50, offset: 0, count: 0 }), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        }),
+      );
+
+    render(
+      <DatasetModelLabPanel
+        datasetId="ds-1"
+        accessToken="token-user-a"
+        columns={COLUMNS}
+      />,
+    );
+
+    const extraTreesCls = (await screen.findByLabelText("Extra Trees Classifier")) as HTMLInputElement;
+    const sgdCls = screen.getByLabelText("SGD Classifier") as HTMLInputElement;
+    const logisticCls = screen.getByLabelText("Logistic Regression") as HTMLInputElement;
+    expect(extraTreesCls.checked).toBe(false);
+    expect(sgdCls.checked).toBe(false);
+    expect(logisticCls.checked).toBe(true);
+
+    fireEvent.change(screen.getByLabelText("Task Type (Confirm)"), {
+      target: { value: "regression" },
+    });
+
+    const extraTreesReg = screen.getByLabelText("Extra Trees Regressor") as HTMLInputElement;
+    const elasticNet = screen.getByLabelText("ElasticNet Regression") as HTMLInputElement;
+    const ridgeReg = screen.getByLabelText("Ridge Regression") as HTMLInputElement;
+    expect(extraTreesReg.checked).toBe(false);
+    expect(elasticNet.checked).toBe(false);
+    expect(ridgeReg.checked).toBe(true);
+  });
 });

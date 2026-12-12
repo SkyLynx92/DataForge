@@ -1707,3 +1707,21 @@ export async function exportExperimentModel(
 
   return await response.blob();
 }
+
+const MODEL_DISPLAY_OVERRIDES: Record<string, string> = {
+  sgd_classifier: "SGD Classifier",
+  elastic_net: "ElasticNet Regression",
+  extra_trees_classifier: "Extra Trees Classifier",
+  extra_trees_regressor: "Extra Trees Regressor",
+};
+
+export function formatModelName(name: string | null | undefined): string {
+  if (!name) return "—";
+  const override = MODEL_DISPLAY_OVERRIDES[name];
+  if (override) return override;
+  return name
+    .split("_")
+    .filter(Boolean)
+    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+    .join(" ");
+}

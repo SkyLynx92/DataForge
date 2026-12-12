@@ -9,6 +9,7 @@ import {
   compareExperiments,
   deleteExperiment,
   exportExperimentMetrics,
+  formatModelName,
   listExperiments,
   listProjects,
   type ExperimentCompareResponse,
@@ -34,15 +35,6 @@ function triggerBlobDownload(blob: Blob, filename: string) {
 function formatMetric(value: unknown): string {
   if (typeof value !== "number" || Number.isNaN(value)) return "—";
   return value.toFixed(4);
-}
-
-function formatModelName(name: string | null): string {
-  if (!name) return "—";
-  return name
-    .split("_")
-    .filter(Boolean)
-    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
-    .join(" ");
 }
 
 function getPrimaryMetricInfo(exp: ExperimentRecord): {

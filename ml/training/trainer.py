@@ -10,12 +10,14 @@ import numpy as np
 import pandas as pd
 from sklearn.dummy import DummyClassifier, DummyRegressor
 from sklearn.ensemble import (
+    ExtraTreesClassifier,
+    ExtraTreesRegressor,
     HistGradientBoostingClassifier,
     HistGradientBoostingRegressor,
     RandomForestClassifier,
     RandomForestRegressor,
 )
-from sklearn.linear_model import LogisticRegression, Ridge
+from sklearn.linear_model import ElasticNet, LogisticRegression, Ridge, SGDClassifier
 from sklearn.model_selection import train_test_split
 from sklearn.pipeline import Pipeline
 
@@ -61,10 +63,14 @@ def _display_model_name(model_name: str) -> str:
         "logistic_regression": "Logistic Regression",
         "random_forest_classifier": "Random Forest Classifier",
         "hist_gradient_boosting_classifier": "HistGradientBoosting Classifier",
+        "extra_trees_classifier": "Extra Trees Classifier",
+        "sgd_classifier": "SGD Classifier",
         "dummy_regressor": "Dummy Baseline (Mean)",
         "ridge_regression": "Ridge Regression",
         "random_forest_regressor": "Random Forest Regressor",
         "hist_gradient_boosting_regressor": "HistGradientBoosting Regressor",
+        "extra_trees_regressor": "Extra Trees Regressor",
+        "elastic_net": "ElasticNet Regression",
     }
     return labels.get(model_name, model_name)
 
@@ -90,6 +96,23 @@ def _build_estimator(model_name: str, random_seed: int) -> Any:
             max_bins=128,
             random_state=random_seed,
         )
+    if model_name == "extra_trees_classifier":
+        return ExtraTreesClassifier(
+            n_estimators=40,
+            max_depth=12,
+            min_samples_leaf=2,
+            max_features="sqrt",
+            random_state=random_seed,
+            n_jobs=1,
+        )
+    if model_name == "sgd_classifier":
+        return SGDClassifier(
+            loss="log_loss",
+            penalty="l2",
+            max_iter=1000,
+            tol=1e-3,
+            random_state=random_seed,
+        )
     if model_name == "dummy_regressor":
         return DummyRegressor(strategy="mean")
     if model_name == "ridge_regression":
@@ -108,6 +131,22 @@ def _build_estimator(model_name: str, random_seed: int) -> Any:
             max_iter=60,
             max_depth=8,
             max_bins=128,
+            random_state=random_seed,
+        )
+    if model_name == "extra_trees_regressor":
+        return ExtraTreesRegressor(
+            n_estimators=40,
+            max_depth=12,
+            min_samples_leaf=2,
+            max_features="sqrt",
+            random_state=random_seed,
+            n_jobs=1,
+        )
+    if model_name == "elastic_net":
+        return ElasticNet(
+            alpha=0.1,
+            l1_ratio=0.5,
+            max_iter=500,
             random_state=random_seed,
         )
     raise TrainingValidationError("UNSUPPORTED_MODEL", f"Unsupported model: {model_name}.")

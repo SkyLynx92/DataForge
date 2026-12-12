@@ -51,6 +51,8 @@ const CLASSIFICATION_OPTIONS = [
   { id: "logistic_regression", label: "Logistic Regression", baseline: false },
   { id: "random_forest_classifier", label: "Random Forest Classifier", baseline: false },
   { id: "hist_gradient_boosting_classifier", label: "HistGradientBoosting Classifier", baseline: false },
+  { id: "extra_trees_classifier", label: "Extra Trees Classifier", baseline: false },
+  { id: "sgd_classifier", label: "SGD Classifier", baseline: false },
 ];
 
 const REGRESSION_OPTIONS = [
@@ -58,6 +60,8 @@ const REGRESSION_OPTIONS = [
   { id: "ridge_regression", label: "Ridge Regression", baseline: false },
   { id: "random_forest_regressor", label: "Random Forest Regressor", baseline: false },
   { id: "hist_gradient_boosting_regressor", label: "HistGradientBoosting Regressor", baseline: false },
+  { id: "extra_trees_regressor", label: "Extra Trees Regressor", baseline: false },
+  { id: "elastic_net", label: "ElasticNet Regression", baseline: false },
 ];
 
 function formatMetric(value: unknown): string {

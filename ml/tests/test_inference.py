@@ -195,3 +195,32 @@ def test_high_cardinality_onehot_inference_schema_and_prediction() -> None:
         {"score": -1.0, "email": "never_seen_before@example.com"},
     )
     assert pred_unseen["predicted_value"] in {"yes", "no"}
+
+
+def test_sgd_classifier_probabilities_and_local_drivers() -> None:
+    """Verify SGDClassifier yields calibrated probabilities summing to ~1 and local drivers."""
+    cfg = TrainingConfig(
+        task_type="classification",
+        target_column="purchased",
+        models=["sgd_classifier"],
+        test_size=0.25,
+        random_seed=42,
+    )
+    _, artifact_bytes = train_and_evaluate(_classification_df(), cfg)
+    pipeline = load_pipeline_from_bytes(artifact_bytes)
+
+    schema = extract_inference_schema(pipeline)
+    assert schema["feature_importance_method"] == "coefficients"
+    assert len(schema["feature_importances"]) >= 1
+
+    pred = run_single_prediction(
+        pipeline,
+        "classification",
+        {"x1": 2.5, "x2": 3.0, "city": "NYC"},
+    )
+    assert pred["predicted_value"] in {"yes", "no"}
+    probs = pred["probabilities"]
+    assert isinstance(probs, list) and len(probs) == 2
+    assert abs(sum(p["probability"] for p in probs) - 1.0) < 1e-4
+    assert isinstance(pred["contributions"], list)
+    assert len(pred["contributions"]) >= 1

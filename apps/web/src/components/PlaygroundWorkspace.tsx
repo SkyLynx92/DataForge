@@ -6,6 +6,7 @@ import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react
 
 import { useAuth } from "@/components/AuthProvider";
 import {
+  formatModelName,
   getExperimentInferenceSchema,
   listExperiments,
   predictWithExperiment,
@@ -14,15 +15,6 @@ import {
   type InferenceSchemaResponse,
   type PredictResponse,
 } from "@/lib/api";
-
-function formatModelName(name: string | null): string {
-  if (!name) return "—";
-  return name
-    .split("_")
-    .filter(Boolean)
-    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
-    .join(" ");
-}
 
 function buildDefaultFormValues(features: InferenceFeatureSchema[]): Record<string, string> {
   const values: Record<string, string> = {};

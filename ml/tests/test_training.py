@@ -231,3 +231,88 @@ def test_bounded_estimators_and_high_cardinality_rf_hgb_training() -> None:
     reg_pipe = joblib.load(io.BytesIO(reg_artifact))
     assert "cast" in reg_pipe.named_steps
     assert len(reg_pipe.predict(reg_df.drop(columns=["price"]).iloc[:4])) == 4
+
+
+def test_extra_trees_sgd_and_elastic_net_models_and_config_validation() -> None:
+    """Verify 4 new models hyperparameters, task allowlists, and sparse high-cardinality fit."""
+    et_cls = _build_estimator("extra_trees_classifier", 42)
+    assert et_cls.n_estimators == 40
+    assert et_cls.max_depth == 12
+    assert et_cls.min_samples_leaf == 2
+    assert et_cls.max_features == "sqrt"
+    assert et_cls.n_jobs == 1
+
+    sgd_cls = _build_estimator("sgd_classifier", 42)
+    assert sgd_cls.loss == "log_loss"
+    assert sgd_cls.penalty == "l2"
+    assert sgd_cls.max_iter == 1000
+    assert sgd_cls.tol == 1e-3
+
+    et_reg = _build_estimator("extra_trees_regressor", 42)
+    assert et_reg.n_estimators == 40
+    assert et_reg.max_depth == 12
+    assert et_reg.min_samples_leaf == 2
+    assert et_reg.max_features == "sqrt"
+    assert et_reg.n_jobs == 1
+
+    enet = _build_estimator("elastic_net", 42)
+    assert enet.alpha == 0.1
+    assert enet.l1_ratio == 0.5
+    assert enet.max_iter == 500
+
+    # Opposite task types must be rejected
+    with pytest.raises(ValueError, match="not supported"):
+        TrainingConfig(
+            task_type="regression",
+            target_column="price",
+            models=["sgd_classifier"],
+        )
+    with pytest.raises(ValueError, match="not supported"):
+        TrainingConfig(
+            task_type="classification",
+            target_column="label",
+            models=["elastic_net"],
+        )
+
+    emails = [f"user_{i}@example.com" for i in range(500)] + [
+        "vip@example.com",
+        "std@example.com",
+    ] * 12
+    n = len(emails)
+    rng = np.random.default_rng(31)
+    x1 = rng.normal(0.0, 1.0, size=n)
+    x2 = rng.uniform(0.0, 10.0, size=n)
+    cls_target = np.where(x1 + (x2 - 5.0) * 0.4 > 0, "yes", "no")
+    reg_target = 3.0 * x1 + 1.2 * x2 + 4.0
+
+    cls_df = pd.DataFrame({"x1": x1, "x2": x2, "email": emails, "label": cls_target})
+    cls_metrics, cls_artifact = train_and_evaluate(
+        cls_df,
+        TrainingConfig(
+            task_type="classification",
+            target_column="label",
+            models=["extra_trees_classifier", "sgd_classifier"],
+            test_size=0.2,
+            random_seed=42,
+        ),
+    )
+    cls_names = {m["model_name"] for m in cls_metrics["models"]}
+    assert {"dummy_classifier", "extra_trees_classifier", "sgd_classifier"} <= cls_names
+    cls_pipe = joblib.load(io.BytesIO(cls_artifact))
+    assert len(cls_pipe.predict(cls_df.drop(columns=["label"]).iloc[:4])) == 4
+
+    reg_df = pd.DataFrame({"x1": x1, "x2": x2, "email": emails, "price": reg_target})
+    reg_metrics, reg_artifact = train_and_evaluate(
+        reg_df,
+        TrainingConfig(
+            task_type="regression",
+            target_column="price",
+            models=["extra_trees_regressor", "elastic_net"],
+            test_size=0.2,
+            random_seed=42,
+        ),
+    )
+    reg_names = {m["model_name"] for m in reg_metrics["models"]}
+    assert {"dummy_regressor", "extra_trees_regressor", "elastic_net"} <= reg_names
+    reg_pipe = joblib.load(io.BytesIO(reg_artifact))
+    assert len(reg_pipe.predict(reg_df.drop(columns=["price"]).iloc[:4])) == 4

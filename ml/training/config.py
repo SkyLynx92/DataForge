@@ -13,12 +13,16 @@ CLASSIFICATION_MODELS: tuple[str, ...] = (
     "logistic_regression",
     "random_forest_classifier",
     "hist_gradient_boosting_classifier",
+    "extra_trees_classifier",
+    "sgd_classifier",
 )
 REGRESSION_MODELS: tuple[str, ...] = (
     "dummy_regressor",
     "ridge_regression",
     "random_forest_regressor",
     "hist_gradient_boosting_regressor",
+    "extra_trees_regressor",
+    "elastic_net",
 )
 
 

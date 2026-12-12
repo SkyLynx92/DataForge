@@ -196,3 +196,74 @@ def test_local_batched_contributions_for_classification_and_regression() -> None
     assert reg_map["x1"]["impact"] > 0
     assert reg_map["x2"]["direction"] == "negative"
     assert reg_map["x2"]["impact"] < 0
+
+
+def test_explainability_for_extra_trees_sgd_and_elastic_net() -> None:
+    """Verify ExtraTrees impurity and SGD/ElasticNet coefficient rollups."""
+    cls_df = _classification_df()
+    reg_df = _regression_df()
+    prep_cfg = PreprocessingConfig(
+        numeric_imputation="median",
+        numeric_scaling="standard",
+        categorical_imputation="most_frequent",
+        categorical_encoding="onehot",
+    )
+
+    et_cls_metrics, _ = train_and_evaluate(
+        cls_df,
+        TrainingConfig(
+            task_type="classification",
+            target_column="purchased",
+            models=["extra_trees_classifier"],
+            preprocessing=prep_cfg,
+        ),
+    )
+    assert et_cls_metrics["feature_importance_method"] == "impurity"
+    assert {item["feature"] for item in et_cls_metrics["feature_importances"]} <= {
+        "x1",
+        "x2",
+        "city",
+    }
+    assert len(et_cls_metrics["feature_importances"]) >= 1
+
+    et_reg_metrics, _ = train_and_evaluate(
+        reg_df,
+        TrainingConfig(
+            task_type="regression",
+            target_column="price",
+            models=["extra_trees_regressor"],
+            preprocessing=prep_cfg,
+        ),
+    )
+    assert et_reg_metrics["feature_importance_method"] == "impurity"
+    assert len(et_reg_metrics["feature_importances"]) >= 1
+
+    sgd_metrics, _ = train_and_evaluate(
+        cls_df,
+        TrainingConfig(
+            task_type="classification",
+            target_column="purchased",
+            models=["sgd_classifier"],
+            preprocessing=prep_cfg,
+        ),
+    )
+    assert sgd_metrics["feature_importance_method"] == "coefficients"
+    assert {item["feature"] for item in sgd_metrics["feature_importances"]} <= {"x1", "x2", "city"}
+    assert len(sgd_metrics["feature_importances"]) >= 1
+
+    enet_metrics, _ = train_and_evaluate(
+        reg_df,
+        TrainingConfig(
+            task_type="regression",
+            target_column="price",
+            models=["elastic_net"],
+            preprocessing=prep_cfg,
+        ),
+    )
+    assert enet_metrics["feature_importance_method"] == "coefficients"
+    assert {item["feature"] for item in enet_metrics["feature_importances"]} <= {
+        "x1",
+        "x2",
+        "group",
+    }
+    assert len(enet_metrics["feature_importances"]) >= 1
