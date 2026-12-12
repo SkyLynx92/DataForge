@@ -8,22 +8,32 @@ const WORKFLOW_STAGES = [
   {
     step: "1. Ingest & Validate",
     summary:
-      "Upload CSV/XLSX files into secure dataset storage, preserve immutable originals, and inspect or override inferred schemas.",
+      "Upload CSV or Excel datasets into private, owner-scoped storage with automatic schema detection, type inference, and instant data previews.",
   },
   {
-    step: "2. Profile & EDA",
+    step: "2. Profile & AI-Assisted EDA",
     summary:
-      "Run background jobs to compute missingness, duplicates, IQR outliers, histograms, box plots, correlation matrices, and scatter plots.",
+      "Inspect distributions, correlations, quartiles, and time trends—paired with grounded AI insights generated strictly from computed summaries.",
   },
   {
-    step: "3. Preprocess & Train",
+    step: "3. Clean, Preprocess & Export",
     summary:
-      "Save leak-free automated preprocessing and machine learning pipelines, inspect target leakage risks, and benchmark baseline + ML models.",
+      "Configure deduplication, imputation, outlier handling, and feature selection, then stream human-readable Cleaned CSV exports on demand.",
   },
   {
-    step: "4. Explain & Report",
+    step: "4. Train & Explain Models",
     summary:
-      "Request AI-assisted insights and automated reporting grounded strictly in computed summaries, export CSV/JSON/models, and compile PDF reports.",
+      "Benchmark classification and regression pipelines in Model Lab with held-out metrics, confusion matrices, and Top Feature Importances.",
+  },
+  {
+    step: "5. Interactive Inference Playground",
+    summary:
+      "Test any trained model live with auto-generated inputs, class probability bars, and Top Prediction Drivers showing what pushed each prediction.",
+  },
+  {
+    step: "6. Track, Compare & Report",
+    summary:
+      "Compare runs side by side in the Experiments Hub, inspect saved artifacts, and export structured PDF reports and metrics in CSV or JSON.",
   },
 ];
 
@@ -62,7 +72,8 @@ export default function HomePage() {
               </h2>
               <p className="mt-1 max-w-2xl text-sm text-slate-600 dark:text-[#898989]">
                 New to Zelphi? Download the 40-row synthetic customer churn CSV below, create a
-                project, and follow the guided pipeline from profiling through PDF reporting.
+                project, and follow the guided pipeline from profiling through live Playground
+                inference and PDF reporting.
               </p>
             </div>
             <a
@@ -114,7 +125,7 @@ export default function HomePage() {
             {WORKFLOW_STAGES.map((stage) => (
               <article
                 key={stage.step}
-                className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-[#2A2A2A] dark:bg-[#171717]"
+                className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-[#232323] dark:bg-[#171717]"
               >
                 <h3 className="text-sm font-semibold text-slate-900 dark:text-[#EDEDED]">
                   {stage.step}

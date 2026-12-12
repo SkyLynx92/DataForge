@@ -75,13 +75,17 @@ describe("Zelphi shell", () => {
     );
 
     render(<ApiStatusCard />);
-    expect(screen.getByText(/Checking backend connectivity/i)).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Connection" })).toBeInTheDocument();
+    expect(screen.getByText("Connecting...")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Refreshing..." })).toBeDisabled();
 
     await waitFor(() => {
       expect(screen.getByText("Connected")).toBeInTheDocument();
     });
-    expect(screen.getByText("Zelphi API")).toBeInTheDocument();
-    expect(screen.getByText("0.1.0")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Refresh" })).toBeEnabled();
+    expect(screen.queryByText("Zelphi API")).not.toBeInTheDocument();
+    expect(screen.queryByText("0.1.0")).not.toBeInTheDocument();
+    expect(screen.queryByText("2026-12-03T18:00:00Z")).not.toBeInTheDocument();
   });
 
   it("shows a friendly unavailable message without technical details and retries cleanly", async () => {
@@ -105,7 +109,7 @@ describe("Zelphi shell", () => {
     render(<ApiStatusCard />);
 
     await waitFor(() => {
-      expect(screen.getByText("Unable to connect to Zelphi")).toBeInTheDocument();
+      expect(screen.getByText("Disconnected")).toBeInTheDocument();
     });
     expect(
       screen.getByText(
@@ -119,7 +123,7 @@ describe("Zelphi shell", () => {
     expect(screen.queryByText(/localhost:8000/i)).not.toBeInTheDocument();
     expect(consoleErrorSpy).toHaveBeenCalledTimes(1);
 
-    fireEvent.click(screen.getByRole("button", { name: "Retry connection" }));
+    fireEvent.click(screen.getByRole("button", { name: "Refresh" }));
     await waitFor(() => {
       expect(screen.getByText("Connected")).toBeInTheDocument();
     });
@@ -139,7 +143,7 @@ describe("Zelphi shell", () => {
     render(<ApiStatusCard />);
 
     await waitFor(() => {
-      expect(screen.getByText("Unable to connect to Zelphi")).toBeInTheDocument();
+      expect(screen.getByText("Disconnected")).toBeInTheDocument();
     });
     expect(
       screen.getByText("Zelphi is temporarily unavailable. Please try again shortly."),
@@ -204,9 +208,11 @@ describe("Zelphi shell", () => {
 
     for (const stepTitle of [
       "1. Ingest & Validate",
-      "2. Profile & EDA",
-      "3. Preprocess & Train",
-      "4. Explain & Report",
+      "2. Profile & AI-Assisted EDA",
+      "3. Clean, Preprocess & Export",
+      "4. Train & Explain Models",
+      "5. Interactive Inference Playground",
+      "6. Track, Compare & Report",
     ]) {
       expect(screen.getByRole("heading", { name: stepTitle })).toBeInTheDocument();
     }
@@ -220,11 +226,11 @@ describe("Zelphi shell", () => {
       expect(screen.queryByText(removedLabel)).not.toBeInTheDocument();
     }
 
-    expect(screen.getByText(/secure dataset storage/i)).toBeInTheDocument();
-    expect(
-      screen.getByText(/automated preprocessing and machine learning pipelines/i),
-    ).toBeInTheDocument();
-    expect(screen.getByText(/AI-assisted insights and automated reporting/i)).toBeInTheDocument();
+    expect(screen.getByText(/private, owner-scoped storage/i)).toBeInTheDocument();
+    expect(screen.getByText(/stream human-readable Cleaned CSV exports/i)).toBeInTheDocument();
+    expect(screen.getByText(/Top Feature Importances/i)).toBeInTheDocument();
+    expect(screen.getByText(/Top Prediction Drivers showing what pushed/i)).toBeInTheDocument();
+    expect(screen.getByText(/structured PDF reports and metrics in CSV or JSON/i)).toBeInTheDocument();
     for (const internalTerm of [/Supabase/i, /scikit-learn/i, /ColumnTransformer/i, /Groq/i]) {
       expect(screen.queryByText(internalTerm)).not.toBeInTheDocument();
     }
