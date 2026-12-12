@@ -144,7 +144,7 @@ export function AuthForm() {
 
   if (loading) {
     return (
-      <section className="mx-auto max-w-md rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-600 shadow-sm dark:border-[#2A2A2A] dark:bg-[#171717] dark:text-[#898989]">
+      <section className="mx-auto max-w-md rounded-xl border border-[#E4DFD3] bg-[#FCFBF8] p-6 text-sm text-[#5E5A50] shadow-sm dark:border-[#2A2A2A] dark:bg-[#171717] dark:text-[#898989]">
         Checking session…
       </section>
     );
@@ -152,8 +152,8 @@ export function AuthForm() {
 
   if (user) {
     return (
-      <section className="mx-auto max-w-md rounded-xl border border-slate-200 bg-white p-6 shadow-sm dark:border-[#2A2A2A] dark:bg-[#171717]">
-        <div className="border-b border-slate-200 pb-4 dark:border-[#2A2A2A]">
+      <section className="mx-auto max-w-md rounded-xl border border-[#E4DFD3] bg-[#FCFBF8] p-6 shadow-sm dark:border-[#2A2A2A] dark:bg-[#171717]">
+        <div className="border-b border-[#E4DFD3] pb-4 dark:border-[#2A2A2A]">
           <div className="mb-3 flex items-center gap-2.5">
             <img
               src="/brand/zelphi-logo.png"
@@ -163,19 +163,19 @@ export function AuthForm() {
               className="h-9 w-9 shrink-0 rounded-lg bg-black object-contain"
             />
             <div>
-              <p className="text-sm font-semibold text-slate-900 dark:text-[#EDEDED]">Zelphi</p>
-              <p className="text-xs text-slate-500 dark:text-[#898989]">
+              <p className="text-sm font-semibold text-[#1F1E1B] dark:text-[#EDEDED]">Zelphi</p>
+              <p className="text-xs text-[#5E5A50] dark:text-[#898989]">
                 Beyond Data. Into Intelligence.
               </p>
             </div>
           </div>
-          <h1 className="text-xl font-semibold text-slate-900 dark:text-[#EDEDED]">Account</h1>
-          <p className="mt-1 text-sm text-slate-600 dark:text-[#898989]">
+          <h1 className="text-xl font-semibold text-[#1F1E1B] dark:text-[#EDEDED]">Account</h1>
+          <p className="mt-1 text-sm text-[#5E5A50] dark:text-[#898989]">
             Your Zelphi session is active.
           </p>
         </div>
 
-        <div className="mt-4 rounded-lg border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-950 dark:border-[#3ECF8E]/30 dark:bg-[#006239]/15 dark:text-[#3ECF8E]">
+        <div className="mt-4 rounded-lg border border-emerald-200 bg-[#E6F4EC] p-4 text-sm text-emerald-950 dark:border-[#3ECF8E]/30 dark:bg-[#006239]/15 dark:text-[#3ECF8E]">
           <p className="text-xs text-emerald-800 dark:text-[#3ECF8E]">Signed in as</p>
           <p className="mt-0.5 truncate font-medium">{user.email ?? user.id}</p>
         </div>
@@ -183,7 +183,7 @@ export function AuthForm() {
         <div className="mt-5 flex flex-wrap gap-3">
           <Link
             href="/"
-            className="flex-1 rounded-lg border border-[#3ECF8E]/40 bg-[#006239] px-4 py-2 text-center text-sm font-medium text-white hover:bg-[#007746] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#006239] dark:border-[#3ECF8E]/40 dark:bg-[#006239] dark:text-white dark:hover:bg-[#007746] dark:focus-visible:outline-[#3ECF8E]"
+            className="flex-1 rounded-lg border border-[#3ECF8E]/40 bg-[#006239] px-4 py-2 text-center text-sm font-medium text-white hover:bg-[#004F2E] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#006239] dark:border-[#3ECF8E]/40 dark:bg-[#006239] dark:text-white dark:hover:bg-[#007746] dark:focus-visible:outline-[#3ECF8E]"
           >
             Return to Workspace
           </Link>
@@ -191,7 +191,7 @@ export function AuthForm() {
             type="button"
             disabled={signingOut}
             onClick={() => void handleSignOut()}
-            className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#006239] disabled:cursor-not-allowed disabled:opacity-50 dark:border-[#333333] dark:bg-[#232323] dark:text-[#EDEDED] dark:hover:bg-[#2C2C2C] dark:focus-visible:outline-[#3ECF8E]"
+            className="rounded-lg border border-[#D6D0C2] bg-[#FCFBF8] px-4 py-2 text-sm font-medium text-[#5E5A50] hover:bg-[#F0ECE3] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#006239] disabled:cursor-not-allowed disabled:opacity-50 dark:border-[#333333] dark:bg-[#232323] dark:text-[#EDEDED] dark:hover:bg-[#2C2C2C] dark:focus-visible:outline-[#3ECF8E]"
           >
             {signingOut ? "Signing out…" : "Sign out"}
           </button>
@@ -201,8 +201,8 @@ export function AuthForm() {
   }
 
   return (
-    <section className="mx-auto max-w-md rounded-xl border border-slate-200 bg-white p-6 shadow-sm dark:border-[#2A2A2A] dark:bg-[#171717]">
-      <div className="border-b border-slate-200 pb-4 dark:border-[#2A2A2A]">
+    <section className="mx-auto max-w-md rounded-xl border border-[#E4DFD3] bg-[#FCFBF8] p-6 shadow-sm dark:border-[#2A2A2A] dark:bg-[#171717]">
+      <div className="border-b border-[#E4DFD3] pb-4 dark:border-[#2A2A2A]">
         <div className="mb-3 flex items-center gap-2.5">
           <img
             src="/brand/zelphi-logo.png"
@@ -212,16 +212,16 @@ export function AuthForm() {
             className="h-9 w-9 shrink-0 rounded-lg bg-black object-contain"
           />
           <div>
-            <p className="text-sm font-semibold text-slate-900 dark:text-[#EDEDED]">Zelphi</p>
-            <p className="text-xs text-slate-500 dark:text-[#898989]">
+            <p className="text-sm font-semibold text-[#1F1E1B] dark:text-[#EDEDED]">Zelphi</p>
+            <p className="text-xs text-[#5E5A50] dark:text-[#898989]">
               Beyond Data. Into Intelligence.
             </p>
           </div>
         </div>
-        <h1 className="text-xl font-semibold text-slate-900 dark:text-[#EDEDED]">
+        <h1 className="text-xl font-semibold text-[#1F1E1B] dark:text-[#EDEDED]">
           {mode === "signin" ? "Sign in to Zelphi" : "Create your Zelphi account"}
         </h1>
-        <p className="mt-1 text-sm text-slate-600 dark:text-[#898989]">
+        <p className="mt-1 text-sm text-[#5E5A50] dark:text-[#898989]">
           Access your private projects and analyses.
         </p>
       </div>
@@ -247,7 +247,7 @@ export function AuthForm() {
       ) : null}
 
       <div
-        className="mt-4 flex rounded-lg bg-slate-100 p-1 dark:bg-[#232323]"
+        className="mt-4 flex rounded-lg bg-[#F0ECE3] p-1 dark:bg-[#232323]"
         role="tablist"
         aria-label="Auth mode"
       >
@@ -262,8 +262,8 @@ export function AuthForm() {
           }}
           className={`flex-1 rounded-md px-3 py-1.5 text-sm font-medium ${
             mode === "signin"
-              ? "bg-white text-slate-900 shadow-sm dark:bg-[#232323] dark:text-[#EDEDED]"
-              : "text-slate-600 hover:text-slate-900 dark:text-[#898989] dark:hover:text-white"
+              ? "bg-[#FCFBF8] text-[#1F1E1B] shadow-sm dark:bg-[#232323] dark:text-[#EDEDED]"
+              : "text-[#5E5A50] hover:text-[#1F1E1B] dark:text-[#898989] dark:hover:text-white"
           }`}
         >
           Sign in
@@ -279,8 +279,8 @@ export function AuthForm() {
           }}
           className={`flex-1 rounded-md px-3 py-1.5 text-sm font-medium ${
             mode === "signup"
-              ? "bg-white text-slate-900 shadow-sm dark:bg-[#232323] dark:text-[#EDEDED]"
-              : "text-slate-600 hover:text-slate-900 dark:text-[#898989] dark:hover:text-white"
+              ? "bg-[#FCFBF8] text-[#1F1E1B] shadow-sm dark:bg-[#232323] dark:text-[#EDEDED]"
+              : "text-[#5E5A50] hover:text-[#1F1E1B] dark:text-[#898989] dark:hover:text-white"
           }`}
         >
           Sign up
@@ -292,7 +292,7 @@ export function AuthForm() {
           type="button"
           disabled={submitting || oauthLoading !== null || !configured}
           onClick={() => void handleOAuthSignIn("github")}
-          className="flex w-full items-center justify-center gap-2.5 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-800 hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#006239] disabled:cursor-not-allowed disabled:opacity-50 dark:border-[#333333] dark:bg-[#232323] dark:text-[#EDEDED] dark:hover:bg-[#2C2C2C] dark:focus-visible:outline-[#3ECF8E]"
+          className="flex w-full items-center justify-center gap-2.5 rounded-lg border border-[#D6D0C2] bg-[#FCFBF8] px-4 py-2 text-sm font-medium text-[#1F1E1B] hover:bg-[#F0ECE3] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#006239] disabled:cursor-not-allowed disabled:opacity-50 dark:border-[#333333] dark:bg-[#232323] dark:text-[#EDEDED] dark:hover:bg-[#2C2C2C] dark:focus-visible:outline-[#3ECF8E]"
         >
           <svg
             aria-hidden="true"
@@ -313,11 +313,11 @@ export function AuthForm() {
       </div>
 
       <div className="my-4 flex items-center gap-3">
-        <div className="h-px flex-1 bg-slate-200 dark:bg-[#232323]" />
-        <span className="text-xs font-medium text-slate-500 dark:text-[#898989]">
+        <div className="h-px flex-1 bg-[#E4DFD3] dark:bg-[#232323]" />
+        <span className="text-xs font-medium text-[#5E5A50] dark:text-[#898989]">
           or continue with email
         </span>
-        <div className="h-px flex-1 bg-slate-200 dark:bg-[#232323]" />
+        <div className="h-px flex-1 bg-[#E4DFD3] dark:bg-[#232323]" />
       </div>
 
       <form onSubmit={(e) => void handleSubmit(e)} noValidate className="space-y-4">
@@ -325,7 +325,7 @@ export function AuthForm() {
           <div>
             <label
               htmlFor="auth-display-name"
-              className="block text-sm font-medium text-slate-700 dark:text-[#A1A1A1]"
+              className="block text-sm font-medium text-[#5E5A50] dark:text-[#A1A1A1]"
             >
               Display name (optional)
             </label>
@@ -336,7 +336,7 @@ export function AuthForm() {
               value={displayName}
               onChange={(e) => setDisplayName(e.target.value)}
               placeholder="Ada Lovelace"
-              className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#006239] focus:outline-none focus:ring-1 focus:ring-[#006239] dark:border-[#333333] dark:bg-[#232323] dark:text-[#EDEDED] dark:placeholder:text-[#898989] dark:focus:border-[#3ECF8E] dark:focus:ring-[#3ECF8E]"
+              className="mt-1 w-full rounded-lg border border-[#D6D0C2] bg-[#FCFBF8] px-3 py-2 text-sm text-[#1F1E1B] placeholder:text-[#5E5A50]/70 focus:border-[#006239] focus:outline-none focus:ring-1 focus:ring-[#006239] dark:border-[#333333] dark:bg-[#232323] dark:text-[#EDEDED] dark:placeholder:text-[#898989] dark:focus:border-[#3ECF8E] dark:focus:ring-[#3ECF8E]"
             />
           </div>
         ) : null}
@@ -344,7 +344,7 @@ export function AuthForm() {
         <div>
           <label
             htmlFor="auth-email"
-            className="block text-sm font-medium text-slate-700 dark:text-[#A1A1A1]"
+            className="block text-sm font-medium text-[#5E5A50] dark:text-[#A1A1A1]"
           >
             Email
           </label>
@@ -357,14 +357,14 @@ export function AuthForm() {
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             placeholder="you@example.com"
-            className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#006239] focus:outline-none focus:ring-1 focus:ring-[#006239] dark:border-[#333333] dark:bg-[#232323] dark:text-[#EDEDED] dark:placeholder:text-[#898989] dark:focus:border-[#3ECF8E] dark:focus:ring-[#3ECF8E]"
+            className="mt-1 w-full rounded-lg border border-[#D6D0C2] bg-[#FCFBF8] px-3 py-2 text-sm text-[#1F1E1B] placeholder:text-[#5E5A50]/70 focus:border-[#006239] focus:outline-none focus:ring-1 focus:ring-[#006239] dark:border-[#333333] dark:bg-[#232323] dark:text-[#EDEDED] dark:placeholder:text-[#898989] dark:focus:border-[#3ECF8E] dark:focus:ring-[#3ECF8E]"
           />
         </div>
 
         <div>
           <label
             htmlFor="auth-password"
-            className="block text-sm font-medium text-slate-700 dark:text-[#A1A1A1]"
+            className="block text-sm font-medium text-[#5E5A50] dark:text-[#A1A1A1]"
           >
             Password
           </label>
@@ -376,7 +376,7 @@ export function AuthForm() {
             required
             value={password}
             onChange={(e) => setPassword(e.target.value)}
-            className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#006239] focus:outline-none focus:ring-1 focus:ring-[#006239] dark:border-[#333333] dark:bg-[#232323] dark:text-[#EDEDED] dark:placeholder:text-[#898989] dark:focus:border-[#3ECF8E] dark:focus:ring-[#3ECF8E]"
+            className="mt-1 w-full rounded-lg border border-[#D6D0C2] bg-[#FCFBF8] px-3 py-2 text-sm text-[#1F1E1B] placeholder:text-[#5E5A50]/70 focus:border-[#006239] focus:outline-none focus:ring-1 focus:ring-[#006239] dark:border-[#333333] dark:bg-[#232323] dark:text-[#EDEDED] dark:placeholder:text-[#898989] dark:focus:border-[#3ECF8E] dark:focus:ring-[#3ECF8E]"
           />
         </div>
 
@@ -392,7 +392,7 @@ export function AuthForm() {
         {infoMessage ? (
           <div
             role="status"
-            className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-900 dark:border-[#3ECF8E]/30 dark:bg-[#006239]/15 dark:text-[#3ECF8E]"
+            className="rounded-lg border border-emerald-200 bg-[#E6F4EC] px-3 py-2 text-sm text-emerald-900 dark:border-[#3ECF8E]/30 dark:bg-[#006239]/15 dark:text-[#3ECF8E]"
           >
             <p>{infoMessage}</p>
             {pendingConfirmationEmail ? (
@@ -427,7 +427,7 @@ export function AuthForm() {
         <button
           type="submit"
           disabled={submitting || oauthLoading !== null || !configured}
-          className="w-full rounded-lg border border-[#3ECF8E]/40 bg-[#006239] px-4 py-2 text-sm font-medium text-white hover:bg-[#007746] disabled:cursor-not-allowed disabled:opacity-50 dark:border-[#3ECF8E]/40 dark:bg-[#006239] dark:text-white dark:hover:bg-[#007746]"
+          className="w-full rounded-lg border border-[#3ECF8E]/40 bg-[#006239] px-4 py-2 text-sm font-medium text-white hover:bg-[#004F2E] disabled:cursor-not-allowed disabled:opacity-50 dark:border-[#3ECF8E]/40 dark:bg-[#006239] dark:text-white dark:hover:bg-[#007746]"
         >
           {submitting
             ? mode === "signin"

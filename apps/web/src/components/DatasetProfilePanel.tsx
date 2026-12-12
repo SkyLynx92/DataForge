@@ -110,12 +110,12 @@ export function DatasetProfilePanel({
 
   return (
     <section className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-[#2A2A2A] dark:bg-[#171717]">
+      <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-[#E4DFD3] bg-[#FCFBF8] p-5 shadow-sm dark:border-[#2A2A2A] dark:bg-[#171717]">
         <div>
-          <h2 className="text-base font-semibold text-slate-900 dark:text-[#EDEDED]">
+          <h2 className="text-base font-semibold text-[#1F1E1B] dark:text-[#EDEDED]">
             Data Quality &amp; Profile
           </h2>
-          <p className="mt-1 text-xs text-slate-600 dark:text-[#898989]">
+          <p className="mt-1 text-xs text-[#5E5A50] dark:text-[#898989]">
             Computed deterministically in Python (missingness, duplicates, quantiles, IQR outliers,
             and cardinality).
           </p>
@@ -133,7 +133,7 @@ export function DatasetProfilePanel({
                       setErrorMessage(err instanceof Error ? err.message : "Export failed."),
                     );
                 }}
-                className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-[#333333] dark:bg-[#232323] dark:text-[#EDEDED] dark:hover:bg-[#2C2C2C]"
+                className="rounded-lg border border-[#D6D0C2] bg-[#FCFBF8] px-3 py-2 text-xs font-medium text-[#5E5A50] hover:bg-[#F0ECE3] dark:border-[#333333] dark:bg-[#232323] dark:text-[#EDEDED] dark:hover:bg-[#2C2C2C]"
               >
                 Export Profile CSV
               </button>
@@ -146,7 +146,7 @@ export function DatasetProfilePanel({
                       setErrorMessage(err instanceof Error ? err.message : "Export failed."),
                     );
                 }}
-                className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-[#333333] dark:bg-[#232323] dark:text-[#EDEDED] dark:hover:bg-[#2C2C2C]"
+                className="rounded-lg border border-[#D6D0C2] bg-[#FCFBF8] px-3 py-2 text-xs font-medium text-[#5E5A50] hover:bg-[#F0ECE3] dark:border-[#333333] dark:bg-[#232323] dark:text-[#EDEDED] dark:hover:bg-[#2C2C2C]"
               >
                 Export Profile JSON
               </button>
@@ -156,7 +156,7 @@ export function DatasetProfilePanel({
             type="button"
             disabled={isRunning}
             onClick={() => void handleRunProfile()}
-            className="rounded-lg border border-[#3ECF8E]/40 bg-[#006239] px-4 py-2 text-sm font-medium text-white hover:bg-[#007746] disabled:opacity-50 dark:border-[#3ECF8E]/40 dark:bg-[#006239] dark:text-white dark:hover:bg-[#007746]"
+            className="rounded-lg border border-[#3ECF8E]/40 bg-[#006239] px-4 py-2 text-sm font-medium text-white hover:bg-[#004F2E] disabled:opacity-50 dark:border-[#3ECF8E]/40 dark:bg-[#006239] dark:text-white dark:hover:bg-[#007746]"
           >
             {isRunning ? "Profiling…" : result ? "Rerun profile" : "Run profile"}
           </button>
@@ -166,7 +166,7 @@ export function DatasetProfilePanel({
       {isRunning && activeJob ? (
         <div
           role="status"
-          className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm dark:border-[#3ECF8E]/30 dark:bg-[#006239]/15"
+          className="rounded-xl border border-emerald-200 bg-[#E6F4EC] p-4 text-sm dark:border-[#3ECF8E]/30 dark:bg-[#006239]/15"
         >
           <div className="flex items-center justify-between font-medium text-emerald-950 dark:text-[#3ECF8E]">
             <span>Profiling job ({activeJob.status})</span>
@@ -191,40 +191,40 @@ export function DatasetProfilePanel({
       ) : null}
 
       {loading && !result ? (
-        <div className="rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-600 dark:border-[#2A2A2A] dark:bg-[#171717] dark:text-[#898989]">
+        <div className="rounded-xl border border-[#E4DFD3] bg-[#FCFBF8] p-6 text-sm text-[#5E5A50] dark:border-[#2A2A2A] dark:bg-[#171717] dark:text-[#898989]">
           Loading profiling summary…
         </div>
       ) : !result ? (
-        <div className="rounded-xl border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-600 dark:border-[#333333] dark:bg-[#171717] dark:text-[#898989]">
+        <div className="rounded-xl border border-dashed border-[#D6D0C2] bg-[#FCFBF8] p-8 text-center text-sm text-[#5E5A50] dark:border-[#333333] dark:bg-[#171717] dark:text-[#898989]">
           No profile computed yet. Click <strong>Run profile</strong> above to analyze missing
           values, duplicates, distributions, and quality flags.
         </div>
       ) : (
         <>
           <dl className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-            <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-[#2A2A2A] dark:bg-[#171717]">
-              <dt className="text-xs text-slate-500 dark:text-[#898989]">Duplicate Rows</dt>
-              <dd className="mt-1 text-lg font-semibold text-slate-900 dark:text-[#EDEDED]">
+            <div className="rounded-xl border border-[#E4DFD3] bg-[#FCFBF8] p-4 shadow-sm dark:border-[#2A2A2A] dark:bg-[#171717]">
+              <dt className="text-xs text-[#5E5A50] dark:text-[#898989]">Duplicate Rows</dt>
+              <dd className="mt-1 text-lg font-semibold text-[#1F1E1B] dark:text-[#EDEDED]">
                 {result.profile.summary.duplicate_row_count.toLocaleString()} (
                 {result.profile.summary.duplicate_row_pct}%)
               </dd>
             </div>
-            <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-[#2A2A2A] dark:bg-[#171717]">
-              <dt className="text-xs text-slate-500 dark:text-[#898989]">Missing Cells</dt>
-              <dd className="mt-1 text-lg font-semibold text-slate-900 dark:text-[#EDEDED]">
+            <div className="rounded-xl border border-[#E4DFD3] bg-[#FCFBF8] p-4 shadow-sm dark:border-[#2A2A2A] dark:bg-[#171717]">
+              <dt className="text-xs text-[#5E5A50] dark:text-[#898989]">Missing Cells</dt>
+              <dd className="mt-1 text-lg font-semibold text-[#1F1E1B] dark:text-[#EDEDED]">
                 {result.profile.summary.total_missing_cells.toLocaleString()} (
                 {result.profile.summary.total_missing_pct}%)
               </dd>
             </div>
-            <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-[#2A2A2A] dark:bg-[#171717]">
-              <dt className="text-xs text-slate-500 dark:text-[#898989]">Constant Columns</dt>
-              <dd className="mt-1 text-lg font-semibold text-slate-900 dark:text-[#EDEDED]">
+            <div className="rounded-xl border border-[#E4DFD3] bg-[#FCFBF8] p-4 shadow-sm dark:border-[#2A2A2A] dark:bg-[#171717]">
+              <dt className="text-xs text-[#5E5A50] dark:text-[#898989]">Constant Columns</dt>
+              <dd className="mt-1 text-lg font-semibold text-[#1F1E1B] dark:text-[#EDEDED]">
                 {result.profile.summary.constant_columns.length}
               </dd>
             </div>
-            <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-[#2A2A2A] dark:bg-[#171717]">
-              <dt className="text-xs text-slate-500 dark:text-[#898989]">Potential ID Columns</dt>
-              <dd className="mt-1 text-lg font-semibold text-slate-900 dark:text-[#EDEDED]">
+            <div className="rounded-xl border border-[#E4DFD3] bg-[#FCFBF8] p-4 shadow-sm dark:border-[#2A2A2A] dark:bg-[#171717]">
+              <dt className="text-xs text-[#5E5A50] dark:text-[#898989]">Potential ID Columns</dt>
+              <dd className="mt-1 text-lg font-semibold text-[#1F1E1B] dark:text-[#EDEDED]">
                 {result.profile.summary.potential_id_columns.length}
               </dd>
             </div>
@@ -250,9 +250,9 @@ export function DatasetProfilePanel({
             </div>
           ) : null}
 
-          <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm dark:border-[#2A2A2A] dark:bg-[#171717]">
-            <table className="min-w-full divide-y divide-slate-200 text-left text-xs dark:divide-[#2A2A2A]">
-              <thead className="bg-slate-50 text-slate-700 dark:bg-[#1F1F1F] dark:text-[#A1A1A1]">
+          <div className="overflow-x-auto rounded-xl border border-[#E4DFD3] bg-[#FCFBF8] shadow-sm dark:border-[#2A2A2A] dark:bg-[#171717]">
+            <table className="min-w-full divide-y divide-[#E4DFD3] text-left text-xs dark:divide-[#2A2A2A]">
+              <thead className="bg-[#F0ECE3] text-[#5E5A50] dark:bg-[#1F1F1F] dark:text-[#A1A1A1]">
                 <tr>
                   <th className="px-4 py-3">Column</th>
                   <th className="px-4 py-3">Type</th>
@@ -261,10 +261,10 @@ export function DatasetProfilePanel({
                   <th className="px-4 py-3">Summary Metrics</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-[#2A2A2A]">
+              <tbody className="divide-y divide-[#E4DFD3] dark:divide-[#2A2A2A]">
                 {result.profile.columns.map((col) => (
-                  <tr key={col.name} className="hover:bg-slate-50 dark:hover:bg-[#1F1F1F]">
-                    <td className="px-4 py-3 font-medium text-slate-900 dark:text-[#EDEDED]">
+                  <tr key={col.name} className="hover:bg-[#F0ECE3] dark:hover:bg-[#1F1F1F]">
+                    <td className="px-4 py-3 font-medium text-[#1F1E1B] dark:text-[#EDEDED]">
                       <div>{col.name}</div>
                       {col.is_constant ? (
                         <span className="mt-1 inline-block rounded bg-amber-100 px-1.5 py-0.5 text-[10px] text-amber-900 dark:bg-amber-950/70 dark:text-amber-200">
@@ -272,23 +272,23 @@ export function DatasetProfilePanel({
                         </span>
                       ) : null}
                       {col.is_potential_id ? (
-                        <span className="mt-1 inline-block rounded bg-slate-100 px-1.5 py-0.5 text-[10px] text-slate-700 dark:bg-[#232323] dark:text-[#A1A1A1]">
+                        <span className="mt-1 inline-block rounded bg-[#F0ECE3] px-1.5 py-0.5 text-[10px] text-[#5E5A50] dark:bg-[#232323] dark:text-[#A1A1A1]">
                           potential ID
                         </span>
                       ) : null}
                     </td>
                     <td className="px-4 py-3">
-                      <span className="rounded bg-emerald-50 px-2 py-0.5 font-medium text-emerald-800 dark:bg-[#006239]/15 dark:text-[#3ECF8E]">
+                      <span className="rounded bg-[#E6F4EC] px-2 py-0.5 font-medium text-emerald-800 dark:bg-[#006239]/15 dark:text-[#3ECF8E]">
                         {col.effective_type}
                       </span>
                     </td>
-                    <td className="px-4 py-3 text-slate-700 dark:text-[#A1A1A1]">
+                    <td className="px-4 py-3 text-[#5E5A50] dark:text-[#A1A1A1]">
                       {col.missing_count} ({col.missing_pct}%)
                     </td>
-                    <td className="px-4 py-3 text-slate-700 dark:text-[#A1A1A1]">
+                    <td className="px-4 py-3 text-[#5E5A50] dark:text-[#A1A1A1]">
                       {col.unique_count} ({Math.round(col.cardinality_ratio * 100)}%)
                     </td>
-                    <td className="px-4 py-3 text-slate-700 dark:text-[#A1A1A1]">
+                    <td className="px-4 py-3 text-[#5E5A50] dark:text-[#A1A1A1]">
                       {col.numeric_stats ? (
                         <div className="grid grid-cols-2 gap-x-4 gap-y-0.5 sm:grid-cols-3">
                           <span>Mean: {formatNumber(col.numeric_stats.mean)}</span>
@@ -318,7 +318,7 @@ export function DatasetProfilePanel({
                           {col.categorical_stats.top_values.slice(0, 4).map((item) => (
                             <span
                               key={item.value}
-                              className="rounded bg-slate-100 px-2 py-0.5 text-[11px] dark:bg-[#232323] dark:text-[#EDEDED]"
+                              className="rounded bg-[#F0ECE3] px-2 py-0.5 text-[11px] dark:bg-[#232323] dark:text-[#EDEDED]"
                             >
                               {item.value}: {item.count} ({item.pct}%)
                             </span>

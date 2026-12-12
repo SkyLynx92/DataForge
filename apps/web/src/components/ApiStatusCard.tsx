@@ -65,7 +65,7 @@ export function ApiStatusCard() {
 
   const statusPillClass =
     state === "connected"
-      ? "border-emerald-200 bg-emerald-50 text-[#006239] dark:border-[#3ECF8E]/30 dark:bg-[#006239]/15 dark:text-[#3ECF8E]"
+      ? "border-emerald-200 bg-[#E6F4EC] text-[#006239] dark:border-[#3ECF8E]/30 dark:bg-[#006239]/15 dark:text-[#3ECF8E]"
       : state === "loading"
         ? "border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-800/60 dark:bg-amber-950/40 dark:text-amber-300"
         : "border-rose-200 bg-rose-50 text-rose-700 dark:border-rose-800/70 dark:bg-rose-950/50 dark:text-rose-300";
@@ -87,14 +87,14 @@ export function ApiStatusCard() {
   return (
     <section
       aria-labelledby="api-status-heading"
-      className="rounded-xl border border-slate-200 bg-white px-5 py-3.5 shadow-sm dark:border-[#232323] dark:bg-[#171717]"
+      className="rounded-xl border border-[#E4DFD3] bg-[#FCFBF8] px-5 py-3.5 shadow-sm dark:border-[#232323] dark:bg-[#171717]"
     >
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-3">
             <h2
               id="api-status-heading"
-              className="text-sm font-semibold text-slate-900 dark:text-[#EDEDED]"
+              className="text-sm font-semibold text-[#1F1E1B] dark:text-[#EDEDED]"
             >
               Connection
             </h2>
@@ -121,7 +121,7 @@ export function ApiStatusCard() {
           type="button"
           disabled={state === "loading"}
           onClick={() => void checkHealth()}
-          className="shrink-0 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#006239] disabled:cursor-not-allowed disabled:opacity-60 dark:border-[#333333] dark:bg-[#232323] dark:text-[#EDEDED] dark:hover:bg-[#2C2C2C] dark:focus-visible:outline-[#3ECF8E]"
+          className="shrink-0 rounded-lg border border-[#D6D0C2] bg-[#FCFBF8] px-3 py-1.5 text-xs font-medium text-[#5E5A50] hover:bg-[#F0ECE3] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#006239] disabled:cursor-not-allowed disabled:opacity-60 dark:border-[#333333] dark:bg-[#232323] dark:text-[#EDEDED] dark:hover:bg-[#2C2C2C] dark:focus-visible:outline-[#3ECF8E]"
         >
           {state === "loading" ? "Refreshing..." : "Refresh"}
         </button>

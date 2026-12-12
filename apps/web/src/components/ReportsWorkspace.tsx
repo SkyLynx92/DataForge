@@ -315,7 +315,7 @@ export function ReportsWorkspace({
 
   if (authLoading) {
     return (
-      <div className="rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-600 dark:border-[#2A2A2A] dark:bg-[#171717] dark:text-[#898989]">
+      <div className="rounded-xl border border-[#E4DFD3] bg-[#FCFBF8] p-6 text-sm text-[#5E5A50] dark:border-[#2A2A2A] dark:bg-[#171717] dark:text-[#898989]">
         Checking authentication status…
       </div>
     );
@@ -323,16 +323,16 @@ export function ReportsWorkspace({
 
   if (!user || !accessToken) {
     return (
-      <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm dark:border-[#2A2A2A] dark:bg-[#171717]">
-        <h1 className="text-xl font-semibold text-slate-900 dark:text-[#EDEDED]">
+      <section className="rounded-xl border border-[#E4DFD3] bg-[#FCFBF8] p-6 shadow-sm dark:border-[#2A2A2A] dark:bg-[#171717]">
+        <h1 className="text-xl font-semibold text-[#1F1E1B] dark:text-[#EDEDED]">
           Reports &amp; Exports
         </h1>
-        <p className="mt-2 text-sm text-slate-600 dark:text-[#898989]">
+        <p className="mt-2 text-sm text-[#5E5A50] dark:text-[#898989]">
           Sign in to build deterministic PDF reports and manage exported summaries.
         </p>
         <Link
           href="/auth"
-          className="mt-4 inline-block rounded-lg border border-[#3ECF8E]/40 bg-[#006239] px-4 py-2 text-sm font-medium text-white hover:bg-[#007746] dark:border-[#3ECF8E]/40 dark:bg-[#006239] dark:text-white dark:hover:bg-[#007746]"
+          className="mt-4 inline-block rounded-lg border border-[#3ECF8E]/40 bg-[#006239] px-4 py-2 text-sm font-medium text-white hover:bg-[#004F2E] dark:border-[#3ECF8E]/40 dark:bg-[#006239] dark:text-white dark:hover:bg-[#007746]"
         >
           Go to sign in
         </Link>
@@ -343,11 +343,11 @@ export function ReportsWorkspace({
   return (
     <div className="space-y-6">
       {!initialDatasetId ? (
-        <header className="border-b border-slate-200 pb-5 dark:border-[#2A2A2A]">
-          <h1 className="text-2xl font-semibold tracking-tight text-slate-900 dark:text-[#EDEDED]">
+        <header className="border-b border-[#E4DFD3] pb-5 dark:border-[#2A2A2A]">
+          <h1 className="text-2xl font-semibold tracking-tight text-[#1F1E1B] dark:text-[#EDEDED]">
             Reports &amp; Exports
           </h1>
-          <p className="mt-1 text-sm text-slate-600 dark:text-[#898989]">
+          <p className="mt-1 text-sm text-[#5E5A50] dark:text-[#898989]">
             Compile deterministic profiling, EDA, and experiment results into reproducible PDF
             reports with optional grounded AI-assisted executive summaries.
           </p>
@@ -366,7 +366,7 @@ export function ReportsWorkspace({
       {statusMessage ? (
         <div
           role="status"
-          className="rounded-lg border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-900 dark:border-[#3ECF8E]/30 dark:bg-[#006239]/15 dark:text-[#3ECF8E]"
+          className="rounded-lg border border-emerald-200 bg-[#E6F4EC] p-4 text-sm text-emerald-900 dark:border-[#3ECF8E]/30 dark:bg-[#006239]/15 dark:text-[#3ECF8E]"
         >
           {statusMessage}
         </div>
@@ -374,20 +374,20 @@ export function ReportsWorkspace({
 
       <form
         onSubmit={(e) => void handleGenerateReport(e)}
-        className="space-y-4 rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-[#2A2A2A] dark:bg-[#171717]"
+        className="space-y-4 rounded-xl border border-[#E4DFD3] bg-[#FCFBF8] p-5 shadow-sm dark:border-[#2A2A2A] dark:bg-[#171717]"
       >
-        <h2 className="text-base font-semibold text-slate-900 dark:text-[#EDEDED]">
+        <h2 className="text-base font-semibold text-[#1F1E1B] dark:text-[#EDEDED]">
           Report Builder
         </h2>
 
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {!initialProjectId ? (
-            <label className="block text-xs font-medium text-slate-700 dark:text-[#A1A1A1]">
+            <label className="block text-xs font-medium text-[#5E5A50] dark:text-[#A1A1A1]">
               Project
               <select
                 value={selectedProjectId}
                 onChange={(e) => setSelectedProjectId(e.target.value)}
-                className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 dark:border-[#333333] dark:bg-[#232323] dark:text-[#EDEDED]"
+                className="mt-1 w-full rounded-lg border border-[#D6D0C2] bg-[#FCFBF8] px-3 py-2 text-sm text-[#1F1E1B] dark:border-[#333333] dark:bg-[#232323] dark:text-[#EDEDED]"
               >
                 {projects.length === 0 ? (
                   <option value="">No projects found</option>
@@ -403,12 +403,12 @@ export function ReportsWorkspace({
           ) : null}
 
           {!initialDatasetId ? (
-            <label className="block text-xs font-medium text-slate-700 dark:text-[#A1A1A1]">
+            <label className="block text-xs font-medium text-[#5E5A50] dark:text-[#A1A1A1]">
               Dataset
               <select
                 value={selectedDatasetId}
                 onChange={(e) => setSelectedDatasetId(e.target.value)}
-                className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 dark:border-[#333333] dark:bg-[#232323] dark:text-[#EDEDED]"
+                className="mt-1 w-full rounded-lg border border-[#D6D0C2] bg-[#FCFBF8] px-3 py-2 text-sm text-[#1F1E1B] dark:border-[#333333] dark:bg-[#232323] dark:text-[#EDEDED]"
               >
                 {datasets.length === 0 ? (
                   <option value="">No datasets in project</option>
@@ -423,12 +423,12 @@ export function ReportsWorkspace({
             </label>
           ) : null}
 
-          <label className="block text-xs font-medium text-slate-700 dark:text-[#A1A1A1]">
+          <label className="block text-xs font-medium text-[#5E5A50] dark:text-[#A1A1A1]">
             Experiment (optional)
             <select
               value={selectedExperimentId}
               onChange={(e) => setSelectedExperimentId(e.target.value)}
-              className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 dark:border-[#333333] dark:bg-[#232323] dark:text-[#EDEDED]"
+              className="mt-1 w-full rounded-lg border border-[#D6D0C2] bg-[#FCFBF8] px-3 py-2 text-sm text-[#1F1E1B] dark:border-[#333333] dark:bg-[#232323] dark:text-[#EDEDED]"
             >
               <option value="">None</option>
               {experiments.map((exp) => (
@@ -439,12 +439,12 @@ export function ReportsWorkspace({
             </select>
           </label>
 
-          <label className="block text-xs font-medium text-slate-700 dark:text-[#A1A1A1]">
+          <label className="block text-xs font-medium text-[#5E5A50] dark:text-[#A1A1A1]">
             Report Type
             <select
               value={reportType}
               onChange={(e) => setReportType(e.target.value as ReportType)}
-              className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 dark:border-[#333333] dark:bg-[#232323] dark:text-[#EDEDED]"
+              className="mt-1 w-full rounded-lg border border-[#D6D0C2] bg-[#FCFBF8] px-3 py-2 text-sm text-[#1F1E1B] dark:border-[#333333] dark:bg-[#232323] dark:text-[#EDEDED]"
             >
               <option value="full">Full Analysis &amp; ML Report</option>
               <option value="profile_eda">Profiling &amp; EDA Only</option>
@@ -452,19 +452,19 @@ export function ReportsWorkspace({
             </select>
           </label>
 
-          <label className="block text-xs font-medium text-slate-700 dark:text-[#A1A1A1] sm:col-span-2">
+          <label className="block text-xs font-medium text-[#5E5A50] dark:text-[#A1A1A1] sm:col-span-2">
             Report Title (optional)
             <input
               type="text"
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               placeholder="e.g. Q4 Churn Baseline Evaluation Report"
-              className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 dark:border-[#333333] dark:bg-[#232323] dark:text-[#EDEDED] dark:placeholder:text-[#898989]"
+              className="mt-1 w-full rounded-lg border border-[#D6D0C2] bg-[#FCFBF8] px-3 py-2 text-sm text-[#1F1E1B] placeholder:text-[#5E5A50]/70 dark:border-[#333333] dark:bg-[#232323] dark:text-[#EDEDED] dark:placeholder:text-[#898989]"
             />
           </label>
         </div>
 
-        <div className="flex flex-wrap gap-4 text-xs text-slate-700 dark:text-[#A1A1A1]">
+        <div className="flex flex-wrap gap-4 text-xs text-[#5E5A50] dark:text-[#A1A1A1]">
           <label className="inline-flex items-center gap-2">
             <input
               type="checkbox"
@@ -506,33 +506,33 @@ export function ReportsWorkspace({
         <button
           type="submit"
           disabled={generating || !selectedProjectId || !selectedDatasetId}
-          className="rounded-lg border border-[#3ECF8E]/40 bg-[#006239] px-4 py-2 text-sm font-medium text-white hover:bg-[#007746] disabled:opacity-50 dark:border-[#3ECF8E]/40 dark:bg-[#006239] dark:text-white dark:hover:bg-[#007746]"
+          className="rounded-lg border border-[#3ECF8E]/40 bg-[#006239] px-4 py-2 text-sm font-medium text-white hover:bg-[#004F2E] disabled:opacity-50 dark:border-[#3ECF8E]/40 dark:bg-[#006239] dark:text-white dark:hover:bg-[#007746]"
         >
           {generating ? "Building PDF Report…" : "Generate PDF Report"}
         </button>
       </form>
 
-      <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-[#2A2A2A] dark:bg-[#171717]">
-        <h2 className="text-base font-semibold text-slate-900 dark:text-[#EDEDED]">
+      <section className="rounded-xl border border-[#E4DFD3] bg-[#FCFBF8] p-5 shadow-sm dark:border-[#2A2A2A] dark:bg-[#171717]">
+        <h2 className="text-base font-semibold text-[#1F1E1B] dark:text-[#EDEDED]">
           Generated Reports
         </h2>
 
         {loading ? (
-          <p className="mt-3 text-sm text-slate-600 dark:text-[#898989]">Loading reports…</p>
+          <p className="mt-3 text-sm text-[#5E5A50] dark:text-[#898989]">Loading reports…</p>
         ) : reports.length === 0 ? (
-          <p className="mt-3 text-sm text-slate-500 dark:text-[#898989]">
+          <p className="mt-3 text-sm text-[#5E5A50] dark:text-[#898989]">
             No generated reports yet. Use the Report Builder above to compile a PDF report.
           </p>
         ) : (
-          <ul className="mt-4 divide-y divide-slate-100 dark:divide-[#2A2A2A]">
+          <ul className="mt-4 divide-y divide-[#E4DFD3] dark:divide-[#2A2A2A]">
             {reports.map((report) => (
               <li key={report.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
                 <div>
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-sm font-semibold text-slate-900 dark:text-[#EDEDED]">
+                    <span className="text-sm font-semibold text-[#1F1E1B] dark:text-[#EDEDED]">
                       {report.title}
                     </span>
-                    <span className="rounded bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-700 dark:bg-[#232323] dark:text-[#A1A1A1]">
+                    <span className="rounded bg-[#F0ECE3] px-2 py-0.5 text-[11px] font-medium text-[#5E5A50] dark:bg-[#232323] dark:text-[#A1A1A1]">
                       {report.report_type}
                     </span>
                     {report.include_ai_summary ? (
@@ -549,7 +549,7 @@ export function ReportsWorkspace({
                       </span>
                     ) : null}
                   </div>
-                  <p className="mt-1 text-xs text-slate-500 dark:text-[#898989]">
+                  <p className="mt-1 text-xs text-[#5E5A50] dark:text-[#898989]">
                     Size: {formatBytes(report.file_size_bytes)} · Created:{" "}
                     {new Date(report.created_at).toLocaleString()}
                   </p>
@@ -559,7 +559,7 @@ export function ReportsWorkspace({
                   <button
                     type="button"
                     onClick={() => void handlePreview(report)}
-                    className="rounded-lg border border-[#3ECF8E]/40 bg-[#006239] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#007746] dark:border-[#3ECF8E]/40 dark:bg-[#006239] dark:text-white dark:hover:bg-[#007746]"
+                    className="rounded-lg border border-[#3ECF8E]/40 bg-[#006239] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#004F2E] dark:border-[#3ECF8E]/40 dark:bg-[#006239] dark:text-white dark:hover:bg-[#007746]"
                   >
                     View PDF
                   </button>
@@ -567,14 +567,14 @@ export function ReportsWorkspace({
                     type="button"
                     disabled={downloadingId === report.id}
                     onClick={() => void handleDownload(report)}
-                    className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50 dark:border-[#333333] dark:bg-[#232323] dark:text-[#EDEDED] dark:hover:bg-[#2C2C2C]"
+                    className="rounded-lg border border-[#D6D0C2] bg-[#FCFBF8] px-3 py-1.5 text-xs font-medium text-[#5E5A50] hover:bg-[#F0ECE3] disabled:opacity-50 dark:border-[#333333] dark:bg-[#232323] dark:text-[#EDEDED] dark:hover:bg-[#2C2C2C]"
                   >
                     {downloadingId === report.id ? "Downloading…" : "Download PDF"}
                   </button>
                   <button
                     type="button"
                     onClick={() => requestDelete(report)}
-                    className="rounded-lg border border-rose-200 bg-white px-3 py-1.5 text-xs font-medium text-rose-700 hover:bg-rose-50 dark:border-rose-800/80 dark:bg-[#171717] dark:text-rose-300 dark:hover:bg-rose-950/60"
+                    className="rounded-lg border border-rose-200 bg-[#FCFBF8] px-3 py-1.5 text-xs font-medium text-rose-700 hover:bg-rose-50 dark:border-rose-800/80 dark:bg-[#171717] dark:text-rose-300 dark:hover:bg-rose-950/60"
                   >
                     Delete
                   </button>
@@ -594,18 +594,18 @@ export function ReportsWorkspace({
             role="dialog"
             aria-modal="true"
             aria-labelledby="pdf-preview-title"
-            className="flex h-[85vh] w-full max-w-5xl flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-2xl dark:border-[#2A2A2A] dark:bg-[#171717]"
+            className="flex h-[85vh] w-full max-w-5xl flex-col overflow-hidden rounded-xl border border-[#E4DFD3] bg-[#FCFBF8] shadow-2xl dark:border-[#2A2A2A] dark:bg-[#171717]"
             onClick={(event) => event.stopPropagation()}
           >
-            <header className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-5 py-3.5 dark:border-[#2A2A2A]">
+            <header className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E4DFD3] px-5 py-3.5 dark:border-[#2A2A2A]">
               <div className="min-w-0">
                 <h3
                   id="pdf-preview-title"
-                  className="truncate text-sm font-semibold text-slate-900 dark:text-[#EDEDED]"
+                  className="truncate text-sm font-semibold text-[#1F1E1B] dark:text-[#EDEDED]"
                 >
                   {previewReport.title}
                 </h3>
-                <p className="text-xs text-slate-500 dark:text-[#898989]">
+                <p className="text-xs text-[#5E5A50] dark:text-[#898989]">
                   {previewReport.report_type} · {formatBytes(previewReport.file_size_bytes)}
                 </p>
               </div>
@@ -614,7 +614,7 @@ export function ReportsWorkspace({
                   type="button"
                   disabled={downloadingId === previewReport.id}
                   onClick={() => void handleDownload(previewReport)}
-                  className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50 dark:border-[#333333] dark:bg-[#232323] dark:text-[#EDEDED] dark:hover:bg-[#2C2C2C]"
+                  className="rounded-lg border border-[#D6D0C2] bg-[#FCFBF8] px-3 py-1.5 text-xs font-medium text-[#5E5A50] hover:bg-[#F0ECE3] disabled:opacity-50 dark:border-[#333333] dark:bg-[#232323] dark:text-[#EDEDED] dark:hover:bg-[#2C2C2C]"
                 >
                   {downloadingId === previewReport.id ? "Downloading…" : "Download PDF"}
                 </button>
@@ -622,18 +622,18 @@ export function ReportsWorkspace({
                   type="button"
                   aria-label="Close PDF preview"
                   onClick={closePreview}
-                  className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-[#333333] dark:bg-[#232323] dark:text-[#EDEDED] dark:hover:bg-[#2C2C2C]"
+                  className="rounded-lg border border-[#D6D0C2] bg-[#FCFBF8] px-3 py-1.5 text-xs font-medium text-[#5E5A50] hover:bg-[#F0ECE3] dark:border-[#333333] dark:bg-[#232323] dark:text-[#EDEDED] dark:hover:bg-[#2C2C2C]"
                 >
                   Close
                 </button>
               </div>
             </header>
 
-            <div className="min-h-0 flex-1 overflow-auto bg-slate-100 dark:bg-[#232323]">
+            <div className="min-h-0 flex-1 overflow-auto bg-[#F0ECE3] dark:bg-[#232323]">
               {previewLoading ? (
                 <div
                   role="status"
-                  className="flex h-full items-center justify-center p-6 text-sm text-slate-600 dark:text-[#898989]"
+                  className="flex h-full items-center justify-center p-6 text-sm text-[#5E5A50] dark:text-[#898989]"
                 >
                   Loading PDF preview…
                 </div>
@@ -649,14 +649,14 @@ export function ReportsWorkspace({
                       <button
                         type="button"
                         onClick={() => void handlePreview(previewReport)}
-                        className="rounded-lg border border-[#3ECF8E]/40 bg-[#006239] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#007746] dark:border-[#3ECF8E]/40 dark:bg-[#006239] dark:text-white dark:hover:bg-[#007746]"
+                        className="rounded-lg border border-[#3ECF8E]/40 bg-[#006239] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#004F2E] dark:border-[#3ECF8E]/40 dark:bg-[#006239] dark:text-white dark:hover:bg-[#007746]"
                       >
                         Retry
                       </button>
                       <button
                         type="button"
                         onClick={() => void handleDownload(previewReport)}
-                        className="rounded-lg border border-rose-300 bg-white px-3 py-1.5 text-xs font-medium text-rose-800 hover:bg-rose-100/70 dark:border-rose-700 dark:bg-[#171717] dark:text-rose-200 dark:hover:bg-rose-950"
+                        className="rounded-lg border border-rose-300 bg-[#FCFBF8] px-3 py-1.5 text-xs font-medium text-rose-800 hover:bg-rose-100/70 dark:border-rose-700 dark:bg-[#171717] dark:text-rose-200 dark:hover:bg-rose-950"
                       >
                         Download PDF
                       </button>

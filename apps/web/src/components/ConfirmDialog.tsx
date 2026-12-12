@@ -66,7 +66,7 @@ export function ConfirmDialog({
         aria-labelledby={titleId}
         aria-describedby={descId}
         onClick={(event) => event.stopPropagation()}
-        className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl dark:border-[#2A2A2A] dark:bg-[#171717]"
+        className="w-full max-w-md rounded-2xl border border-[#E4DFD3] bg-[#FCFBF8] p-6 shadow-2xl dark:border-[#2A2A2A] dark:bg-[#171717]"
       >
         <div className="flex items-start gap-3.5">
           {destructive ? (
@@ -90,18 +90,18 @@ export function ConfirmDialog({
           <div className="min-w-0 flex-1">
             <h3
               id={titleId}
-              className="text-base font-semibold text-slate-900 dark:text-[#EDEDED]"
+              className="text-base font-semibold text-[#1F1E1B] dark:text-[#EDEDED]"
             >
               {title}
             </h3>
             <p
               id={descId}
-              className="mt-1.5 text-sm text-slate-700 dark:text-[#A1A1A1]"
+              className="mt-1.5 text-sm text-[#5E5A50] dark:text-[#A1A1A1]"
             >
               {message}
             </p>
             {supportingText ? (
-              <p className="mt-1.5 text-xs text-slate-500 dark:text-[#898989]">
+              <p className="mt-1.5 text-xs text-[#5E5A50] dark:text-[#898989]">
                 {supportingText}
               </p>
             ) : null}
@@ -122,7 +122,7 @@ export function ConfirmDialog({
             type="button"
             disabled={loading}
             onClick={onCancel}
-            className="rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50 dark:border-[#333333] dark:bg-[#232323] dark:text-[#EDEDED] dark:hover:bg-[#2C2C2C]"
+            className="rounded-lg border border-[#D6D0C2] bg-[#FCFBF8] px-3.5 py-2 text-xs font-medium text-[#5E5A50] hover:bg-[#F0ECE3] disabled:opacity-50 dark:border-[#333333] dark:bg-[#232323] dark:text-[#EDEDED] dark:hover:bg-[#2C2C2C]"
           >
             {cancelLabel}
           </button>
@@ -133,7 +133,7 @@ export function ConfirmDialog({
             className={
               destructive
                 ? "rounded-lg bg-rose-600 px-3.5 py-2 text-xs font-medium text-white hover:bg-rose-700 disabled:opacity-50 dark:bg-rose-600 dark:hover:bg-rose-500"
-                : "rounded-lg border border-[#3ECF8E]/40 bg-[#006239] px-3.5 py-2 text-xs font-medium text-white hover:bg-[#007746] disabled:opacity-50 dark:border-[#3ECF8E]/40 dark:bg-[#006239] dark:text-white dark:hover:bg-[#007746]"
+                : "rounded-lg border border-[#3ECF8E]/40 bg-[#006239] px-3.5 py-2 text-xs font-medium text-white hover:bg-[#004F2E] disabled:opacity-50 dark:border-[#3ECF8E]/40 dark:bg-[#006239] dark:text-white dark:hover:bg-[#007746]"
             }
           >
             {loading ? loadingLabel : confirmLabel}

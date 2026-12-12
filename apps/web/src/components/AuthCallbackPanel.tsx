@@ -39,12 +39,12 @@ export function AuthCallbackPanel() {
       parsedParams.errorDescription,
     );
     return (
-      <section className="mx-auto max-w-md rounded-xl border border-slate-200 bg-white p-6 shadow-sm dark:border-[#2A2A2A] dark:bg-[#171717]">
-        <div className="border-b border-slate-200 pb-4 dark:border-[#2A2A2A]">
-          <h1 className="text-xl font-semibold text-slate-900 dark:text-[#EDEDED]">
+      <section className="mx-auto max-w-md rounded-xl border border-[#E4DFD3] bg-[#FCFBF8] p-6 shadow-sm dark:border-[#2A2A2A] dark:bg-[#171717]">
+        <div className="border-b border-[#E4DFD3] pb-4 dark:border-[#2A2A2A]">
+          <h1 className="text-xl font-semibold text-[#1F1E1B] dark:text-[#EDEDED]">
             Sign-in Failed
           </h1>
-          <p className="mt-1 text-sm text-slate-600 dark:text-[#898989]">
+          <p className="mt-1 text-sm text-[#5E5A50] dark:text-[#898989]">
             We could not complete your social sign-in request.
           </p>
         </div>
@@ -59,7 +59,7 @@ export function AuthCallbackPanel() {
         <div className="mt-5">
           <Link
             href="/auth"
-            className="inline-block w-full rounded-lg border border-[#3ECF8E]/40 bg-[#006239] px-4 py-2 text-center text-sm font-medium text-white hover:bg-[#007746] dark:border-[#3ECF8E]/40 dark:bg-[#006239] dark:text-white dark:hover:bg-[#007746]"
+            className="inline-block w-full rounded-lg border border-[#3ECF8E]/40 bg-[#006239] px-4 py-2 text-center text-sm font-medium text-white hover:bg-[#004F2E] dark:border-[#3ECF8E]/40 dark:bg-[#006239] dark:text-white dark:hover:bg-[#007746]"
           >
             Return to Sign in
           </Link>
@@ -70,19 +70,19 @@ export function AuthCallbackPanel() {
 
   if (parsedParams === null || authLoading || user) {
     return (
-      <section className="mx-auto max-w-md rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-600 shadow-sm dark:border-[#2A2A2A] dark:bg-[#171717] dark:text-[#898989]">
+      <section className="mx-auto max-w-md rounded-xl border border-[#E4DFD3] bg-[#FCFBF8] p-6 text-sm text-[#5E5A50] shadow-sm dark:border-[#2A2A2A] dark:bg-[#171717] dark:text-[#898989]">
         Signing you in...
       </section>
     );
   }
 
   return (
-    <section className="mx-auto max-w-md rounded-xl border border-slate-200 bg-white p-6 shadow-sm dark:border-[#2A2A2A] dark:bg-[#171717]">
-      <div className="border-b border-slate-200 pb-4 dark:border-[#2A2A2A]">
-        <h1 className="text-xl font-semibold text-slate-900 dark:text-[#EDEDED]">
+    <section className="mx-auto max-w-md rounded-xl border border-[#E4DFD3] bg-[#FCFBF8] p-6 shadow-sm dark:border-[#2A2A2A] dark:bg-[#171717]">
+      <div className="border-b border-[#E4DFD3] pb-4 dark:border-[#2A2A2A]">
+        <h1 className="text-xl font-semibold text-[#1F1E1B] dark:text-[#EDEDED]">
           Sign-in Incomplete
         </h1>
-        <p className="mt-1 text-sm text-slate-600 dark:text-[#898989]">
+        <p className="mt-1 text-sm text-[#5E5A50] dark:text-[#898989]">
           No active session could be established from this callback.
         </p>
       </div>
@@ -97,7 +97,7 @@ export function AuthCallbackPanel() {
       <div className="mt-5">
         <Link
           href="/auth"
-          className="inline-block w-full rounded-lg border border-[#3ECF8E]/40 bg-[#006239] px-4 py-2 text-center text-sm font-medium text-white hover:bg-[#007746] dark:border-[#3ECF8E]/40 dark:bg-[#006239] dark:text-white dark:hover:bg-[#007746]"
+          className="inline-block w-full rounded-lg border border-[#3ECF8E]/40 bg-[#006239] px-4 py-2 text-center text-sm font-medium text-white hover:bg-[#004F2E] dark:border-[#3ECF8E]/40 dark:bg-[#006239] dark:text-white dark:hover:bg-[#007746]"
         >
           Return to Sign in
         </Link>

@@ -165,7 +165,7 @@ export function PlaygroundWorkspace() {
 
   if (authLoading) {
     return (
-      <div className="rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-600 dark:border-[#2A2A2A] dark:bg-[#171717] dark:text-[#898989]">
+      <div className="rounded-xl border border-[#E4DFD3] bg-[#FCFBF8] p-6 text-sm text-[#5E5A50] dark:border-[#2A2A2A] dark:bg-[#171717] dark:text-[#898989]">
         Checking authentication status…
       </div>
     );
@@ -173,16 +173,16 @@ export function PlaygroundWorkspace() {
 
   if (!user || !accessToken) {
     return (
-      <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm dark:border-[#2A2A2A] dark:bg-[#171717]">
-        <h1 className="text-xl font-semibold text-slate-900 dark:text-[#EDEDED]">
+      <section className="rounded-xl border border-[#E4DFD3] bg-[#FCFBF8] p-6 shadow-sm dark:border-[#2A2A2A] dark:bg-[#171717]">
+        <h1 className="text-xl font-semibold text-[#1F1E1B] dark:text-[#EDEDED]">
           Interactive Inference Playground
         </h1>
-        <p className="mt-2 text-sm text-slate-600 dark:text-[#898989]">
+        <p className="mt-2 text-sm text-[#5E5A50] dark:text-[#898989]">
           Sign in to test your trained Zelphi models interactively with live feature inputs.
         </p>
         <Link
           href="/auth"
-          className="mt-4 inline-block rounded-lg border border-[#3ECF8E]/40 bg-[#006239] px-4 py-2 text-sm font-medium text-white hover:bg-[#007746] dark:border-[#3ECF8E]/40 dark:bg-[#006239] dark:text-white dark:hover:bg-[#007746]"
+          className="mt-4 inline-block rounded-lg border border-[#3ECF8E]/40 bg-[#006239] px-4 py-2 text-sm font-medium text-white hover:bg-[#004F2E] dark:border-[#3ECF8E]/40 dark:bg-[#006239] dark:text-white dark:hover:bg-[#007746]"
         >
           Go to sign in
         </Link>
@@ -192,15 +192,15 @@ export function PlaygroundWorkspace() {
 
   return (
     <div className="space-y-6">
-      <header className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 pb-5 dark:border-[#2A2A2A]">
+      <header className="flex flex-wrap items-center justify-between gap-4 border-b border-[#E4DFD3] pb-5 dark:border-[#2A2A2A]">
         <div>
           <p className="text-xs font-semibold uppercase tracking-wider text-[#006239] dark:text-[#3ECF8E]">
             Live Model Inference
           </p>
-          <h1 className="mt-1 text-2xl font-semibold tracking-tight text-slate-900 dark:text-[#EDEDED]">
+          <h1 className="mt-1 text-2xl font-semibold tracking-tight text-[#1F1E1B] dark:text-[#EDEDED]">
             Interactive Inference Playground
           </h1>
-          <p className="mt-1 text-sm text-slate-600 dark:text-[#898989]">
+          <p className="mt-1 text-sm text-[#5E5A50] dark:text-[#898989]">
             Select any trained model and enter feature values to preview real-time predictions
             through its fitted preprocessing pipeline.
           </p>
@@ -208,7 +208,7 @@ export function PlaygroundWorkspace() {
 
         <Link
           href="/experiments"
-          className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 dark:border-[#333333] dark:bg-[#232323] dark:text-[#EDEDED] dark:hover:bg-[#2C2C2C]"
+          className="rounded-lg border border-[#D6D0C2] bg-[#FCFBF8] px-4 py-2 text-sm font-medium text-[#5E5A50] hover:bg-[#F0ECE3] dark:border-[#333333] dark:bg-[#232323] dark:text-[#EDEDED] dark:hover:bg-[#2C2C2C]"
         >
           Back to Experiments
         </Link>
@@ -224,28 +224,28 @@ export function PlaygroundWorkspace() {
       ) : null}
 
       {loadingList ? (
-        <div className="rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-600 dark:border-[#2A2A2A] dark:bg-[#171717] dark:text-[#898989]">
+        <div className="rounded-xl border border-[#E4DFD3] bg-[#FCFBF8] p-6 text-sm text-[#5E5A50] dark:border-[#2A2A2A] dark:bg-[#171717] dark:text-[#898989]">
           Loading trained models…
         </div>
       ) : experiments.length === 0 ? (
-        <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm dark:border-[#2A2A2A] dark:bg-[#171717]">
-          <h2 className="text-base font-semibold text-slate-900 dark:text-[#EDEDED]">
+        <section className="rounded-xl border border-[#E4DFD3] bg-[#FCFBF8] p-6 shadow-sm dark:border-[#2A2A2A] dark:bg-[#171717]">
+          <h2 className="text-base font-semibold text-[#1F1E1B] dark:text-[#EDEDED]">
             No trained models ready for inference yet
           </h2>
-          <p className="mt-1 text-sm text-slate-600 dark:text-[#898989]">
+          <p className="mt-1 text-sm text-[#5E5A50] dark:text-[#898989]">
             Train a classification or regression model inside any dataset&apos;s Model Lab to test
             live predictions here.
           </p>
           <div className="mt-4 flex flex-wrap gap-3">
             <Link
               href="/projects"
-              className="rounded-lg border border-[#3ECF8E]/40 bg-[#006239] px-4 py-2 text-xs font-medium text-white hover:bg-[#007746] dark:border-[#3ECF8E]/40 dark:bg-[#006239] dark:text-white dark:hover:bg-[#007746]"
+              className="rounded-lg border border-[#3ECF8E]/40 bg-[#006239] px-4 py-2 text-xs font-medium text-white hover:bg-[#004F2E] dark:border-[#3ECF8E]/40 dark:bg-[#006239] dark:text-white dark:hover:bg-[#007746]"
             >
               Open Projects
             </Link>
             <Link
               href="/datasets"
-              className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-[#333333] dark:bg-[#232323] dark:text-[#EDEDED] dark:hover:bg-[#2C2C2C]"
+              className="rounded-lg border border-[#D6D0C2] bg-[#FCFBF8] px-4 py-2 text-xs font-medium text-[#5E5A50] hover:bg-[#F0ECE3] dark:border-[#333333] dark:bg-[#232323] dark:text-[#EDEDED] dark:hover:bg-[#2C2C2C]"
             >
               Browse Datasets
             </Link>
@@ -255,13 +255,13 @@ export function PlaygroundWorkspace() {
         <>
           <section
             aria-label="Model selection"
-            className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-[#2A2A2A] dark:bg-[#171717]"
+            className="rounded-xl border border-[#E4DFD3] bg-[#FCFBF8] p-5 shadow-sm dark:border-[#2A2A2A] dark:bg-[#171717]"
           >
             <div className="grid gap-4 lg:grid-cols-4 lg:items-end">
               <div className="lg:col-span-2">
                 <label
                   htmlFor="playground-model-select"
-                  className="block text-xs font-medium text-slate-700 dark:text-[#A1A1A1]"
+                  className="block text-xs font-medium text-[#5E5A50] dark:text-[#A1A1A1]"
                 >
                   Trained Experiment
                 </label>
@@ -269,7 +269,7 @@ export function PlaygroundWorkspace() {
                   id="playground-model-select"
                   value={selectedExperimentId}
                   onChange={(e) => setSelectedExperimentId(e.target.value)}
-                  className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-[#006239] focus:outline-none dark:border-[#333333] dark:bg-[#232323] dark:text-[#EDEDED] dark:focus:border-[#3ECF8E]"
+                  className="mt-1 w-full rounded-lg border border-[#D6D0C2] bg-[#FCFBF8] px-3 py-2 text-sm text-[#1F1E1B] focus:border-[#006239] focus:outline-none dark:border-[#333333] dark:bg-[#232323] dark:text-[#EDEDED] dark:focus:border-[#3ECF8E]"
                 >
                   {experiments.map((exp) => (
                     <option key={exp.id} value={exp.id}>
@@ -279,11 +279,11 @@ export function PlaygroundWorkspace() {
                 </select>
               </div>
 
-              <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 dark:border-[#2A2A2A] dark:bg-[#232323]">
-                <p className="text-[11px] font-medium uppercase tracking-wide text-slate-500 dark:text-[#898989]">
+              <div className="rounded-lg border border-[#E4DFD3] bg-[#F0ECE3] px-3 py-2 dark:border-[#2A2A2A] dark:bg-[#232323]">
+                <p className="text-[11px] font-medium uppercase tracking-wide text-[#5E5A50] dark:text-[#898989]">
                   Task &amp; Target
                 </p>
-                <p className="mt-0.5 text-sm font-medium text-slate-900 dark:text-[#EDEDED]">
+                <p className="mt-0.5 text-sm font-medium text-[#1F1E1B] dark:text-[#EDEDED]">
                   <span className="capitalize">
                     {schema?.task_type ?? selectedExperiment?.task_type ?? "—"}
                   </span>{" "}
@@ -294,8 +294,8 @@ export function PlaygroundWorkspace() {
                 </p>
               </div>
 
-              <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 dark:border-[#2A2A2A] dark:bg-[#232323]">
-                <p className="text-[11px] font-medium uppercase tracking-wide text-slate-500 dark:text-[#898989]">
+              <div className="rounded-lg border border-[#E4DFD3] bg-[#F0ECE3] px-3 py-2 dark:border-[#2A2A2A] dark:bg-[#232323]">
+                <p className="text-[11px] font-medium uppercase tracking-wide text-[#5E5A50] dark:text-[#898989]">
                   Best Model
                 </p>
                 <p className="mt-0.5 text-sm font-medium text-[#006239] dark:text-[#3ECF8E]">
@@ -310,14 +310,14 @@ export function PlaygroundWorkspace() {
           <div className="grid gap-6 lg:grid-cols-12">
             <section
               aria-label="Feature inputs"
-              className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm dark:border-[#2A2A2A] dark:bg-[#171717] lg:col-span-7"
+              className="rounded-xl border border-[#E4DFD3] bg-[#FCFBF8] p-6 shadow-sm dark:border-[#2A2A2A] dark:bg-[#171717] lg:col-span-7"
             >
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-4 dark:border-[#2A2A2A]">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E4DFD3] pb-4 dark:border-[#2A2A2A]">
                 <div>
-                  <h2 className="text-base font-semibold text-slate-900 dark:text-[#EDEDED]">
+                  <h2 className="text-base font-semibold text-[#1F1E1B] dark:text-[#EDEDED]">
                     Feature Inputs
                   </h2>
-                  <p className="text-xs text-slate-500 dark:text-[#898989]">
+                  <p className="text-xs text-[#5E5A50] dark:text-[#898989]">
                     Pre-filled with training imputer defaults. Leave blank to test missing-value
                     imputation.
                   </p>
@@ -326,7 +326,7 @@ export function PlaygroundWorkspace() {
                   <button
                     type="button"
                     onClick={handleResetDefaults}
-                    className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-[#333333] dark:bg-[#232323] dark:text-[#EDEDED] dark:hover:bg-[#2C2C2C]"
+                    className="rounded-lg border border-[#D6D0C2] bg-[#FCFBF8] px-3 py-1.5 text-xs font-medium text-[#5E5A50] hover:bg-[#F0ECE3] dark:border-[#333333] dark:bg-[#232323] dark:text-[#EDEDED] dark:hover:bg-[#2C2C2C]"
                   >
                     Reset to Defaults
                   </button>
@@ -334,7 +334,7 @@ export function PlaygroundWorkspace() {
               </div>
 
               {loadingSchema ? (
-                <p className="mt-4 text-sm text-slate-600 dark:text-[#898989]">
+                <p className="mt-4 text-sm text-[#5E5A50] dark:text-[#898989]">
                   Loading feature schema…
                 </p>
               ) : schema ? (
@@ -347,10 +347,10 @@ export function PlaygroundWorkspace() {
                         <div key={feat.name}>
                           <label
                             htmlFor={inputId}
-                            className="flex items-center justify-between gap-2 text-xs font-medium text-slate-700 dark:text-[#A1A1A1]"
+                            className="flex items-center justify-between gap-2 text-xs font-medium text-[#5E5A50] dark:text-[#A1A1A1]"
                           >
                             <span className="truncate font-mono">{feat.name}</span>
-                            <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] uppercase text-slate-600 dark:bg-[#232323] dark:text-[#898989]">
+                            <span className="rounded bg-[#F0ECE3] px-1.5 py-0.5 text-[10px] uppercase text-[#5E5A50] dark:bg-[#232323] dark:text-[#898989]">
                               {feat.kind}
                             </span>
                           </label>
@@ -365,7 +365,7 @@ export function PlaygroundWorkspace() {
                                   [feat.name]: e.target.value,
                                 }))
                               }
-                              className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-[#006239] focus:outline-none dark:border-[#333333] dark:bg-[#232323] dark:text-[#EDEDED] dark:focus:border-[#3ECF8E]"
+                              className="mt-1 w-full rounded-lg border border-[#D6D0C2] bg-[#FCFBF8] px-3 py-2 text-sm text-[#1F1E1B] focus:border-[#006239] focus:outline-none dark:border-[#333333] dark:bg-[#232323] dark:text-[#EDEDED] dark:focus:border-[#3ECF8E]"
                             >
                               <option value="">— Missing / Impute —</option>
                               {feat.options.map((opt) => (
@@ -387,7 +387,7 @@ export function PlaygroundWorkspace() {
                                   [feat.name]: e.target.value,
                                 }))
                               }
-                              className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#006239] focus:outline-none dark:border-[#333333] dark:bg-[#232323] dark:text-[#EDEDED] dark:placeholder:text-[#898989] dark:focus:border-[#3ECF8E]"
+                              className="mt-1 w-full rounded-lg border border-[#D6D0C2] bg-[#FCFBF8] px-3 py-2 text-sm text-[#1F1E1B] placeholder:text-[#5E5A50]/70 focus:border-[#006239] focus:outline-none dark:border-[#333333] dark:bg-[#232323] dark:text-[#EDEDED] dark:placeholder:text-[#898989] dark:focus:border-[#3ECF8E]"
                             />
                           )}
                         </div>
@@ -395,18 +395,18 @@ export function PlaygroundWorkspace() {
                     })}
                   </div>
 
-                  <div className="flex justify-end border-t border-slate-100 pt-4 dark:border-[#2A2A2A]">
+                  <div className="flex justify-end border-t border-[#E4DFD3] pt-4 dark:border-[#2A2A2A]">
                     <button
                       type="submit"
                       disabled={predicting || loadingSchema}
-                      className="rounded-lg border border-[#3ECF8E]/40 bg-[#006239] px-5 py-2 text-sm font-medium text-white hover:bg-[#007746] disabled:cursor-not-allowed disabled:opacity-50 dark:border-[#3ECF8E]/40 dark:bg-[#006239] dark:text-white dark:hover:bg-[#007746]"
+                      className="rounded-lg border border-[#3ECF8E]/40 bg-[#006239] px-5 py-2 text-sm font-medium text-white hover:bg-[#004F2E] disabled:cursor-not-allowed disabled:opacity-50 dark:border-[#3ECF8E]/40 dark:bg-[#006239] dark:text-white dark:hover:bg-[#007746]"
                     >
                       {predicting ? "Running Prediction…" : "Run Prediction"}
                     </button>
                   </div>
                 </form>
               ) : (
-                <p className="mt-4 text-sm text-slate-600 dark:text-[#898989]">
+                <p className="mt-4 text-sm text-[#5E5A50] dark:text-[#898989]">
                   Select a trained model to inspect its input schema.
                 </p>
               )}
@@ -414,27 +414,27 @@ export function PlaygroundWorkspace() {
 
             <section
               aria-label="Prediction result"
-              className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm dark:border-[#2A2A2A] dark:bg-[#171717] lg:col-span-5"
+              className="rounded-xl border border-[#E4DFD3] bg-[#FCFBF8] p-6 shadow-sm dark:border-[#2A2A2A] dark:bg-[#171717] lg:col-span-5"
             >
-              <h2 className="border-b border-slate-100 pb-4 text-base font-semibold text-slate-900 dark:border-[#2A2A2A] dark:text-[#EDEDED]">
+              <h2 className="border-b border-[#E4DFD3] pb-4 text-base font-semibold text-[#1F1E1B] dark:border-[#2A2A2A] dark:text-[#EDEDED]">
                 Prediction Result
               </h2>
 
               {!prediction ? (
-                <div className="mt-6 rounded-lg border border-dashed border-slate-200 bg-slate-50 p-6 text-center text-sm text-slate-600 dark:border-[#333333] dark:bg-[#232323]/60 dark:text-[#898989]">
+                <div className="mt-6 rounded-lg border border-dashed border-[#E4DFD3] bg-[#F0ECE3] p-6 text-center text-sm text-[#5E5A50] dark:border-[#333333] dark:bg-[#232323]/60 dark:text-[#898989]">
                   Adjust feature values on the left and click{" "}
-                  <span className="font-medium text-slate-900 dark:text-[#EDEDED]">
+                  <span className="font-medium text-[#1F1E1B] dark:text-[#EDEDED]">
                     Run Prediction
                   </span>{" "}
                   to inspect the model output.
                 </div>
               ) : (
                 <div className="mt-5 space-y-5">
-                  <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 dark:border-[#3ECF8E]/30 dark:bg-[#006239]/15">
+                  <div className="rounded-xl border border-emerald-200 bg-[#E6F4EC] p-4 dark:border-[#3ECF8E]/30 dark:bg-[#006239]/15">
                     <p className="text-xs font-medium uppercase tracking-wide text-[#006239] dark:text-[#3ECF8E]">
                       Predicted {prediction.target_column}
                     </p>
-                    <p className="mt-2 text-2xl font-bold tracking-tight text-slate-900 dark:text-[#EDEDED]">
+                    <p className="mt-2 text-2xl font-bold tracking-tight text-[#1F1E1B] dark:text-[#EDEDED]">
                       {typeof prediction.predicted_value === "number"
                         ? prediction.predicted_value.toLocaleString(undefined, {
                             maximumFractionDigits: 4,
@@ -445,7 +445,7 @@ export function PlaygroundWorkspace() {
 
                   {prediction.probabilities && prediction.probabilities.length > 0 ? (
                     <div className="space-y-3">
-                      <p className="text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-[#A1A1A1]">
+                      <p className="text-xs font-semibold uppercase tracking-wide text-[#5E5A50] dark:text-[#A1A1A1]">
                         Class Probabilities
                       </p>
                       <ul className="space-y-2.5">
@@ -454,14 +454,14 @@ export function PlaygroundWorkspace() {
                           return (
                             <li key={entry.label} className="space-y-1">
                               <div className="flex items-center justify-between text-xs">
-                                <span className="font-medium text-slate-800 dark:text-[#EDEDED]">
+                                <span className="font-medium text-[#1F1E1B] dark:text-[#EDEDED]">
                                   {entry.label}
                                 </span>
-                                <span className="font-mono text-slate-600 dark:text-[#A1A1A1]">
+                                <span className="font-mono text-[#5E5A50] dark:text-[#A1A1A1]">
                                   {pct.toFixed(1)}%
                                 </span>
                               </div>
-                              <div className="h-2 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-[#232323]">
+                              <div className="h-2 w-full overflow-hidden rounded-full bg-[#E4DFD3] dark:bg-[#232323]">
                                 <div
                                   className="h-full rounded-full bg-[#006239] transition-all dark:bg-[#3ECF8E]"
                                   style={{ width: `${pct.toFixed(1)}%` }}
@@ -475,12 +475,12 @@ export function PlaygroundWorkspace() {
                   ) : null}
 
                   {prediction.contributions && prediction.contributions.length > 0 ? (
-                    <div className="space-y-3 border-t border-slate-100 pt-4 dark:border-[#2A2A2A]">
+                    <div className="space-y-3 border-t border-[#E4DFD3] pt-4 dark:border-[#2A2A2A]">
                       <div>
-                        <p className="text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-[#A1A1A1]">
+                        <p className="text-xs font-semibold uppercase tracking-wide text-[#5E5A50] dark:text-[#A1A1A1]">
                           Top Prediction Drivers
                         </p>
-                        <p className="text-[11px] text-slate-500 dark:text-[#898989]">
+                        <p className="text-[11px] text-[#5E5A50] dark:text-[#898989]">
                           Why this prediction? Impact vs. training baseline default.
                         </p>
                       </div>
@@ -512,24 +512,24 @@ export function PlaygroundWorkspace() {
                                 <li key={driver.feature} className="space-y-1">
                                   <div className="flex items-center justify-between gap-2 text-xs">
                                     <div className="min-w-0 truncate">
-                                      <span className="font-mono font-medium text-slate-900 dark:text-[#EDEDED]">
+                                      <span className="font-mono font-medium text-[#1F1E1B] dark:text-[#EDEDED]">
                                         {driver.feature}
                                       </span>
-                                      <span className="ml-1.5 text-[11px] text-slate-500 dark:text-[#898989]">
+                                      <span className="ml-1.5 text-[11px] text-[#5E5A50] dark:text-[#898989]">
                                         {inputVal} vs. {baselineVal}
                                       </span>
                                     </div>
                                     <span
                                       className={`shrink-0 rounded px-1.5 py-0.5 font-mono text-[11px] font-semibold ${
                                         isPositive
-                                          ? "bg-emerald-50 text-[#006239] dark:bg-[#006239]/15 dark:text-[#3ECF8E]"
+                                          ? "bg-[#E6F4EC] text-[#006239] dark:bg-[#006239]/15 dark:text-[#3ECF8E]"
                                           : "bg-rose-50 text-rose-700 dark:bg-rose-950/60 dark:text-rose-400"
                                       }`}
                                     >
                                       {formattedImpact}
                                     </span>
                                   </div>
-                                  <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-[#232323]">
+                                  <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#E4DFD3] dark:bg-[#232323]">
                                     <div
                                       className={`h-full rounded-full transition-all ${
                                         isPositive

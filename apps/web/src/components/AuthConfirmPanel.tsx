@@ -144,7 +144,7 @@ export function AuthConfirmPanel() {
 
   if (status === "initializing" || (authLoading && status === "idle") || waitingForPkceAutoExchange) {
     return (
-      <section className="mx-auto max-w-md rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-600 shadow-sm dark:border-[#2A2A2A] dark:bg-[#171717] dark:text-[#898989]">
+      <section className="mx-auto max-w-md rounded-xl border border-[#E4DFD3] bg-[#FCFBF8] p-6 text-sm text-[#5E5A50] shadow-sm dark:border-[#2A2A2A] dark:bg-[#171717] dark:text-[#898989]">
         {waitingForPkceAutoExchange ? "Confirming your email…" : "Checking email confirmation link…"}
       </section>
     );
@@ -153,8 +153,8 @@ export function AuthConfirmPanel() {
   const sessionReady = hasActiveSession || Boolean(user);
 
   return (
-    <section className="mx-auto max-w-md rounded-xl border border-slate-200 bg-white p-6 shadow-sm dark:border-[#2A2A2A] dark:bg-[#171717]">
-      <div className="border-b border-slate-200 pb-4 dark:border-[#2A2A2A]">
+    <section className="mx-auto max-w-md rounded-xl border border-[#E4DFD3] bg-[#FCFBF8] p-6 shadow-sm dark:border-[#2A2A2A] dark:bg-[#171717]">
+      <div className="border-b border-[#E4DFD3] pb-4 dark:border-[#2A2A2A]">
         <div className="mb-3 flex items-center gap-2.5">
           <img
             src="/brand/zelphi-logo.png"
@@ -164,16 +164,16 @@ export function AuthConfirmPanel() {
             className="h-9 w-9 shrink-0 rounded-lg bg-black object-contain"
           />
           <div>
-            <p className="text-sm font-semibold text-slate-900 dark:text-[#EDEDED]">Zelphi</p>
-            <p className="text-xs text-slate-500 dark:text-[#898989]">
+            <p className="text-sm font-semibold text-[#1F1E1B] dark:text-[#EDEDED]">Zelphi</p>
+            <p className="text-xs text-[#5E5A50] dark:text-[#898989]">
               Beyond Data. Into Intelligence.
             </p>
           </div>
         </div>
-        <h1 className="text-xl font-semibold text-slate-900 dark:text-[#EDEDED]">
+        <h1 className="text-xl font-semibold text-[#1F1E1B] dark:text-[#EDEDED]">
           Email Confirmation
         </h1>
-        <p className="mt-1 text-sm text-slate-600 dark:text-[#898989]">
+        <p className="mt-1 text-sm text-[#5E5A50] dark:text-[#898989]">
           Verify your email address to activate your Zelphi account.
         </p>
       </div>
@@ -189,14 +189,14 @@ export function AuthConfirmPanel() {
 
       {status === "ready" || status === "verifying" ? (
         <div className="mt-5 space-y-4">
-          <p className="text-sm text-slate-700 dark:text-[#A1A1A1]">
+          <p className="text-sm text-[#5E5A50] dark:text-[#A1A1A1]">
             Click below to confirm your email address and sign in to Zelphi.
           </p>
           <button
             type="button"
             disabled={status === "verifying" || !configured}
             onClick={() => void handleConfirmClick()}
-            className="w-full rounded-lg border border-[#3ECF8E]/40 bg-[#006239] px-4 py-2.5 text-sm font-medium text-white hover:bg-[#007746] disabled:cursor-not-allowed disabled:opacity-50 dark:border-[#3ECF8E]/40 dark:bg-[#006239] dark:text-white dark:hover:bg-[#007746]"
+            className="w-full rounded-lg border border-[#3ECF8E]/40 bg-[#006239] px-4 py-2.5 text-sm font-medium text-white hover:bg-[#004F2E] disabled:cursor-not-allowed disabled:opacity-50 dark:border-[#3ECF8E]/40 dark:bg-[#006239] dark:text-white dark:hover:bg-[#007746]"
           >
             {status === "verifying" ? "Confirming email address…" : "Confirm email address"}
           </button>
@@ -207,7 +207,7 @@ export function AuthConfirmPanel() {
         <div className="mt-5 space-y-4">
           <div
             role="status"
-            className="rounded-lg border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-950 dark:border-[#3ECF8E]/30 dark:bg-[#006239]/15 dark:text-[#3ECF8E]"
+            className="rounded-lg border border-emerald-200 bg-[#E6F4EC] p-4 text-sm text-emerald-950 dark:border-[#3ECF8E]/30 dark:bg-[#006239]/15 dark:text-[#3ECF8E]"
           >
             <p className="font-medium">Your email address is confirmed.</p>
             <p className="mt-1 text-xs text-emerald-800 dark:text-[#3ECF8E]">
@@ -219,7 +219,7 @@ export function AuthConfirmPanel() {
           <div className="flex flex-wrap gap-3">
             <Link
               href={sessionReady ? "/projects" : "/auth"}
-              className="flex-1 rounded-lg border border-[#3ECF8E]/40 bg-[#006239] px-4 py-2 text-center text-sm font-medium text-white hover:bg-[#007746] dark:border-[#3ECF8E]/40 dark:bg-[#006239] dark:text-white dark:hover:bg-[#007746]"
+              className="flex-1 rounded-lg border border-[#3ECF8E]/40 bg-[#006239] px-4 py-2 text-center text-sm font-medium text-white hover:bg-[#004F2E] dark:border-[#3ECF8E]/40 dark:bg-[#006239] dark:text-white dark:hover:bg-[#007746]"
             >
               {sessionReady ? "Continue to Projects" : "Sign in to Zelphi"}
             </Link>
@@ -238,7 +238,7 @@ export function AuthConfirmPanel() {
               <p className="mt-1 text-xs">{errorMessage}</p>
             </div>
           ) : (
-            <p className="text-sm text-slate-600 dark:text-[#898989]">
+            <p className="text-sm text-[#5E5A50] dark:text-[#898989]">
               No active confirmation token was found in this URL. If your link expired or was
               already opened, you can request a new confirmation email below.
             </p>
@@ -247,11 +247,11 @@ export function AuthConfirmPanel() {
           <form
             onSubmit={(e) => void handleResend(e)}
             noValidate
-            className="space-y-3 rounded-lg border border-slate-200 bg-slate-50 p-4 dark:border-[#2A2A2A] dark:bg-[#232323]"
+            className="space-y-3 rounded-lg border border-[#E4DFD3] bg-[#F0ECE3] p-4 dark:border-[#2A2A2A] dark:bg-[#232323]"
           >
             <label
               htmlFor="confirm-resend-email"
-              className="block text-xs font-medium text-slate-700 dark:text-[#A1A1A1]"
+              className="block text-xs font-medium text-[#5E5A50] dark:text-[#A1A1A1]"
             >
               Resend confirmation email
             </label>
@@ -263,7 +263,7 @@ export function AuthConfirmPanel() {
               value={resendEmail}
               onChange={(e) => setResendEmail(e.target.value)}
               placeholder="you@example.com"
-              className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#006239] focus:outline-none focus:ring-1 focus:ring-[#006239] dark:border-[#333333] dark:bg-[#232323] dark:text-[#EDEDED] dark:placeholder:text-[#898989] dark:focus:border-[#3ECF8E] dark:focus:ring-[#3ECF8E]"
+              className="w-full rounded-lg border border-[#D6D0C2] bg-[#FCFBF8] px-3 py-2 text-sm text-[#1F1E1B] placeholder:text-[#5E5A50]/70 focus:border-[#006239] focus:outline-none focus:ring-1 focus:ring-[#006239] dark:border-[#333333] dark:bg-[#232323] dark:text-[#EDEDED] dark:placeholder:text-[#898989] dark:focus:border-[#3ECF8E] dark:focus:ring-[#3ECF8E]"
             />
             {resendError ? (
               <p role="alert" className="text-xs text-rose-700 dark:text-rose-300">
@@ -278,7 +278,7 @@ export function AuthConfirmPanel() {
             <button
               type="submit"
               disabled={resending || !configured}
-              className="w-full rounded-lg border border-[#3ECF8E]/40 bg-[#006239] px-4 py-2 text-sm font-medium text-white hover:bg-[#007746] disabled:cursor-not-allowed disabled:opacity-50 dark:border-[#3ECF8E]/40 dark:bg-[#006239] dark:text-white dark:hover:bg-[#007746]"
+              className="w-full rounded-lg border border-[#3ECF8E]/40 bg-[#006239] px-4 py-2 text-sm font-medium text-white hover:bg-[#004F2E] disabled:cursor-not-allowed disabled:opacity-50 dark:border-[#3ECF8E]/40 dark:bg-[#006239] dark:text-white dark:hover:bg-[#007746]"
             >
               {resending ? "Sending confirmation email…" : "Resend confirmation email"}
             </button>

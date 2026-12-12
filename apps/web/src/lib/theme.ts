@@ -127,17 +127,17 @@ export interface ChartThemePalette {
 }
 
 const LIGHT_CHART_THEME: ChartThemePalette = {
-  grid: "#e2e8f0",
-  axis: "#cbd5e1",
-  tick: "#475569",
+  grid: "#E4DFD3",
+  axis: "#D6D0C2",
+  tick: "#5E5A50",
   primarySeries: "#006239",
   secondarySeries: "#ca8a04",
-  tooltipBackground: "#ffffff",
-  tooltipBorder: "#cbd5e1",
-  tooltipText: "#0f172a",
-  tooltipLabel: "#334155",
-  cursorFill: "rgba(16, 185, 129, 0.12)",
-  cursorStroke: "#059669",
+  tooltipBackground: "#FCFBF8",
+  tooltipBorder: "#E4DFD3",
+  tooltipText: "#1F1E1B",
+  tooltipLabel: "#5E5A50",
+  cursorFill: "rgba(0, 98, 57, 0.10)",
+  cursorStroke: "#006239",
 };
 
 const DARK_CHART_THEME: ChartThemePalette = {

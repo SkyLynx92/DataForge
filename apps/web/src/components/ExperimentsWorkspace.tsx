@@ -69,7 +69,7 @@ function statusBadgeClass(status: JobStatus): string {
       return "bg-rose-100 text-rose-900 dark:bg-rose-950/70 dark:text-rose-200";
     case "cancelled":
     default:
-      return "bg-slate-100 text-slate-700 dark:bg-[#232323] dark:text-[#A1A1A1]";
+      return "bg-[#F0ECE3] text-[#5E5A50] dark:bg-[#232323] dark:text-[#A1A1A1]";
   }
 }
 
@@ -290,7 +290,7 @@ export function ExperimentsWorkspace() {
 
   if (authLoading) {
     return (
-      <div className="rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-600 dark:border-[#2A2A2A] dark:bg-[#171717] dark:text-[#898989]">
+      <div className="rounded-xl border border-[#E4DFD3] bg-[#FCFBF8] p-6 text-sm text-[#5E5A50] dark:border-[#2A2A2A] dark:bg-[#171717] dark:text-[#898989]">
         Checking authentication status…
       </div>
     );
@@ -298,17 +298,17 @@ export function ExperimentsWorkspace() {
 
   if (!user || !accessToken) {
     return (
-      <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm dark:border-[#2A2A2A] dark:bg-[#171717]">
-        <h1 className="text-xl font-semibold text-slate-900 dark:text-[#EDEDED]">
+      <section className="rounded-xl border border-[#E4DFD3] bg-[#FCFBF8] p-6 shadow-sm dark:border-[#2A2A2A] dark:bg-[#171717]">
+        <h1 className="text-xl font-semibold text-[#1F1E1B] dark:text-[#EDEDED]">
           Experiments Hub
         </h1>
-        <p className="mt-2 text-sm text-slate-600 dark:text-[#898989]">
+        <p className="mt-2 text-sm text-[#5E5A50] dark:text-[#898989]">
           Sign in to inspect, filter, and compare your Zelphi machine learning experiments across
           projects.
         </p>
         <Link
           href="/auth"
-          className="mt-4 inline-block rounded-lg border border-[#3ECF8E]/40 bg-[#006239] px-4 py-2 text-sm font-medium text-white hover:bg-[#007746] dark:border-[#3ECF8E]/40 dark:bg-[#006239] dark:text-white dark:hover:bg-[#007746]"
+          className="mt-4 inline-block rounded-lg border border-[#3ECF8E]/40 bg-[#006239] px-4 py-2 text-sm font-medium text-white hover:bg-[#004F2E] dark:border-[#3ECF8E]/40 dark:bg-[#006239] dark:text-white dark:hover:bg-[#007746]"
         >
           Go to sign in
         </Link>
@@ -318,12 +318,12 @@ export function ExperimentsWorkspace() {
 
   return (
     <div className="space-y-6">
-      <header className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 pb-5 dark:border-[#2A2A2A]">
+      <header className="flex flex-wrap items-center justify-between gap-4 border-b border-[#E4DFD3] pb-5 dark:border-[#2A2A2A]">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-slate-900 dark:text-[#EDEDED]">
+          <h1 className="text-2xl font-semibold tracking-tight text-[#1F1E1B] dark:text-[#EDEDED]">
             Experiments Hub
           </h1>
-          <p className="mt-1 text-sm text-slate-600 dark:text-[#898989]">
+          <p className="mt-1 text-sm text-[#5E5A50] dark:text-[#898989]">
             Track, filter, compare, and export trained ML experiments across all of your projects.
           </p>
         </div>
@@ -333,13 +333,13 @@ export function ExperimentsWorkspace() {
             type="button"
             disabled={comparing || compareIds.length < 2 || compareIds.length > 10}
             onClick={() => void handleCompareSelected()}
-            className="rounded-lg border border-[#3ECF8E]/40 bg-[#006239] px-4 py-2 text-sm font-medium text-white hover:bg-[#007746] disabled:opacity-50 dark:border-[#3ECF8E]/40 dark:bg-[#006239] dark:text-white dark:hover:bg-[#007746]"
+            className="rounded-lg border border-[#3ECF8E]/40 bg-[#006239] px-4 py-2 text-sm font-medium text-white hover:bg-[#004F2E] disabled:opacity-50 dark:border-[#3ECF8E]/40 dark:bg-[#006239] dark:text-white dark:hover:bg-[#007746]"
           >
             {comparing ? "Comparing…" : `Compare Selected (${compareIds.length})`}
           </button>
           <Link
             href="/datasets"
-            className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 dark:border-[#333333] dark:bg-[#232323] dark:text-[#EDEDED] dark:hover:bg-[#2C2C2C]"
+            className="rounded-lg border border-[#D6D0C2] bg-[#FCFBF8] px-4 py-2 text-sm font-medium text-[#5E5A50] hover:bg-[#F0ECE3] dark:border-[#333333] dark:bg-[#232323] dark:text-[#EDEDED] dark:hover:bg-[#2C2C2C]"
           >
             Open Model Lab
           </Link>
@@ -366,36 +366,36 @@ export function ExperimentsWorkspace() {
       {statusMessage ? (
         <div
           role="status"
-          className="rounded-lg border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-900 dark:border-[#3ECF8E]/30 dark:bg-[#006239]/15 dark:text-[#3ECF8E]"
+          className="rounded-lg border border-emerald-200 bg-[#E6F4EC] p-4 text-sm text-emerald-900 dark:border-[#3ECF8E]/30 dark:bg-[#006239]/15 dark:text-[#3ECF8E]"
         >
           {statusMessage}
         </div>
       ) : null}
 
       <section aria-label="Experiment summary" className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-[#2A2A2A] dark:bg-[#171717]">
-          <p className="text-xs font-medium text-slate-500 dark:text-[#898989]">
+        <div className="rounded-xl border border-[#E4DFD3] bg-[#FCFBF8] p-4 shadow-sm dark:border-[#2A2A2A] dark:bg-[#171717]">
+          <p className="text-xs font-medium text-[#5E5A50] dark:text-[#898989]">
             Total Experiments
           </p>
-          <p className="mt-1 text-2xl font-semibold text-slate-900 dark:text-[#EDEDED]">
+          <p className="mt-1 text-2xl font-semibold text-[#1F1E1B] dark:text-[#EDEDED]">
             {summary.total}
           </p>
         </div>
-        <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-[#2A2A2A] dark:bg-[#171717]">
-          <p className="text-xs font-medium text-slate-500 dark:text-[#898989]">Succeeded</p>
+        <div className="rounded-xl border border-[#E4DFD3] bg-[#FCFBF8] p-4 shadow-sm dark:border-[#2A2A2A] dark:bg-[#171717]">
+          <p className="text-xs font-medium text-[#5E5A50] dark:text-[#898989]">Succeeded</p>
           <p className="mt-1 text-2xl font-semibold text-[#006239] dark:text-[#3ECF8E]">
             {summary.succeeded}
           </p>
         </div>
-        <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-[#2A2A2A] dark:bg-[#171717]">
-          <p className="text-xs font-medium text-slate-500 dark:text-[#898989]">Classification</p>
-          <p className="mt-1 text-2xl font-semibold text-slate-900 dark:text-[#EDEDED]">
+        <div className="rounded-xl border border-[#E4DFD3] bg-[#FCFBF8] p-4 shadow-sm dark:border-[#2A2A2A] dark:bg-[#171717]">
+          <p className="text-xs font-medium text-[#5E5A50] dark:text-[#898989]">Classification</p>
+          <p className="mt-1 text-2xl font-semibold text-[#1F1E1B] dark:text-[#EDEDED]">
             {summary.classification}
           </p>
         </div>
-        <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-[#2A2A2A] dark:bg-[#171717]">
-          <p className="text-xs font-medium text-slate-500 dark:text-[#898989]">Regression</p>
-          <p className="mt-1 text-2xl font-semibold text-slate-900 dark:text-[#EDEDED]">
+        <div className="rounded-xl border border-[#E4DFD3] bg-[#FCFBF8] p-4 shadow-sm dark:border-[#2A2A2A] dark:bg-[#171717]">
+          <p className="text-xs font-medium text-[#5E5A50] dark:text-[#898989]">Regression</p>
+          <p className="mt-1 text-2xl font-semibold text-[#1F1E1B] dark:text-[#EDEDED]">
             {summary.regression}
           </p>
         </div>
@@ -403,13 +403,13 @@ export function ExperimentsWorkspace() {
 
       <section
         aria-label="Filter experiments"
-        className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-[#2A2A2A] dark:bg-[#171717]"
+        className="rounded-xl border border-[#E4DFD3] bg-[#FCFBF8] p-4 shadow-sm dark:border-[#2A2A2A] dark:bg-[#171717]"
       >
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
           <div>
             <label
               htmlFor="exp-project-filter"
-              className="block text-xs font-medium text-slate-700 dark:text-[#A1A1A1]"
+              className="block text-xs font-medium text-[#5E5A50] dark:text-[#A1A1A1]"
             >
               Project
             </label>
@@ -417,7 +417,7 @@ export function ExperimentsWorkspace() {
               id="exp-project-filter"
               value={projectFilter}
               onChange={(e) => setProjectFilter(e.target.value)}
-              className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-[#006239] focus:outline-none dark:border-[#333333] dark:bg-[#232323] dark:text-[#EDEDED]"
+              className="mt-1 w-full rounded-lg border border-[#D6D0C2] bg-[#FCFBF8] px-3 py-2 text-sm text-[#1F1E1B] focus:border-[#006239] focus:outline-none dark:border-[#333333] dark:bg-[#232323] dark:text-[#EDEDED]"
             >
               <option value="">All projects</option>
               {projects.map((proj) => (
@@ -431,7 +431,7 @@ export function ExperimentsWorkspace() {
           <div>
             <label
               htmlFor="exp-task-filter"
-              className="block text-xs font-medium text-slate-700 dark:text-[#A1A1A1]"
+              className="block text-xs font-medium text-[#5E5A50] dark:text-[#A1A1A1]"
             >
               Task type
             </label>
@@ -439,7 +439,7 @@ export function ExperimentsWorkspace() {
               id="exp-task-filter"
               value={taskTypeFilter}
               onChange={(e) => setTaskTypeFilter(e.target.value as "" | TaskType)}
-              className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-[#006239] focus:outline-none dark:border-[#333333] dark:bg-[#232323] dark:text-[#EDEDED]"
+              className="mt-1 w-full rounded-lg border border-[#D6D0C2] bg-[#FCFBF8] px-3 py-2 text-sm text-[#1F1E1B] focus:border-[#006239] focus:outline-none dark:border-[#333333] dark:bg-[#232323] dark:text-[#EDEDED]"
             >
               <option value="">All tasks</option>
               <option value="classification">Classification</option>
@@ -450,7 +450,7 @@ export function ExperimentsWorkspace() {
           <div>
             <label
               htmlFor="exp-status-filter"
-              className="block text-xs font-medium text-slate-700 dark:text-[#A1A1A1]"
+              className="block text-xs font-medium text-[#5E5A50] dark:text-[#A1A1A1]"
             >
               Status
             </label>
@@ -458,7 +458,7 @@ export function ExperimentsWorkspace() {
               id="exp-status-filter"
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value as "" | JobStatus)}
-              className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-[#006239] focus:outline-none dark:border-[#333333] dark:bg-[#232323] dark:text-[#EDEDED]"
+              className="mt-1 w-full rounded-lg border border-[#D6D0C2] bg-[#FCFBF8] px-3 py-2 text-sm text-[#1F1E1B] focus:border-[#006239] focus:outline-none dark:border-[#333333] dark:bg-[#232323] dark:text-[#EDEDED]"
             >
               <option value="">All statuses</option>
               <option value="succeeded">Succeeded</option>
@@ -471,7 +471,7 @@ export function ExperimentsWorkspace() {
           <div>
             <label
               htmlFor="exp-search-input"
-              className="block text-xs font-medium text-slate-700 dark:text-[#A1A1A1]"
+              className="block text-xs font-medium text-[#5E5A50] dark:text-[#A1A1A1]"
             >
               Search
             </label>
@@ -481,14 +481,14 @@ export function ExperimentsWorkspace() {
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Name, target, or model…"
-              className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#006239] focus:outline-none dark:border-[#333333] dark:bg-[#232323] dark:text-[#EDEDED] dark:placeholder:text-[#898989]"
+              className="mt-1 w-full rounded-lg border border-[#D6D0C2] bg-[#FCFBF8] px-3 py-2 text-sm text-[#1F1E1B] placeholder:text-[#5E5A50]/70 focus:border-[#006239] focus:outline-none dark:border-[#333333] dark:bg-[#232323] dark:text-[#EDEDED] dark:placeholder:text-[#898989]"
             />
           </div>
 
           <div>
             <label
               htmlFor="exp-sort-select"
-              className="block text-xs font-medium text-slate-700 dark:text-[#A1A1A1]"
+              className="block text-xs font-medium text-[#5E5A50] dark:text-[#A1A1A1]"
             >
               Sort by
             </label>
@@ -496,7 +496,7 @@ export function ExperimentsWorkspace() {
               id="exp-sort-select"
               value={sortBy}
               onChange={(e) => setSortBy(e.target.value as SortBy)}
-              className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-[#006239] focus:outline-none dark:border-[#333333] dark:bg-[#232323] dark:text-[#EDEDED]"
+              className="mt-1 w-full rounded-lg border border-[#D6D0C2] bg-[#FCFBF8] px-3 py-2 text-sm text-[#1F1E1B] focus:border-[#006239] focus:outline-none dark:border-[#333333] dark:bg-[#232323] dark:text-[#EDEDED]"
             >
               <option value="newest">Newest first</option>
               <option value="metric">Primary metric</option>
@@ -508,29 +508,29 @@ export function ExperimentsWorkspace() {
       {comparison ? (
         <section
           aria-label="Experiment comparison"
-          className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-[#2A2A2A] dark:bg-[#171717]"
+          className="rounded-xl border border-[#E4DFD3] bg-[#FCFBF8] p-5 shadow-sm dark:border-[#2A2A2A] dark:bg-[#171717]"
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h2 className="text-base font-semibold text-slate-900 dark:text-[#EDEDED]">
+              <h2 className="text-base font-semibold text-[#1F1E1B] dark:text-[#EDEDED]">
                 Cross-Project Comparison
               </h2>
-              <p className="text-xs text-slate-500 dark:text-[#898989]">
+              <p className="text-xs text-[#5E5A50] dark:text-[#898989]">
                 Task: {comparison.task_type} · Primary metric: {comparison.primary_metric}
               </p>
             </div>
             <button
               type="button"
               onClick={() => setComparison(null)}
-              className="rounded-md border border-slate-300 bg-white px-3 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-[#333333] dark:bg-[#232323] dark:text-[#EDEDED] dark:hover:bg-[#2C2C2C]"
+              className="rounded-md border border-[#D6D0C2] bg-[#FCFBF8] px-3 py-1 text-xs font-medium text-[#5E5A50] hover:bg-[#F0ECE3] dark:border-[#333333] dark:bg-[#232323] dark:text-[#EDEDED] dark:hover:bg-[#2C2C2C]"
             >
               Clear comparison
             </button>
           </div>
 
-          <div className="mt-3 overflow-x-auto rounded-lg border border-slate-200 dark:border-[#2A2A2A]">
-            <table className="min-w-full divide-y divide-slate-200 text-left text-xs dark:divide-[#2A2A2A]">
-              <thead className="bg-slate-50 text-slate-700 dark:bg-[#1F1F1F] dark:text-[#A1A1A1]">
+          <div className="mt-3 overflow-x-auto rounded-lg border border-[#E4DFD3] dark:border-[#2A2A2A]">
+            <table className="min-w-full divide-y divide-[#E4DFD3] text-left text-xs dark:divide-[#2A2A2A]">
+              <thead className="bg-[#F0ECE3] text-[#5E5A50] dark:bg-[#1F1F1F] dark:text-[#A1A1A1]">
                 <tr>
                   <th className="px-3 py-2">Experiment</th>
                   <th className="px-3 py-2">Target</th>
@@ -543,15 +543,15 @@ export function ExperimentsWorkspace() {
                   </th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100 text-slate-700 dark:divide-[#2A2A2A] dark:text-[#A1A1A1]">
+              <tbody className="divide-y divide-[#E4DFD3] text-[#5E5A50] dark:divide-[#2A2A2A] dark:text-[#A1A1A1]">
                 {comparison.items.map((item) => (
                   <tr key={item.experiment_id}>
-                    <td className="px-3 py-2 font-medium text-slate-900 dark:text-[#EDEDED]">
+                    <td className="px-3 py-2 font-medium text-[#1F1E1B] dark:text-[#EDEDED]">
                       {item.name}
                     </td>
                     <td className="px-3 py-2">{item.target_column}</td>
                     <td className="px-3 py-2">{formatModelName(item.best_model_name)}</td>
-                    <td className="px-3 py-2 font-semibold text-slate-900 dark:text-[#EDEDED]">
+                    <td className="px-3 py-2 font-semibold text-[#1F1E1B] dark:text-[#EDEDED]">
                       {comparison.task_type === "classification"
                         ? formatMetric(item.best_metrics.f1_weighted)
                         : formatMetric(item.best_metrics.rmse)}
@@ -571,12 +571,12 @@ export function ExperimentsWorkspace() {
 
       <section
         aria-label="Experiments list"
-        className="rounded-xl border border-slate-200 bg-white shadow-sm dark:border-[#2A2A2A] dark:bg-[#171717]"
+        className="rounded-xl border border-[#E4DFD3] bg-[#FCFBF8] shadow-sm dark:border-[#2A2A2A] dark:bg-[#171717]"
       >
         {loading ? (
-          <p className="p-6 text-sm text-slate-600 dark:text-[#898989]">Loading experiments…</p>
+          <p className="p-6 text-sm text-[#5E5A50] dark:text-[#898989]">Loading experiments…</p>
         ) : visibleExperiments.length === 0 ? (
-          <div className="p-6 text-sm text-slate-600 dark:text-[#898989]">
+          <div className="p-6 text-sm text-[#5E5A50] dark:text-[#898989]">
             <p>
               {experiments.length === 0
                 ? "No experiments match these filters yet. Train a baseline model from any dataset's Model Lab."
@@ -585,8 +585,8 @@ export function ExperimentsWorkspace() {
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="min-w-full divide-y divide-slate-200 text-left text-sm dark:divide-[#2A2A2A]">
-              <thead className="bg-slate-50 text-xs font-medium uppercase tracking-wide text-slate-600 dark:bg-[#1F1F1F] dark:text-[#A1A1A1]">
+            <table className="min-w-full divide-y divide-[#E4DFD3] text-left text-sm dark:divide-[#2A2A2A]">
+              <thead className="bg-[#F0ECE3] text-xs font-medium uppercase tracking-wide text-[#5E5A50] dark:bg-[#1F1F1F] dark:text-[#A1A1A1]">
                 <tr>
                   <th className="px-3 py-2.5">Select</th>
                   <th className="px-3 py-2.5">Experiment</th>
@@ -598,7 +598,7 @@ export function ExperimentsWorkspace() {
                   <th className="px-3 py-2.5 text-right">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100 text-slate-700 dark:divide-[#2A2A2A] dark:text-[#A1A1A1]">
+              <tbody className="divide-y divide-[#E4DFD3] text-[#5E5A50] dark:divide-[#2A2A2A] dark:text-[#A1A1A1]">
                 {visibleExperiments.map((exp) => {
                   const projectName =
                     projectNamesById.get(exp.project_id) ?? `${exp.project_id.slice(0, 8)}…`;
@@ -622,14 +622,14 @@ export function ExperimentsWorkspace() {
                           aria-label={`Compare ${exp.name}`}
                           checked={compareIds.includes(exp.id)}
                           onChange={() => toggleCompareId(exp.id)}
-                          className="h-4 w-4 rounded border-slate-300 accent-[#006239] disabled:cursor-not-allowed disabled:opacity-40 dark:border-[#333333] dark:bg-[#171717] dark:accent-[#3ECF8E]"
+                          className="h-4 w-4 rounded border-[#D6D0C2] accent-[#006239] disabled:cursor-not-allowed disabled:opacity-40 dark:border-[#333333] dark:bg-[#171717] dark:accent-[#3ECF8E]"
                         />
                       </td>
                       <td className="px-3 py-2.5">
-                        <div className="font-medium text-slate-900 dark:text-[#EDEDED]">
+                        <div className="font-medium text-[#1F1E1B] dark:text-[#EDEDED]">
                           {exp.name}
                         </div>
-                        <div className="mt-0.5 text-xs text-slate-500 dark:text-[#898989]">
+                        <div className="mt-0.5 text-xs text-[#5E5A50] dark:text-[#898989]">
                           <Link
                             href={`/projects/${exp.project_id}`}
                             className="font-medium text-[#006239] hover:underline dark:text-[#3ECF8E]"
@@ -640,7 +640,7 @@ export function ExperimentsWorkspace() {
                       </td>
                       <td className="px-3 py-2.5 text-xs">
                         <span className="capitalize">{exp.task_type}</span> ·{" "}
-                        <span className="font-mono text-slate-900 dark:text-[#EDEDED]">
+                        <span className="font-mono text-[#1F1E1B] dark:text-[#EDEDED]">
                           {exp.target_column}
                         </span>
                       </td>
@@ -648,8 +648,8 @@ export function ExperimentsWorkspace() {
                         {formatModelName(exp.best_model_name)}
                       </td>
                       <td className="px-3 py-2.5 text-xs">
-                        <span className="text-slate-500 dark:text-[#898989]">{metric.label}: </span>
-                        <span className="font-semibold text-slate-900 dark:text-[#EDEDED]">
+                        <span className="text-[#5E5A50] dark:text-[#898989]">{metric.label}: </span>
+                        <span className="font-semibold text-[#1F1E1B] dark:text-[#EDEDED]">
                           {formatMetric(metric.value)}
                         </span>
                       </td>
@@ -660,7 +660,7 @@ export function ExperimentsWorkspace() {
                           {exp.status}
                         </span>
                       </td>
-                      <td className="whitespace-nowrap px-3 py-2.5 text-xs text-slate-500 dark:text-[#898989]">
+                      <td className="whitespace-nowrap px-3 py-2.5 text-xs text-[#5E5A50] dark:text-[#898989]">
                         {createdDate}
                       </td>
                       <td className="whitespace-nowrap px-3 py-2.5 text-right">
@@ -669,7 +669,7 @@ export function ExperimentsWorkspace() {
                             <Link
                               href={`/playground?experimentId=${exp.id}`}
                               title="Open Interactive Inference Playground"
-                              className="rounded-md border border-[#3ECF8E]/40 bg-emerald-50 px-2 py-1 text-xs font-medium text-[#006239] hover:bg-emerald-100 dark:bg-[#006239]/15 dark:text-[#3ECF8E] dark:hover:bg-[#006239]/25"
+                              className="rounded-md border border-[#3ECF8E]/40 bg-[#E6F4EC] px-2 py-1 text-xs font-medium text-[#006239] hover:bg-[#D5ECDF] dark:bg-[#006239]/15 dark:text-[#3ECF8E] dark:hover:bg-[#006239]/25"
                             >
                               Predict
                             </Link>
@@ -677,14 +677,14 @@ export function ExperimentsWorkspace() {
                             <span
                               aria-disabled="true"
                               title="Only succeeded experiments can run predictions"
-                              className="cursor-not-allowed rounded-md border border-slate-200 bg-white px-2 py-1 text-xs font-medium text-slate-400 opacity-50 dark:border-[#333333] dark:bg-[#232323] dark:text-[#898989]"
+                              className="cursor-not-allowed rounded-md border border-[#E4DFD3] bg-[#FCFBF8] px-2 py-1 text-xs font-medium text-[#5E5A50] opacity-50 dark:border-[#333333] dark:bg-[#232323] dark:text-[#898989]"
                             >
                               Predict
                             </span>
                           )}
                           <Link
                             href={`/datasets/${exp.dataset_id}`}
-                            className="rounded-md border border-slate-300 bg-white px-2 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-[#333333] dark:bg-[#232323] dark:text-[#EDEDED] dark:hover:bg-[#2C2C2C]"
+                            className="rounded-md border border-[#D6D0C2] bg-[#FCFBF8] px-2 py-1 text-xs font-medium text-[#5E5A50] hover:bg-[#F0ECE3] dark:border-[#333333] dark:bg-[#232323] dark:text-[#EDEDED] dark:hover:bg-[#2C2C2C]"
                           >
                             Model Lab
                           </Link>
@@ -698,7 +698,7 @@ export function ExperimentsWorkspace() {
                             }
                             aria-label={`Export CSV metrics for ${exp.name}`}
                             onClick={() => void handleExportMetrics(exp, "csv")}
-                            className="rounded-md border border-slate-300 bg-white px-2 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40 dark:border-[#333333] dark:bg-[#232323] dark:text-[#EDEDED] dark:hover:bg-[#2C2C2C]"
+                            className="rounded-md border border-[#D6D0C2] bg-[#FCFBF8] px-2 py-1 text-xs font-medium text-[#5E5A50] hover:bg-[#F0ECE3] disabled:cursor-not-allowed disabled:opacity-40 dark:border-[#333333] dark:bg-[#232323] dark:text-[#EDEDED] dark:hover:bg-[#2C2C2C]"
                           >
                             CSV
                           </button>
@@ -712,7 +712,7 @@ export function ExperimentsWorkspace() {
                             }
                             aria-label={`Export JSON metrics for ${exp.name}`}
                             onClick={() => void handleExportMetrics(exp, "json")}
-                            className="rounded-md border border-slate-300 bg-white px-2 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40 dark:border-[#333333] dark:bg-[#232323] dark:text-[#EDEDED] dark:hover:bg-[#2C2C2C]"
+                            className="rounded-md border border-[#D6D0C2] bg-[#FCFBF8] px-2 py-1 text-xs font-medium text-[#5E5A50] hover:bg-[#F0ECE3] disabled:cursor-not-allowed disabled:opacity-40 dark:border-[#333333] dark:bg-[#232323] dark:text-[#EDEDED] dark:hover:bg-[#2C2C2C]"
                           >
                             JSON
                           </button>
@@ -723,7 +723,7 @@ export function ExperimentsWorkspace() {
                               setDeleteError(null);
                               setExperimentToDelete(exp);
                             }}
-                            className="rounded-md border border-rose-200 bg-white px-2 py-1 text-xs font-medium text-rose-700 hover:bg-rose-50 dark:border-rose-800/80 dark:bg-[#171717] dark:text-rose-300 dark:hover:bg-rose-950/60"
+                            className="rounded-md border border-rose-200 bg-[#FCFBF8] px-2 py-1 text-xs font-medium text-rose-700 hover:bg-rose-50 dark:border-rose-800/80 dark:bg-[#171717] dark:text-rose-300 dark:hover:bg-rose-950/60"
                           >
                             Delete
                           </button>

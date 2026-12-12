@@ -99,7 +99,7 @@ export function ThemeSegmentedControl({
         role="radiogroup"
         aria-label={labelledBy ? undefined : "Theme preference"}
         aria-labelledby={labelledBy}
-        className="inline-grid w-full max-w-md grid-cols-3 gap-1 rounded-xl border border-slate-200 bg-slate-100 p-1 dark:border-[#2A2A2A] dark:bg-[#232323]"
+        className="inline-grid w-full max-w-md grid-cols-3 gap-1 rounded-xl border border-[#E4DFD3] bg-[#F0ECE3] p-1 dark:border-[#2A2A2A] dark:bg-[#232323]"
       >
         {THEME_OPTIONS.map((option, index) => {
           const isSelected = theme === option.value;
@@ -118,7 +118,7 @@ export function ThemeSegmentedControl({
               className={`flex items-center justify-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#006239] dark:focus-visible:outline-[#3ECF8E] ${
                 isSelected
                   ? "border border-[#3ECF8E]/40 bg-[#006239] text-white shadow-sm"
-                  : "border border-transparent text-slate-600 hover:text-slate-900 dark:text-[#898989] dark:hover:text-white"
+                  : "border border-transparent text-[#5E5A50] hover:text-[#1F1E1B] dark:text-[#898989] dark:hover:text-white"
               }`}
             >
               <ThemeIcon option={option.value} />
@@ -128,10 +128,10 @@ export function ThemeSegmentedControl({
         })}
       </div>
 
-      <p className="text-xs text-slate-600 dark:text-[#898989]" aria-live="polite">
+      <p className="text-xs text-[#5E5A50] dark:text-[#898989]" aria-live="polite">
         {activeOption.description}{" "}
         {theme === "system" ? (
-          <span className="font-medium text-slate-800 dark:text-[#EDEDED]">
+          <span className="font-medium text-[#1F1E1B] dark:text-[#EDEDED]">
             Active appearance: {resolvedTheme === "dark" ? "Dark" : "Light"}.
           </span>
         ) : null}

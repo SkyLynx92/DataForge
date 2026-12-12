@@ -41,15 +41,15 @@ export default function HomePage() {
   return (
     <AppShell>
       <div className="space-y-8">
-        <header className="border-b border-slate-200 pb-6 dark:border-[#2A2A2A]">
+        <header className="border-b border-[#E4DFD3] pb-6 dark:border-[#2A2A2A]">
           <div>
             <p className="text-xs font-semibold uppercase tracking-wider text-[#006239] dark:text-[#3ECF8E]">
               Beyond Data. Into Intelligence.
             </p>
-            <h1 className="mt-1 text-2xl font-semibold tracking-tight text-slate-900 dark:text-[#EDEDED]">
+            <h1 className="mt-1 text-2xl font-semibold tracking-tight text-[#1F1E1B] dark:text-[#EDEDED]">
               Zelphi Workspace
             </h1>
-            <p className="mt-2 max-w-3xl text-sm text-slate-600 dark:text-[#898989]">
+            <p className="mt-2 max-w-3xl text-sm text-[#5E5A50] dark:text-[#898989]">
               Turn raw data into meaningful insights. Explore datasets, uncover patterns, prepare
               your data, and build machine learning models through one unified workspace.
             </p>
@@ -60,17 +60,17 @@ export default function HomePage() {
 
         <section
           aria-labelledby="quickstart-heading"
-          className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm dark:border-[#2A2A2A] dark:bg-[#171717]"
+          className="rounded-xl border border-[#E4DFD3] bg-[#FCFBF8] p-6 shadow-sm dark:border-[#2A2A2A] dark:bg-[#171717]"
         >
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div>
               <h2
                 id="quickstart-heading"
-                className="text-base font-semibold text-slate-900 dark:text-[#EDEDED]"
+                className="text-base font-semibold text-[#1F1E1B] dark:text-[#EDEDED]"
               >
                 Quick-Start &amp; Sample Dataset
               </h2>
-              <p className="mt-1 max-w-2xl text-sm text-slate-600 dark:text-[#898989]">
+              <p className="mt-1 max-w-2xl text-sm text-[#5E5A50] dark:text-[#898989]">
                 New to Zelphi? Download the 40-row synthetic customer churn CSV below, create a
                 project, and follow the guided pipeline from profiling through live Playground
                 inference and PDF reporting.
@@ -79,7 +79,7 @@ export default function HomePage() {
             <a
               href="/sample-datasets/customer_churn_demo.csv"
               download="customer_churn_demo.csv"
-              className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-2 text-xs font-semibold text-emerald-900 hover:bg-emerald-100 dark:border-[#3ECF8E]/30 dark:bg-[#006239]/15 dark:text-[#3ECF8E] dark:hover:bg-[#006239]/25"
+              className="rounded-lg border border-emerald-200 bg-[#E6F4EC] px-4 py-2 text-xs font-semibold text-emerald-900 hover:bg-[#D5ECDF] dark:border-[#3ECF8E]/30 dark:bg-[#006239]/15 dark:text-[#3ECF8E] dark:hover:bg-[#006239]/25"
             >
               Download Sample CSV (customer_churn_demo.csv)
             </a>
@@ -88,25 +88,25 @@ export default function HomePage() {
           <div className="mt-4 flex flex-wrap gap-3">
             <Link
               href="/projects"
-              className="rounded-lg border border-[#3ECF8E]/40 bg-[#006239] px-4 py-2 text-xs font-medium text-white hover:bg-[#007746] dark:border-[#3ECF8E]/40 dark:bg-[#006239] dark:text-white dark:hover:bg-[#007746]"
+              className="rounded-lg border border-[#3ECF8E]/40 bg-[#006239] px-4 py-2 text-xs font-medium text-white hover:bg-[#004F2E] dark:border-[#3ECF8E]/40 dark:bg-[#006239] dark:text-white dark:hover:bg-[#007746]"
             >
               Open Projects
             </Link>
             <Link
               href="/datasets"
-              className="rounded-lg border border-[#3ECF8E]/40 bg-[#006239] px-4 py-2 text-xs font-medium text-white hover:bg-[#007746] dark:border-[#3ECF8E]/40 dark:bg-[#006239] dark:text-white dark:hover:bg-[#007746]"
+              className="rounded-lg border border-[#3ECF8E]/40 bg-[#006239] px-4 py-2 text-xs font-medium text-white hover:bg-[#004F2E] dark:border-[#3ECF8E]/40 dark:bg-[#006239] dark:text-white dark:hover:bg-[#007746]"
             >
               Browse Datasets
             </Link>
             <Link
               href="/experiments"
-              className="rounded-lg border border-[#3ECF8E]/40 bg-[#006239] px-4 py-2 text-xs font-medium text-white hover:bg-[#007746] dark:border-[#3ECF8E]/40 dark:bg-[#006239] dark:text-white dark:hover:bg-[#007746]"
+              className="rounded-lg border border-[#3ECF8E]/40 bg-[#006239] px-4 py-2 text-xs font-medium text-white hover:bg-[#004F2E] dark:border-[#3ECF8E]/40 dark:bg-[#006239] dark:text-white dark:hover:bg-[#007746]"
             >
               Experiments Hub
             </Link>
             <Link
               href="/reports"
-              className="rounded-lg border border-[#3ECF8E]/40 bg-[#006239] px-4 py-2 text-xs font-medium text-white hover:bg-[#007746] dark:border-[#3ECF8E]/40 dark:bg-[#006239] dark:text-white dark:hover:bg-[#007746]"
+              className="rounded-lg border border-[#3ECF8E]/40 bg-[#006239] px-4 py-2 text-xs font-medium text-white hover:bg-[#004F2E] dark:border-[#3ECF8E]/40 dark:bg-[#006239] dark:text-white dark:hover:bg-[#007746]"
             >
               Open Reports &amp; Exports
             </Link>
@@ -117,7 +117,7 @@ export default function HomePage() {
         <section aria-labelledby="workflow-heading" className="space-y-4">
           <h2
             id="workflow-heading"
-            className="text-base font-semibold text-slate-900 dark:text-[#EDEDED]"
+            className="text-base font-semibold text-[#1F1E1B] dark:text-[#EDEDED]"
           >
             End-to-End Workflow
           </h2>
@@ -125,12 +125,12 @@ export default function HomePage() {
             {WORKFLOW_STAGES.map((stage) => (
               <article
                 key={stage.step}
-                className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-[#232323] dark:bg-[#171717]"
+                className="rounded-xl border border-[#E4DFD3] bg-[#FCFBF8] p-5 shadow-sm dark:border-[#232323] dark:bg-[#171717]"
               >
-                <h3 className="text-sm font-semibold text-slate-900 dark:text-[#EDEDED]">
+                <h3 className="text-sm font-semibold text-[#1F1E1B] dark:text-[#EDEDED]">
                   {stage.step}
                 </h3>
-                <p className="mt-2 text-sm text-slate-600 dark:text-[#898989]">{stage.summary}</p>
+                <p className="mt-2 text-sm text-[#5E5A50] dark:text-[#898989]">{stage.summary}</p>
               </article>
             ))}
           </div>
