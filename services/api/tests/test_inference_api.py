@@ -142,3 +142,33 @@ def test_inference_schema_and_predict_classification_and_regression() -> None:
     assert isinstance(reg_body["predicted_value"], (int, float))
     assert reg_body["probabilities"] is None
     assert isinstance(reg_body["contributions"], list)
+
+    # SGDClassifier inference schema + calibrated probabilities + local drivers
+    sgd_resp = client.post(
+        f"/api/v1/datasets/{dataset_id}/experiments",
+        headers=headers_a,
+        json={
+            "name": "SGD Classifier",
+            "task_type": "classification",
+            "target_column": "churn",
+            "models": ["sgd_classifier"],
+        },
+    )
+    assert sgd_resp.status_code == 202
+    sgd_id = sgd_resp.json()["id"]
+
+    sgd_schema = client.get(f"/api/v1/experiments/{sgd_id}/inference-schema", headers=headers_a)
+    assert sgd_schema.status_code == 200
+    assert sgd_schema.json()["feature_importance_method"] == "coefficients"
+    assert len(sgd_schema.json()["feature_importances"]) >= 1
+
+    sgd_pred = client.post(
+        f"/api/v1/experiments/{sgd_id}/predict",
+        headers=headers_a,
+        json={"inputs": {"age": 48, "salary": 98000, "city": "NYC", "score": 45.0}},
+    )
+    assert sgd_pred.status_code == 200
+    sgd_body = sgd_pred.json()
+    assert isinstance(sgd_body["probabilities"], list)
+    assert abs(sum(p["probability"] for p in sgd_body["probabilities"]) - 1.0) < 1e-4
+    assert isinstance(sgd_body["contributions"], list)
