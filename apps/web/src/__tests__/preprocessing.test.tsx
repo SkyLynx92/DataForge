@@ -191,4 +191,115 @@ describe("DatasetPreprocessingPanel", () => {
     fireEvent.click(screen.getByRole("button", { name: "Delete" }));
     await screen.findByText("Deleted preprocessing configuration.");
   });
+
+  it("exports cleaned CSV from the current form and saved config rows, handling errors", async () => {
+    const savedRecord = {
+      id: "cfg-export-1",
+      dataset_id: "ds-1",
+      owner_id: "u-1",
+      name: "Export Pipeline",
+      version: 1,
+      config_json: {
+        target_column: "target",
+        drop_columns: [],
+        selected_features: null,
+        drop_duplicates: true,
+        missing_row_policy: "keep",
+        numeric_imputation: "median",
+        numeric_fill_value: 0,
+        categorical_imputation: "most_frequent",
+        categorical_fill_value: "missing",
+        numeric_scaling: "standard",
+        categorical_encoding: "onehot",
+        outlier_method: "none",
+        outlier_iqr_multiplier: 1.5,
+        variance_threshold: null,
+        test_size: 0.2,
+        random_seed: 42,
+      },
+      summary_json: null,
+      is_default: true,
+      created_at: "2026-12-05T00:00:00Z",
+      updated_at: "2026-12-05T00:00:00Z",
+    };
+
+    const createObjectUrlSpy = vi.fn(() => "blob:zelphi-cleaned-csv");
+    const revokeObjectUrlSpy = vi.fn();
+    Object.defineProperty(URL, "createObjectURL", {
+      writable: true,
+      value: createObjectUrlSpy,
+    });
+    Object.defineProperty(URL, "revokeObjectURL", {
+      writable: true,
+      value: revokeObjectUrlSpy,
+    });
+    const clickSpy = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+
+    const fetchMock = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ items: [savedRecord], limit: 50, offset: 0, count: 1 }), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        }),
+      )
+      .mockResolvedValueOnce(
+        new Response("age,city,target\n25,NYC,1\n", {
+          status: 200,
+          headers: {
+            "Content-Type": "text/csv; charset=utf-8",
+            "Content-Disposition": 'attachment; filename="customers_cleaned.csv"',
+          },
+        }),
+      )
+      .mockResolvedValueOnce(
+        new Response("age,city,target\n30,LA,0\n", {
+          status: 200,
+          headers: {
+            "Content-Type": "text/csv; charset=utf-8",
+            "Content-Disposition": 'attachment; filename="saved_cleaned.csv"',
+          },
+        }),
+      )
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ message: "Export rate limit reached." }), {
+          status: 429,
+          headers: { "Content-Type": "application/json" },
+        }),
+      );
+
+    render(
+      <DatasetPreprocessingPanel
+        datasetId="ds-1"
+        accessToken="token-user-a"
+        columns={SAMPLE_COLUMNS}
+      />,
+    );
+
+    await screen.findByText("Export Pipeline");
+
+    fireEvent.click(screen.getByRole("button", { name: "Download Cleaned CSV" }));
+    await screen.findByText('Exported cleaned CSV "customers_cleaned.csv".');
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      2,
+      expect.stringContaining("/api/v1/datasets/ds-1/preprocessing/export-csv"),
+      expect.objectContaining({ method: "POST" }),
+    );
+    expect(createObjectUrlSpy).toHaveBeenCalledTimes(1);
+    expect(clickSpy).toHaveBeenCalledTimes(1);
+    expect(revokeObjectUrlSpy).toHaveBeenCalledWith("blob:zelphi-cleaned-csv");
+
+    fireEvent.click(screen.getByRole("button", { name: "Download CSV" }));
+    await screen.findByText('Exported cleaned CSV "saved_cleaned.csv" using "Export Pipeline".');
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      3,
+      expect.stringContaining("/api/v1/datasets/ds-1/preprocessing/cfg-export-1/export-csv"),
+      expect.objectContaining({ method: "GET" }),
+    );
+    expect(clickSpy).toHaveBeenCalledTimes(2);
+
+    fireEvent.click(screen.getByRole("button", { name: "Download CSV" }));
+    await screen.findByRole("alert");
+    expect(screen.getByRole("alert")).toHaveTextContent("Export rate limit reached.");
+  });
 });

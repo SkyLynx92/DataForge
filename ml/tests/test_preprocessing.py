@@ -8,6 +8,7 @@ from ml.preprocessing import (
     IQRClipper,
     PreprocessingConfig,
     PreprocessingValidationError,
+    build_cleaned_dataframe,
     build_preprocessing_pipeline,
     preview_preprocessing_pipeline,
 )
@@ -180,3 +181,62 @@ def test_high_cardinality_onehot_caps_features_and_previews_sparse() -> None:
     assert preview["summary"]["output_feature_count"] <= 26
     assert len(preview["output_columns"]) == preview["summary"]["output_feature_count"]
     assert len(preview["train_preview_rows"]) == 25
+
+
+def test_build_cleaned_dataframe_preserves_columns_and_cleans_in_place() -> None:
+    """Cleaned DataFrame preserves human-readable column names without scaling/encoding."""
+    df = pd.DataFrame(
+        {
+            "id": [1, 2, 3, 4, 5, 5, 6],
+            "age": [20.0, 22.0, np.nan, 24.0, 26.0, 26.0, 500.0],
+            "city": ["NYC", "LA", "NYC", None, "SF", "SF", "LA"],
+            "joined_at": [
+                "2026-01-01",
+                "2026-01-02",
+                "2026-01-03",
+                "2026-01-04",
+                "2026-01-05",
+                "2026-01-05",
+                "2026-01-06",
+            ],
+            "target": [0, 1, 0, 1, 0, 0, 1],
+        }
+    )
+
+    clip_cfg = PreprocessingConfig(
+        target_column="target",
+        drop_columns=["id"],
+        drop_duplicates=True,
+        numeric_imputation="median",
+        numeric_scaling="standard",
+        categorical_imputation="most_frequent",
+        categorical_encoding="onehot",
+        outlier_method="iqr_clip",
+        outlier_iqr_multiplier=1.5,
+    )
+    cleaned = build_cleaned_dataframe(df, clip_cfg)
+    assert list(cleaned.columns) == ["age", "city", "joined_at", "target"]
+    assert len(cleaned) == 6
+    assert cleaned["age"].isna().sum() == 0
+    assert cleaned["city"].isna().sum() == 0
+    # Preserves raw-scale values (not z-scored) and clips outlier below 500.0
+    assert float(cleaned["age"].max()) < 500.0
+    assert float(cleaned["age"].min()) == pytest.approx(20.0)
+    assert "city_NYC" not in cleaned.columns
+
+    drop_cfg = PreprocessingConfig(
+        target_column="target",
+        selected_features=["age", "city"],
+        drop_duplicates=True,
+        numeric_imputation="constant",
+        numeric_fill_value=-1.0,
+        categorical_imputation="constant",
+        categorical_fill_value="unknown",
+        outlier_method="iqr_drop_train",
+        outlier_iqr_multiplier=1.5,
+    )
+    dropped = build_cleaned_dataframe(df, drop_cfg)
+    assert list(dropped.columns) == ["age", "city", "target"]
+    assert len(dropped) == 5
+    assert -1.0 in dropped["age"].tolist()
+    assert "unknown" in dropped["city"].tolist()

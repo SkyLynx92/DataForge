@@ -283,6 +283,97 @@ def build_preprocessing_pipeline(
     return Pipeline(steps=steps)
 
 
+def build_cleaned_dataframe(
+    df: pd.DataFrame,
+    config: PreprocessingConfig,
+    *,
+    schema_columns: list[dict[str, Any]] | None = None,
+) -> pd.DataFrame:
+    """Apply human-readable data cleaning without scaling or feature encoding."""
+    cleaned_df, _ = apply_stateless_row_cleaning(df, config)
+
+    if config.selected_features is not None:
+        allowed = set(config.selected_features)
+        if config.target_column is not None:
+            allowed.add(config.target_column)
+        kept_cols = [str(col) for col in cleaned_df.columns if str(col) in allowed]
+        cleaned_df = cleaned_df[kept_cols].copy()
+
+    if cleaned_df.shape[1] == 0:
+        raise PreprocessingValidationError(
+            "NO_FEATURES",
+            "At least one column must remain after cleaning.",
+        )
+
+    inferred = infer_schema(cleaned_df)
+    type_map: dict[str, str] = {
+        str(col["name"]): str(col["effective_type"]) for col in inferred["columns"]
+    }
+    if schema_columns:
+        for item in schema_columns:
+            if isinstance(item, dict) and "name" in item and "effective_type" in item:
+                col_name = str(item["name"])
+                if col_name in type_map:
+                    type_map[col_name] = str(item["effective_type"])
+
+    numeric_cols = [
+        str(col)
+        for col in cleaned_df.columns
+        if str(col) != config.target_column and type_map.get(str(col)) == "numeric"
+    ]
+    categorical_cols = [
+        str(col)
+        for col in cleaned_df.columns
+        if str(col) != config.target_column and type_map.get(str(col)) in ("categorical", "boolean")
+    ]
+
+    if config.outlier_method == "iqr_drop_train" and numeric_cols:
+        keep_mask = pd.Series(True, index=cleaned_df.index)
+        for col in numeric_cols:
+            col_num = pd.to_numeric(cleaned_df[col], errors="coerce")
+            valid = col_num.dropna()
+            if valid.empty:
+                continue
+            q1 = float(valid.quantile(0.25))
+            q3 = float(valid.quantile(0.75))
+            iqr = q3 - q1
+            lower = q1 - config.outlier_iqr_multiplier * iqr
+            upper = q3 + config.outlier_iqr_multiplier * iqr
+            out_mask = col_num.notna() & ((col_num < lower) | (col_num > upper))
+            keep_mask = keep_mask & (~out_mask)
+        cleaned_df = cleaned_df.loc[keep_mask].reset_index(drop=True)
+
+    for col in numeric_cols:
+        series = pd.to_numeric(cleaned_df[col], errors="coerce")
+        if config.numeric_imputation == "median" and series.notna().any():
+            series = series.fillna(float(series.median()))
+        elif config.numeric_imputation == "mean" and series.notna().any():
+            series = series.fillna(float(series.mean()))
+        elif config.numeric_imputation == "constant":
+            series = series.fillna(config.numeric_fill_value)
+
+        if config.outlier_method == "iqr_clip" and series.notna().any():
+            valid = series.dropna()
+            q1 = float(valid.quantile(0.25))
+            q3 = float(valid.quantile(0.75))
+            iqr = q3 - q1
+            lower = q1 - config.outlier_iqr_multiplier * iqr
+            upper = q3 + config.outlier_iqr_multiplier * iqr
+            series = series.clip(lower=lower, upper=upper)
+
+        cleaned_df[col] = series
+
+    for col in categorical_cols:
+        if config.categorical_imputation == "most_frequent":
+            modes = cleaned_df[col].dropna().mode()
+            if not modes.empty:
+                cleaned_df[col] = cleaned_df[col].fillna(modes.iloc[0])
+        elif config.categorical_imputation == "constant":
+            cleaned_df[col] = cleaned_df[col].fillna(config.categorical_fill_value)
+
+    return cleaned_df.reset_index(drop=True)
+
+
 def _compute_train_iqr_bounds(
     train_df: pd.DataFrame,
     test_df: pd.DataFrame,

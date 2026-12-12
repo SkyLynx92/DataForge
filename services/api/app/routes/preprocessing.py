@@ -1,15 +1,25 @@
 """Protected API routes for data cleaning & leak-free preprocessing pipelines."""
 
+import gc
+import re
+from collections.abc import Iterator
 from typing import Any
 from uuid import UUID
 
+import pandas as pd
 from fastapi import APIRouter, HTTPException, Query, Request, Response, status
+from fastapi.responses import StreamingResponse
 
 from ml.datasets.io import DatasetValidationError, load_dataset_dataframe
 from ml.preprocessing.config import PreprocessingConfig
-from ml.preprocessing.pipeline import PreprocessingValidationError, preview_preprocessing_pipeline
+from ml.preprocessing.pipeline import (
+    PreprocessingValidationError,
+    build_cleaned_dataframe,
+    preview_preprocessing_pipeline,
+)
 from services.api.app.auth import AuthenticatedUser, CurrentUser
 from services.api.app.config import Settings, get_settings
+from services.api.app.rate_limit import enforce_user_rate_limit
 from services.api.app.repositories.datasets import DatasetRepo
 from services.api.app.repositories.preprocessing import PreprocessingConfigRepo
 from services.api.app.schemas import (
@@ -24,6 +34,65 @@ from services.api.app.schemas import (
 from services.api.app.storage import DatasetObjectStorage, DatasetStorageDep
 
 router = APIRouter(prefix="/api/v1", tags=["preprocessing"])
+
+_CSV_EXPORT_BATCH_ROWS = 2000
+
+
+def _sanitize_export_filename(dataset_name: str) -> str:
+    stem = re.sub(r"\.(csv|xlsx)$", "", dataset_name.strip(), flags=re.IGNORECASE)
+    safe_stem = re.sub(r"[^A-Za-z0-9._-]+", "_", stem).strip("._") or "dataset"
+    return f"{safe_stem}_cleaned.csv"
+
+
+def _stream_cleaned_csv_response(
+    *,
+    user: AuthenticatedUser,
+    dataset: DatasetResponse,
+    config: PreprocessingConfig,
+    storage: DatasetObjectStorage,
+    settings: Settings,
+) -> StreamingResponse:
+    raw_bytes = storage.download_bytes(user, dataset.storage_path)
+    max_bytes = settings.max_upload_mb * 1024 * 1024
+    try:
+        df = load_dataset_dataframe(raw_bytes, dataset.file_type, max_bytes=max_bytes)
+        del raw_bytes
+        schema_cols: list[dict[str, Any]] | None = None
+        if dataset.schema_info is not None:
+            schema_cols = [col.model_dump(mode="json") for col in dataset.schema_info.columns]
+        cleaned_df = build_cleaned_dataframe(df, config, schema_columns=schema_cols)
+        del df
+    except (DatasetValidationError, PreprocessingValidationError) as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail=exc.message,
+        ) from exc
+
+    filename = _sanitize_export_filename(dataset.name)
+
+    def _csv_chunks(frame_ref: list[pd.DataFrame | None]) -> Iterator[str]:
+        try:
+            frame = frame_ref[0]
+            if frame is None:
+                return
+            total_rows = len(frame)
+            if total_rows == 0:
+                yield frame.to_csv(index=False)
+                return
+            for start in range(0, total_rows, _CSV_EXPORT_BATCH_ROWS):
+                yield frame.iloc[start : start + _CSV_EXPORT_BATCH_ROWS].to_csv(
+                    index=False,
+                    header=(start == 0),
+                )
+        finally:
+            frame_ref[0] = None
+            gc.collect()
+
+    return StreamingResponse(
+        _csv_chunks([cleaned_df]),
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
 
 
 def _run_preview_for_dataset(
@@ -249,3 +318,67 @@ def delete_preprocessing_config(
             detail="Preprocessing configuration not found.",
         )
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.get("/datasets/{dataset_id}/preprocessing/{config_id}/export-csv")
+def export_cleaned_dataset_csv_by_config(
+    dataset_id: UUID,
+    config_id: UUID,
+    request: Request,
+    user: CurrentUser,
+    dataset_repo: DatasetRepo,
+    preprocessing_repo: PreprocessingConfigRepo,
+    storage: DatasetStorageDep,
+) -> StreamingResponse:
+    """Stream an on-demand cleaned CSV export using a saved preprocessing configuration."""
+    enforce_user_rate_limit(request, user, bucket="compute")
+    dataset = dataset_repo.get_for_user(user, dataset_id)
+    if dataset is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Dataset not found.",
+        )
+
+    saved_config = preprocessing_repo.get_for_user(user, config_id)
+    if saved_config is None or saved_config.dataset_id != dataset.id:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Preprocessing configuration not found.",
+        )
+
+    settings: Settings = getattr(request.app.state, "settings", None) or get_settings()
+    return _stream_cleaned_csv_response(
+        user=user,
+        dataset=dataset,
+        config=saved_config.config_json,
+        storage=storage,
+        settings=settings,
+    )
+
+
+@router.post("/datasets/{dataset_id}/preprocessing/export-csv")
+def export_cleaned_dataset_csv_from_body(
+    dataset_id: UUID,
+    config: PreprocessingConfig,
+    request: Request,
+    user: CurrentUser,
+    dataset_repo: DatasetRepo,
+    storage: DatasetStorageDep,
+) -> StreamingResponse:
+    """Stream an on-demand cleaned CSV export from the submitted preprocessing configuration."""
+    enforce_user_rate_limit(request, user, bucket="compute")
+    dataset = dataset_repo.get_for_user(user, dataset_id)
+    if dataset is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Dataset not found.",
+        )
+
+    settings: Settings = getattr(request.app.state, "settings", None) or get_settings()
+    return _stream_cleaned_csv_response(
+        user=user,
+        dataset=dataset,
+        config=config,
+        storage=storage,
+        settings=settings,
+    )

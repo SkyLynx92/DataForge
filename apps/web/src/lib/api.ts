@@ -896,6 +896,86 @@ export async function deletePreprocessingConfig(
   }
 }
 
+function parseContentDispositionFilename(header: string | null, fallback: string): string {
+  if (!header) {
+    return fallback;
+  }
+  const quotedMatch = /filename="([^"]+)"/i.exec(header);
+  const rawName = quotedMatch?.[1] ?? /filename=([^;]+)/i.exec(header)?.[1];
+  if (!rawName) {
+    return fallback;
+  }
+  const sanitized = rawName.trim().replaceAll(/["\\/]/g, "");
+  return sanitized || fallback;
+}
+
+export async function exportCleanedDatasetCsv(
+  accessToken: string,
+  datasetId: string,
+  configId: string,
+): Promise<{ blob: Blob; filename: string }> {
+  const response = await fetch(
+    `${getApiBaseUrl()}/api/v1/datasets/${datasetId}/preprocessing/${configId}/export-csv`,
+    {
+      method: "GET",
+      headers: {
+        Accept: "text/csv",
+        Authorization: `Bearer ${accessToken}`,
+      },
+      cache: "no-store",
+    },
+  );
+
+  if (!response.ok) {
+    throw await parseError(
+      response,
+      `Failed to export cleaned CSV (HTTP ${response.status}).`,
+    );
+  }
+
+  return {
+    blob: await response.blob(),
+    filename: parseContentDispositionFilename(
+      response.headers.get("Content-Disposition"),
+      `dataset_${datasetId}_cleaned.csv`,
+    ),
+  };
+}
+
+export async function exportCleanedDatasetCsvFromConfig(
+  accessToken: string,
+  datasetId: string,
+  config: PreprocessingConfig,
+): Promise<{ blob: Blob; filename: string }> {
+  const response = await fetch(
+    `${getApiBaseUrl()}/api/v1/datasets/${datasetId}/preprocessing/export-csv`,
+    {
+      method: "POST",
+      headers: {
+        Accept: "text/csv",
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${accessToken}`,
+      },
+      body: JSON.stringify(config),
+    },
+  );
+
+  if (!response.ok) {
+    throw await parseError(
+      response,
+      `Failed to export cleaned CSV (HTTP ${response.status}).`,
+    );
+  }
+
+  return {
+    blob: await response.blob(),
+    filename: parseContentDispositionFilename(
+      response.headers.get("Content-Disposition"),
+      `dataset_${datasetId}_cleaned.csv`,
+    ),
+  };
+}
+
 export type TaskType = "classification" | "regression";
 
 export type TargetInspectResponse = {

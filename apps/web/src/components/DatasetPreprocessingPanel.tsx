@@ -5,6 +5,8 @@ import { useCallback, useEffect, useState } from "react";
 import {
   createPreprocessingConfig,
   deletePreprocessingConfig,
+  exportCleanedDatasetCsv,
+  exportCleanedDatasetCsvFromConfig,
   listPreprocessingConfigs,
   previewPreprocessing,
   type CategoricalEncodingStrategy,
@@ -38,6 +40,17 @@ const DEFAULT_CONFIG: PreprocessingConfig = {
   random_seed: 42,
 };
 
+function triggerBlobDownload(blob: Blob, filename: string) {
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
+}
+
 export function DatasetPreprocessingPanel({
   datasetId,
   accessToken,
@@ -56,6 +69,8 @@ export function DatasetPreprocessingPanel({
   const [loadingConfigs, setLoadingConfigs] = useState(false);
   const [previewLoading, setPreviewLoading] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [exportingForm, setExportingForm] = useState(false);
+  const [exportingId, setExportingId] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
 
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -198,6 +213,49 @@ export function DatasetPreprocessingPanel({
       );
     } finally {
       setDeletingId(null);
+    }
+  }
+
+  async function handleExportCurrentForm() {
+    setExportingForm(true);
+    setErrorMessage(null);
+    setStatusMessage(null);
+    try {
+      const payload = resolveConfigForSubmit();
+      const { blob, filename } = await exportCleanedDatasetCsvFromConfig(
+        accessToken,
+        datasetId,
+        payload,
+      );
+      triggerBlobDownload(blob, filename);
+      setStatusMessage(`Exported cleaned CSV "${filename}".`);
+    } catch (error) {
+      setErrorMessage(
+        error instanceof Error ? error.message : "Failed to export cleaned CSV.",
+      );
+    } finally {
+      setExportingForm(false);
+    }
+  }
+
+  async function handleExportSaved(record: PreprocessingConfigRecord) {
+    setExportingId(record.id);
+    setErrorMessage(null);
+    setStatusMessage(null);
+    try {
+      const { blob, filename } = await exportCleanedDatasetCsv(
+        accessToken,
+        datasetId,
+        record.id,
+      );
+      triggerBlobDownload(blob, filename);
+      setStatusMessage(`Exported cleaned CSV "${filename}" using "${record.name}".`);
+    } catch (error) {
+      setErrorMessage(
+        error instanceof Error ? error.message : "Failed to export cleaned CSV.",
+      );
+    } finally {
+      setExportingId(null);
     }
   }
 
@@ -550,7 +608,7 @@ export function DatasetPreprocessingPanel({
           <div className="flex flex-wrap gap-2">
             <button
               type="button"
-              disabled={previewLoading || saving}
+              disabled={previewLoading || saving || exportingForm}
               onClick={() => void handlePreview()}
               className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-800 hover:bg-slate-50 disabled:opacity-50 dark:border-[#333333] dark:bg-[#232323] dark:text-[#EDEDED] dark:hover:bg-[#2C2C2C]"
             >
@@ -558,7 +616,15 @@ export function DatasetPreprocessingPanel({
             </button>
             <button
               type="button"
-              disabled={saving || previewLoading}
+              disabled={exportingForm || previewLoading || saving}
+              onClick={() => void handleExportCurrentForm()}
+              className="rounded-lg border border-emerald-300 bg-emerald-50 px-4 py-2 text-sm font-medium text-[#006239] hover:bg-emerald-100 disabled:opacity-50 dark:border-[#3ECF8E]/30 dark:bg-[#006239]/15 dark:text-[#3ECF8E] dark:hover:bg-[#006239]/25"
+            >
+              {exportingForm ? "Exporting CSV..." : "Download Cleaned CSV"}
+            </button>
+            <button
+              type="button"
+              disabled={saving || previewLoading || exportingForm}
               onClick={() => void handleSave()}
               className="rounded-lg border border-[#3ECF8E]/40 bg-[#006239] px-4 py-2 text-sm font-medium text-white hover:bg-[#007746] disabled:opacity-50 dark:border-[#3ECF8E]/40 dark:bg-[#006239] dark:text-white dark:hover:bg-[#007746]"
             >
@@ -603,7 +669,7 @@ export function DatasetPreprocessingPanel({
                     · Outliers: {item.config_json.outlier_method}
                   </p>
                 </div>
-                <div className="flex gap-2">
+                <div className="flex flex-wrap gap-2">
                   <button
                     type="button"
                     onClick={() => handleLoadSaved(item)}
@@ -613,7 +679,15 @@ export function DatasetPreprocessingPanel({
                   </button>
                   <button
                     type="button"
-                    disabled={deletingId === item.id}
+                    disabled={exportingId === item.id || deletingId === item.id}
+                    onClick={() => void handleExportSaved(item)}
+                    className="rounded-md border border-emerald-300 bg-emerald-50 px-2.5 py-1 text-xs font-medium text-[#006239] hover:bg-emerald-100 disabled:opacity-50 dark:border-[#3ECF8E]/30 dark:bg-[#006239]/15 dark:text-[#3ECF8E] dark:hover:bg-[#006239]/25"
+                  >
+                    {exportingId === item.id ? "Exporting..." : "Download CSV"}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={deletingId === item.id || exportingId === item.id}
                     onClick={() => void handleDelete(item.id)}
                     className="rounded-md border border-rose-200 bg-white px-2.5 py-1 text-xs font-medium text-rose-700 hover:bg-rose-50 disabled:opacity-50 dark:border-rose-800/80 dark:bg-[#171717] dark:text-rose-300 dark:hover:bg-rose-950/60"
                   >

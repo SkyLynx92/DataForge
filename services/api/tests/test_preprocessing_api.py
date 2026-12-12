@@ -291,3 +291,96 @@ def test_cross_user_isolation_and_validation_errors() -> None:
         == 404
     )
     assert client.delete(f"/api/v1/preprocessing/{config_id}", headers=headers_b).status_code == 404
+
+
+def test_export_cleaned_csv_get_and_post_security_and_content() -> None:
+    """Verify GET and POST cleaned CSV export routes enforce auth/ownership and stream CSV."""
+    client, headers_a, headers_b, _ = _build_test_client()
+    dataset_id = _upload_sample_dataset(client, headers_a)
+    other_dataset_id = _upload_sample_dataset(client, headers_a)
+
+    cfg = {
+        "target_column": "target",
+        "drop_columns": ["id"],
+        "drop_duplicates": True,
+        "missing_row_policy": "keep",
+        "numeric_imputation": "median",
+        "numeric_scaling": "standard",
+        "categorical_imputation": "most_frequent",
+        "categorical_encoding": "onehot",
+        "outlier_method": "iqr_clip",
+        "outlier_iqr_multiplier": 1.5,
+    }
+    saved = client.post(
+        f"/api/v1/datasets/{dataset_id}/preprocessing",
+        headers=headers_a,
+        json={"name": "Exportable Config", "config": cfg},
+    )
+    assert saved.status_code == 201
+    config_id = saved.json()["id"]
+
+    # Unauthenticated returns 401
+    assert (
+        client.get(
+            f"/api/v1/datasets/{dataset_id}/preprocessing/{config_id}/export-csv"
+        ).status_code
+        == 401
+    )
+    assert (
+        client.post(f"/api/v1/datasets/{dataset_id}/preprocessing/export-csv", json=cfg).status_code
+        == 401
+    )
+
+    # Cross-user returns 404
+    assert (
+        client.get(
+            f"/api/v1/datasets/{dataset_id}/preprocessing/{config_id}/export-csv",
+            headers=headers_b,
+        ).status_code
+        == 404
+    )
+    assert (
+        client.post(
+            f"/api/v1/datasets/{dataset_id}/preprocessing/export-csv",
+            headers=headers_b,
+            json=cfg,
+        ).status_code
+        == 404
+    )
+
+    # Mismatched dataset_id / config_id returns 404
+    assert (
+        client.get(
+            f"/api/v1/datasets/{other_dataset_id}/preprocessing/{config_id}/export-csv",
+            headers=headers_a,
+        ).status_code
+        == 404
+    )
+
+    # Valid GET export
+    get_export = client.get(
+        f"/api/v1/datasets/{dataset_id}/preprocessing/{config_id}/export-csv",
+        headers=headers_a,
+    )
+    assert get_export.status_code == 200
+    assert get_export.headers["content-type"].startswith("text/csv")
+    assert (
+        get_export.headers["content-disposition"] == 'attachment; filename="clean_me_cleaned.csv"'
+    )
+    lines = [line for line in get_export.text.strip().splitlines() if line]
+    assert lines[0] == "age,salary,city,target"
+    assert len(lines) == 10  # header + 9 deduplicated rows (down from 10)
+    assert "city_NYC" not in lines[0]
+
+    # Valid POST export
+    post_export = client.post(
+        f"/api/v1/datasets/{dataset_id}/preprocessing/export-csv",
+        headers=headers_a,
+        json=cfg,
+    )
+    assert post_export.status_code == 200
+    assert post_export.headers["content-type"].startswith("text/csv")
+    assert (
+        post_export.headers["content-disposition"] == 'attachment; filename="clean_me_cleaned.csv"'
+    )
+    assert post_export.text == get_export.text

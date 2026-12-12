@@ -4,6 +4,7 @@ from ml.preprocessing.config import PreprocessingConfig
 from ml.preprocessing.pipeline import (
     PreprocessingValidationError,
     apply_stateless_row_cleaning,
+    build_cleaned_dataframe,
     build_preprocessing_pipeline,
     preview_preprocessing_pipeline,
     resolve_feature_groups,
@@ -16,6 +17,7 @@ __all__ = [
     "PreprocessingConfig",
     "PreprocessingValidationError",
     "apply_stateless_row_cleaning",
+    "build_cleaned_dataframe",
     "build_preprocessing_pipeline",
     "preview_preprocessing_pipeline",
     "resolve_feature_groups",
